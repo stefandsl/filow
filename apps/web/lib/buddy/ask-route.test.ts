@@ -1,3 +1,4 @@
+import { panelQuestion } from "./phoneAsk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The route with its auth and model call faked: what it hands the model and what `lang` it returns.
@@ -38,6 +39,8 @@ describe("/api/buddy/ask answers in the question's language and says which", () 
     ["保存ボタンはどこですか？", "ja"],
     ["Where is the Save button?", "en"],
     ["42", "ro"],
+    ["Dove è il pulsante 'Сохранить'?", "it"],
+    ["What does 保存 mean?", "en"],
   ])("uses the request language, then the panel language, for %s", async (question, lang) => {
     const response = await POST(new Request("http://localhost/api/buddy/ask", {
       method: "POST", headers: { "Accept-Language": "en-US" },
@@ -46,6 +49,19 @@ describe("/api/buddy/ask answers in the question's language and says which", () 
     await response.text();
     expect(asked[0].language).toBe(lang);
     expect(response.headers.get("X-Buddy-Lang")).toBe(lang);
+  });
+
+  it.each([true, false])("keeps the Italian request language with English selected text (panel hint %s)", async (sendHint) => {
+    const note = '(Text I have selected: "Where is the Save button?")';
+    const fields = panelQuestion("presenter", "Salva questo?", note, "ru");
+    expect(fields).toMatchObject({ question: "Salva questo?\n" + note, requestLanguage: "it" });
+    const res = await POST(new Request("http://localhost/api/buddy/ask", {
+      method: "POST",
+      body: JSON.stringify({ ...fields, sees: false, requestLanguage: sendHint ? fields.requestLanguage : undefined }),
+    }));
+    await res.text();
+    expect(asked[0].language).toBe("it");
+    expect(res.headers.get("X-Buddy-Lang")).toBe("it");
   });
 
   it("carries UI language for app words separately from the model language", async () => {

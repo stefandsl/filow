@@ -389,3 +389,6 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R435 (2026-11-29, X-19-2): Keep the group download action available when an individual model offers Retry. Check the setup picker with a speech error and other missing models and exercise both actions.
 - R436 (2026-11-29, X-19-2): Signal an archive worker failure explicitly. Check the worker exit code with an invalid archive under warning-only promise rejection handling.
 - R437 (2026-11-29, X-19-4): Resolve the answer language before adding screen context and carry it through speech selection. Check five request languages, an ambiguous request, empty voice discovery and the reading time of short and long answers.
+- R438 (2026-11-29, X-19-4): Use the dominant request language when a question quotes a foreign screen label. Check an Italian question with a Russian label and an English question with a Japanese label.
+- R439 (2026-11-29, X-19-4): Warm system voice discovery and allow three seconds for the first inventory. Check that a voiceschanged event at 1.5 seconds speaks the first answer.
+- R440 (2026-11-29, X-19-4): Exercise the panel's framed request through the answer route. Check the model language and response header with English selected text appended to an Italian question.

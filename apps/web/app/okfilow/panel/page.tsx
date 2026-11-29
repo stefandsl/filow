@@ -15,7 +15,7 @@ import { cloudVoiceAudio } from "@/lib/buddy/cloudVoice";
 import { createProblemReporter, plainError, practiceFailure, problemText, type ProviderProblem } from "@/lib/buddy/providerError";
 import { t as coreText } from "@filow/core";
 import { markToDisplay, parseBuddyAnswer, pointToDisplay, type BuddyTurn } from "@/lib/buddy/prompt";
-import { okfText, OLLAMA_STOPPED_ANSWER, type OkfKey } from "@/lib/buddy/text";
+import { missingVoiceNotice, okfText, OLLAMA_STOPPED_ANSWER, type OkfKey } from "@/lib/buddy/text";
 import { dictationText, pasteKeys, type DictationKey } from "@/lib/dictation/text";
 import { playCue } from "@/lib/dictation/cue";
 import { createPhraseFlow, type PhraseFlow } from "@/lib/dictation/handsfree";
@@ -28,7 +28,7 @@ import { FreeLlmPanelNotes } from "./freellm-notes";
 import { createOutboundController, type OutboundController } from "@/lib/buddy/outboundClient";
 import { ConsentList, OutboundNotice, OutboundPill } from "../outbound-ui";
 import { VoiceSettings } from "./voice-settings";
-import { answerLang as requestLanguage } from "@/lib/buddy/lang";
+import { requestLanguage } from "@/lib/buddy/lang";
 import { getSetupPreference } from "@/lib/prefs";
 import { createAnswerTurn, joinContinuation, resumePlan, sentenceParts, splitSentences } from "@/lib/buddy/turn";
 import { createProgressiveSpeech, moreFollows, type ProgressiveSpeech } from "@/lib/buddy/progressive";
@@ -46,7 +46,7 @@ import { lookUpMedia } from "@/lib/buddy/mediaClient";
 import { AnswerControls, KeyChoice, SeeScreenSwitch } from "@/components/okfilow/controls";
 import { whiteboardTopic } from "@/lib/whiteboard/client";
 import { lessonText } from "@/lib/whiteboard/water-cycle";
-import { askPlan, askTextQuestion, lastPresenterAnswer, phoneCount, phoneLabel, phoneNoticeFree, phonePrompt, phoneTurns, presenterHistory, questionForModel, wordsOnly, type AskSource } from "@/lib/buddy/phoneAsk";
+import { askPlan, askTextQuestion, lastPresenterAnswer, phoneCount, phoneLabel, phoneNoticeFree, phonePrompt, phoneTurns, presenterHistory, panelQuestion, wordsOnly, type AskSource } from "@/lib/buddy/phoneAsk";
 import "../okfilow.css";
 
 const HISTORY_KEY = "okfilow.history.v1";
@@ -395,8 +395,8 @@ export default function OkFilowPanel() {
     // A refused key or a used-up quota: said once in plain words, and this PC's voices read from then on.
     onCloudError: (error) => reportProblem.current(error) !== null,
     onFallback: (reason) => setNote(tRef.current(`voiceWhy_${reason}`)),
-    onNoVoice: () => {
-      const notice = tRef.current("voiceNoSystem");
+    onNoVoice: (language) => {
+      const notice = missingVoiceNotice(langRef.current, language);
       setNote(notice);
       const ctx = answerCtx.current;
       if (ctx?.id === run.current) ctx.voiceNotice = notice;
@@ -461,7 +461,7 @@ export default function OkFilowPanel() {
           screens: shot.screens,
           elements: shot.elements,
           history: [],
-          requestLanguage: requestLanguage(question, undefined, langRef.current), uiLanguage: langRef.current,
+          requestLanguage: requestLanguage(question, langRef.current), uiLanguage: langRef.current,
           // the same door as the answer: never another cloud than the one the user said yes to
           provider: to ? (to.id === FREELLM_ID ? "freellm" : "cloud") : "local",
           setup: getSetupPreference(),
@@ -816,7 +816,7 @@ export default function OkFilowPanel() {
           headers,
           // sees: false when this question goes without the screen; else the user's own choice, or nothing so the setup decides
           // resume: the conversation ends with the part of the answer already shown, and the model carries on from it
-          body: JSON.stringify({ question: markedNote ? questionForModel(source, question) + "\n" + markedNote : questionForModel(source, question), images: withScreen ? images : [], screens: shot.screens, elements: withScreen ? shot.elements : undefined, history: plan.history ? presenterHistory(history.current) : [], requestLanguage: requestLanguage(question, undefined, langRef.current), uiLanguage: langRef.current, provider: route, setup: getSetupPreference(), sees: withScreen ? askSees(statusRef.current?.seeScreen) : false, ...(resume ? { resume: true } : {}), ...(remembered.length ? { memory: remembered } : {}) }),
+          body: JSON.stringify({ ...panelQuestion(source, question, markedNote, langRef.current), images: withScreen ? images : [], screens: shot.screens, elements: withScreen ? shot.elements : undefined, history: plan.history ? presenterHistory(history.current) : [], provider: route, setup: getSetupPreference(), sees: withScreen ? askSees(statusRef.current?.seeScreen) : false, ...(resume ? { resume: true } : {}), ...(remembered.length ? { memory: remembered } : {}) }),
         });
         if (!res.ok || !res.body) {
           // Refused before anything was forwarded (no yes on record, Offline mode, FreeLLMAPI without a key): nothing went outside.

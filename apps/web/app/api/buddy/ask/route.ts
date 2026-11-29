@@ -7,7 +7,7 @@ import { sanitizeMemory } from "@/lib/buddy/memory";
 import { DRAW_MAX_TOKENS, drawTaskOf } from "@/lib/buddy/drawModels";
 import { askBuddy, buddyCloudRecipient, drawCloudModel, resolveBuddyProvider, resolveLocalHelper, type BuddyAskRequest, type LocalHelper } from "@/lib/buddy/providers";
 import { serverAllowed } from "@/lib/modelRoles/helper";
-import { answerLanguage, buddyLang } from "@/lib/buddy/lang";
+import { requestLanguage, buddyLang } from "@/lib/buddy/lang";
 import { drawnAnswer } from "@/lib/buddy/draw";
 import { wantsDrawing } from "@/lib/buddy/visuals";
 import { photoAnswer, photoOnly } from "@/lib/buddy/photo";
@@ -53,7 +53,8 @@ export async function POST(req: Request) {
   const photo = quoted ? null : photoOnly(question, { drawing: wantsDrawing(question) !== null, resume: body.resume === true });
   // The panel resolves the plain question before adding selected text or phone framing.
   const uiLang = buddyLang(body.uiLanguage) ?? buddyLang(req.headers.get("accept-language"));
-  const known = buddyLang(body.requestLanguage) ?? answerLanguage(question, undefined, uiLang) ?? buddyLang(body.language);
+  const plainQuestion = question.split(/\n\((?:Text I have selected:|While asking I marked this with a highlighter,)/, 1)[0];
+  const known = buddyLang(body.requestLanguage) ?? requestLanguage(plainQuestion, uiLang) ?? buddyLang(body.language);
   if (photo) {
     const photoLang = known ?? "en";
     const said = process.env.FILOW_OFFLINE === "1" ? okfText(photoLang)("photoOffline") : photoAnswer(photo, okfText(photoLang)("photoHere"));

@@ -75,7 +75,7 @@ describe("reading time", () => {
   it("allows 400 ms per word with a six-second minimum", () => {
     expect(readingMs("Sì.")).toBe(6000);
     expect(readingMs("go ".repeat(300))).toBe(120000);
-    expect(readingMs("保存します。".repeat(20))).toBeGreaterThan(6000);
+    expect(readingMs("保存します。".repeat(20))).toBe(3 * 20 * 400);
   });
 });
 

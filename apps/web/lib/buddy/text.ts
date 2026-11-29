@@ -170,7 +170,7 @@ const en = {
   providerPayment: "The {provider} account needs credit or a payment. Add it on the {provider} site, or change the key with \"{where}\" in the Filow menu.",
   providerFix: "Open the API keys",
   voiceWhy_cloudFailed:"The online voice could not speak (check its key in Settings), so a voice of this PC is reading instead.",
-  voiceNoSystem: "This PC has no voice for this language, so nothing was read aloud. Choose the natural voice, or add a voice for this language in the system settings.",
+  voiceNoSystem: "This PC has no matching voice ({language}). Choose the natural voice or add one in system settings.",
   voiceOfflineGet: "Offline mode is on: switch it off once to download the voice.",
   voiceGetFailed: "The download stopped. Press the button to carry on from where it stopped.",
   offlineNote: "Offline mode: everything stays on this PC.",
@@ -336,6 +336,11 @@ export function okfText(lang: string, swap: TextSwap = {}): (k: OkfKey) => strin
     const key = swap[k] ?? k;
     return table[key] || en[key];
   };
+}
+
+export function missingVoiceNotice(uiLang: Lang, language: Lang): string {
+  const name = new Intl.DisplayNames([uiLang], { type: "language" }).of(language) ?? language;
+  return okfText(uiLang)("voiceNoSystem").replace("{language}", name);
 }
 
 /** The server's answer when Ollama does not answer at all (providers.ts askOllama); the desktop shell has the same test (localai.js OLLAMA_STOPPED). */

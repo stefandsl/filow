@@ -164,7 +164,7 @@ export const ja: Record<OkfKey, string> = {
   providerPayment: "{provider}のアカウントにはクレジットまたは支払いが必要です。{provider}のサイトで追加するか、「{where}」でキーを変更してください。",
   providerFix: "APIキーを開く",
   voiceWhy_cloudFailed:"オンラインの音声が話せなかったため（設定でキーを確認してください）、このPCの音声が読み上げています。",
-  voiceNoSystem: "このPCにはこの言語の音声がないため、読み上げは行われませんでした。自然な音声を選ぶか、システム設定でこの言語の音声を追加してください。",
+  voiceNoSystem: "このPCには該当する言語（{language}）の音声がありません。自然な音声を選ぶか、システム設定で音声を追加してください。",
   voiceOfflineGet: "オフラインモードがオンです。音声をダウンロードするには、一度オフにしてください。",
   voiceGetFailed: "ダウンロードが止まりました。ボタンを押すと、止まったところから続けられます。",
   offlineNote: "オフラインモード：すべてこのPCの中で処理します。",

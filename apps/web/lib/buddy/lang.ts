@@ -1,9 +1,7 @@
-// OK Filow answers in the language of the question unless the user set a spoken language. The
-// language travels with the answer as `lang` (one of en, it, ru, ro, ja) so the voice can pick a
-// matching one. Detection is by script first (kana/kanji, Cyrillic), then by Romanian letters, then
-// by the commonest short words, which is enough for a spoken question of a few words.
+// OK Filow chooses the answer and voice language from the request. Whiteboard lessons
+// can also supply an explicit spoken language through answerLanguage.
 
-import { detectLanguage, SPOKEN_LANGS, spokenLang, type SpokenLang } from "@filow/core";
+import { detectDominantLanguage, detectLanguage, SPOKEN_LANGS, spokenLang, type SpokenLang } from "@filow/core";
 
 /** The spoken languages and their detector live in packages/core/src/spoken.ts; these are OK Filow's names for them. */
 export const BUDDY_LANGS = SPOKEN_LANGS;
@@ -21,6 +19,12 @@ export const buddyLang = spokenLang;
  */
 export function answerLanguage(question: string, setting?: unknown, uiLang?: unknown): BuddyLang | null {
   return buddyLang(setting) ?? detectLanguage(question) ?? buddyLang(uiLang);
+}
+
+/** Prefer the request's dominant language. When Latin product names give no word evidence,
+ * a request such as "Где кнопка Export в Adobe Premiere Pro?" still has a script hint. */
+export function requestLanguage(question: string, uiLang?: unknown): BuddyLang | null {
+  return detectDominantLanguage(question) ?? detectLanguage(question) ?? buddyLang(uiLang);
 }
 
 /** The `lang` sent with every answer: always one of the five, English when nothing tells. */

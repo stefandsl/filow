@@ -164,7 +164,7 @@ export const ro: Record<OkfKey, string> = {
   providerPayment: "Contul {provider} are nevoie de credit sau de o plată. Adaugă-l pe site-ul {provider} sau schimbă cheia cu „{where}”.",
   providerFix: "Deschide cheile API",
   voiceWhy_cloudFailed:"Vocea online nu a putut vorbi (verifică-i cheia în Setări), așa că citește o voce a acestui PC.",
-  voiceNoSystem: "Acest PC nu are o voce pentru această limbă, așa că nu s-a citit nimic cu voce tare. Alege vocea naturală sau adaugă o voce pentru această limbă în setările sistemului.",
+  voiceNoSystem: "Acest PC nu are o voce pentru limba cerută ({language}). Alege vocea naturală sau adaugă o voce în setările sistemului.",
   voiceOfflineGet: "Modul offline este activat: dezactivează-l o dată ca să descarci vocea.",
   voiceGetFailed: "Descărcarea s-a oprit. Apasă butonul ca să continui de unde a rămas.",
   offlineNote: "Mod offline: totul rămâne pe acest PC.",

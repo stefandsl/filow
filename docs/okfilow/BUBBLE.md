@@ -3,6 +3,8 @@
 The bubble is the dark box next to the pointer that shows what OK Filow answers (and, while it
 listens, the waveform or a dictation's words). Use X, Esc, a horizontal mouse shake or a short spoken close command with the talk keys.
 
+OK Filow uses the language of the question for the answer and voice. If the words are ambiguous, it uses the interface language. The speech recognition setting controls transcription.
+
 ## The whole answer, always
 
 - The text is never cut. There is no line clamp and no ellipsis, and the desktop shell passes the

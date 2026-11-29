@@ -4,6 +4,7 @@
 
 Use `tools/release/release.ps1` with PowerShell 7, Node 22, the locked npm dependencies,
 7-Zip on PATH (or `FILOW_RELEASE_7Z`), and the owner's stored `gh` login (`stefandsl`).
+The full Vitest suite also requires PowerShell 7 (`pwsh` on PATH) for the release tests.
 Keep release files, temporary data and caches on G:. The orchestrator copy is not updated;
 do not use its publish/finish stages for the new release path.
 

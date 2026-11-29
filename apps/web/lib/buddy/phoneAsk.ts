@@ -14,6 +14,7 @@
 //    presenter's conversation; the turn is kept in the history marked as the phone's and left out of
 //    what later questions send.
 import { cleanPhoneQuestion, cleanDeviceName, phoneQuestionForModel, PHONE_ASK, REMOTE, type Command, type CommandFrom, type CommandResult, type I18nKey } from "@filow/core";
+import { requestLanguage } from "./lang";
 import type { BuddyTurn } from "./prompt";
 
 /** What the desktop app says about a phone's question it was handed. */
@@ -137,6 +138,15 @@ export function wordsOnly<T extends { points: unknown[]; marks: unknown[]; cards
 /** The question as the model receives it: a phone's is a quote from someone else. */
 export function questionForModel(source: AskSource, question: string): string {
   return source === "phone" ? phoneQuestionForModel(question) : question;
+}
+
+/** Keep the language of the original request alongside the model's framed question. */
+export function panelQuestion(source: AskSource, question: string, note: string, uiLanguage: string) {
+  return {
+    question: [questionForModel(source, question), note].filter(Boolean).join("\n"),
+    requestLanguage: requestLanguage(question, uiLanguage) ?? "en",
+    uiLanguage,
+  };
 }
 
 /** The conversation a presenter's question sends: without the phone's turns. */

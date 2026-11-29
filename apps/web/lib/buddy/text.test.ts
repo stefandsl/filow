@@ -24,6 +24,10 @@ describe.each([["OK Filow", OKF_TEXT as Record<string, Record<string, string>>],
   });
 });
 
+it.each(LANGS)("names the missing voice language in the %s notice", (lang) => {
+  expect(OKF_TEXT[lang].voiceNoSystem).toContain("{language}");
+});
+
 it.each(LANGS)("prompts for Filow alone during %s enrolment", (lang) => {
   for (const key of ["wakeRecord", "wakeLabel", "wakeListening", "wakeShort", "wakeNegativeHelp"] as const) {
     expect(OKF_TEXT[lang][key]).toContain("Filow");

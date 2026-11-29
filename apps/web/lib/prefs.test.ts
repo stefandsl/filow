@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gateThresholdsFor, SETUP_PROFILES, setupChoices } from "@filow/core";
-import { readFileSync } from "node:fs";
 import { chooseSpeechLang, getGateMode, getSetupPreference, getSpeechLang, getStartMode, migrateGateMode, migrateStartMode, setGateMode, setSetupPreference, setStartMode, speechLangFor, syncSpeechLang } from "./prefs";
 
 /** A localStorage that lives in this test only. */
@@ -218,10 +217,5 @@ describe("spoken language", () => {
     expect(speechLangFor("it", false)).toBe("it");
     use({ "prefs:speechLang": "ja" });
     expect(speechLangFor("it", false)).toBe("ja");
-  });
-  it("resolves the answer language from the question before adding captured context", () => {
-    const panel = readFileSync(new URL("../app/okfilow/panel/page.tsx", import.meta.url), "utf8");
-    expect(panel.match(/requestLanguage: requestLanguage\(question, undefined, langRef.current\)/g)).toHaveLength(2);
-    expect(panel).not.toMatch(/language: "auto"/);
   });
 });

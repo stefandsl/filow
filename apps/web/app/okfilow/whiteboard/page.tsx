@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type For
 import { useLang } from "@filow/ui";
 import "katex/dist/katex.min.css";
 import { okFilowBridge, type OkFilowStatus } from "@/lib/buddy/bridge";
-import { okfText, OLLAMA_STOPPED_ANSWER, type OkfKey } from "@/lib/buddy/text";
+import { missingVoiceNotice, okfText, OLLAMA_STOPPED_ANSWER, type OkfKey } from "@/lib/buddy/text";
 import { askRoute, askRouteRecipient, changesStored, localServer, type AskRoute, type BuddyRecipients, type NoticeRequest, type OutboundSnapshot, type Recipient } from "@/lib/buddy/outbound";
 import { createOutboundController, type OutboundController } from "@/lib/buddy/outboundClient";
 import { createSpeaker, webAudioPlayer } from "@/lib/buddy/voice";
@@ -215,7 +215,7 @@ export default function WhiteboardPage() {
       return p !== null;
     },
     onFallback: (reason) => setNote(okfTRef.current(`voiceWhy_${reason}`)),
-    onNoVoice: () => setNote(okfTRef.current("voiceNoSystem")),
+    onNoVoice: (language) => setNote(missingVoiceNotice(langRef.current, language)),
   }), [out, engineHeaders]);
 
   const ask = useCallback(async (raw: string, more: boolean) => {

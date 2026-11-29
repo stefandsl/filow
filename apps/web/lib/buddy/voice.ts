@@ -514,7 +514,13 @@ export function createSpeaker(deps: SpeakerDeps) {
     synth?.cancel();
     // Chromium can populate its installed voices asynchronously on the first call.
     if (synth && !synth.getVoices().length && !mute.has(lang)) {
-      await wait(live, 1000, 50, () => synth.getVoices().length > 0);
+      const changed = () => nudge?.();
+      synth.addEventListener("voiceschanged", changed);
+      try {
+        await wait(live, 3000, 100, () => synth.getVoices().length > 0);
+      } finally {
+        synth.removeEventListener("voiceschanged", changed);
+      }
       if (!live()) return;
     }
     const voices = synth?.getVoices().filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang) ?? [];
@@ -579,10 +585,12 @@ export function createSpeaker(deps: SpeakerDeps) {
   /** Loads the natural voice as soon as a question starts, so the answer does not wait for it. */
   function attach(): () => void {
     const b = deps.bridge();
-    if (!b?.tts) return () => {};
+    if (!b) return () => {};
     return b.onMode((m) => {
       // "opening": the key press, before the microphone is open (as early as before there was that state).
-      if ((m.mode === "opening" || m.mode === "listening" || m.mode === "thinking") && deps.status()?.voice === "natural") void b.tts?.warm().catch(() => {});
+      if (m.mode !== "opening" && m.mode !== "listening" && m.mode !== "thinking") return;
+      if (deps.status()?.voice === "natural") void b.tts?.warm().catch(() => {});
+      if (deps.status()?.voice === "system") globalThis.window?.speechSynthesis?.getVoices();
     });
   }
 

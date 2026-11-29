@@ -164,7 +164,7 @@ export const it: Record<OkfKey, string> = {
   providerPayment: "L'account {provider} richiede credito o un pagamento. Aggiungilo sul sito di {provider}, oppure cambia la chiave con \"{where}\" nel menu di Filow.",
   providerFix: "Apri le chiavi API",
   voiceWhy_cloudFailed:"La voce online non ha potuto parlare (controlla la sua chiave nelle Impostazioni), quindi legge una voce di questo PC.",
-  voiceNoSystem: "Questo PC non ha una voce per questa lingua, quindi non è stato letto nulla ad alta voce. Scegli la voce naturale, oppure aggiungi una voce per questa lingua nelle impostazioni di sistema.",
+  voiceNoSystem: "Su questo PC manca la voce per la lingua richiesta ({language}). Scegli la voce naturale o aggiungi una voce nelle impostazioni di sistema.",
   voiceOfflineGet: "La modalità offline è attiva: disattivala una volta per scaricare la voce.",
   voiceGetFailed: "Il download si è fermato. Premi il pulsante per riprendere da dove si era fermato.",
   offlineNote: "Modalità offline: tutto resta su questo PC.",
