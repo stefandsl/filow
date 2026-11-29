@@ -80,9 +80,6 @@ function setupOffer({ hw, rec, catalog, installed, online, profile = null }) {
   const downloadGb = Math.round(known.reduce((s, n) => s + (catalog[n] ? catalog[n].dl : 0), 0) * 10) / 10;
   return {
     // Lite installs the Balanced picture model in words-only mode when it fits.
-    // docs/gauntlet/BASELINE.md, P3: CPU-only lfm3-vl took 6 s warm plus 16.2 s for a cold load.
-    // Smaller core counts were not benchmarked. Never extrapolate this measurement to them.
-    measuredCpu: hw.cores === 32 && /\bi9-13900KF\b/i.test(hw.cpu || "") && hw.gpuKind === "none",
     screenChoice: rec.profile === "lite" && rec.models.includes("lfm3-vl"),
     ask: rec.models.length > 0,
     // ready: a first take needs nothing more. The rest of the recommendation (slides, screen helper) is

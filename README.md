@@ -288,7 +288,7 @@ The welcome guide recommends a setup from the RAM, graphics hardware and free di
 
 The total includes the Ollama installer on Windows or macOS when it is needed. On Linux, install Ollama using the command in local model settings if your setup needs it.
 
-On a small PC, setup recommends private screen answers on this computer. When FreeLLMAPI is configured, you can choose it and review the screenshot consent notice.
+On a small PC, setup recommends private screen answers on this computer. FreeLLMAPI requires an image-capable model and asks for consent before sending a screenshot. Closing the screen choice answers the current question using words alone. The choice stays closed for the rest of the panel session.
 
 ### First start
 

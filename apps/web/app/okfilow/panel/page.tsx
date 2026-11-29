@@ -706,15 +706,7 @@ export default function OkFilowPanel() {
     if (abort.signal.aborted || run.current !== id) return;
     const screenAction = screenQuestion ? screenQuestionAction(askRoute(statusRef.current), local,
       statusRef.current?.seeScreen, sessionStorage.getItem("screenRouteAsked") === "1", !!resume) : "answer";
-    if (screenAction === "explain") {
-      const note = coreText("screenRoute.off", langRef.current);
-      setHeard(question);
-      setAnswer(note);
-      setError("");
-      b.text(note);
-      turn.current.end(id);
-      return setMode("idle", { holdMs: 6000 });
-    }
+    let answerWithoutScreen = screenAction === "explain";
     if (screenAction === "offer") {
       setFreeScreenReady(false);
       sessionStorage.setItem("screenRouteAsked", "1");
@@ -741,21 +733,21 @@ export default function OkFilowPanel() {
       b.notice?.close();
       if (abort.signal.aborted || run.current !== id) return;
       if (!route) {
-        b.text("");
-        turn.current.end(id);
-        return setMode("idle");
-      }
-      try {
-        const updated = await b.configure({ provider: route, seeScreen: "on" });
-        if (abort.signal.aborted || run.current !== id) return;
-        statusRef.current = updated;
-        setStatus(updated);
-      } catch {
-        turn.current.end(id);
-        return fail(coreText("ui.saveError", langRef.current));
+        answerWithoutScreen = true;
+      } else {
+        try {
+          const updated = await b.configure({ provider: route, seeScreen: "on" });
+          if (abort.signal.aborted || run.current !== id) return;
+          statusRef.current = updated;
+          setStatus(updated);
+        } catch {
+          turn.current.end(id);
+          return fail(coreText("ui.saveError", langRef.current));
+        }
       }
     }
-    const seeing = plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);
+    setNote(answerWithoutScreen ? coreText("screenRoute.off", langRef.current) : "");
+    const seeing = !answerWithoutScreen && plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);
     setAsksSee(seeing);
     setHeard(opts.phone ? t("phoneHeard").replace("{device}", opts.phone.device).replace("{q}", question) : question);
     setAnswer(resume?.shown ?? "");

@@ -6,7 +6,7 @@ import { welcomeSteps, micErrorKind, levelFromRms, micTick, startMic, micActions
 import "./welcome.css";
 
 /** The speech-setup offer from the main process (apps/desktop/welcome-setup.js setupOffer). */
-type SetupOffer = { screenChoice?: boolean; freellmReady?: boolean; measuredCpu?: boolean; ask: boolean; ready: boolean; downloadGb: number; needsOllama: boolean; models: string[]; device: "pc" | "mac"; ramGb: number; online: boolean; profile: string | null; unknown?: boolean; cleanup?: { id: string; bytes: number; gb: number } | null };
+type SetupOffer = { screenChoice?: boolean; freellmReady?: boolean; ask: boolean; ready: boolean; downloadGb: number; needsOllama: boolean; models: string[]; device: "pc" | "mac"; ramGb: number; online: boolean; profile: string | null; unknown?: boolean; cleanup?: { id: string; bytes: number; gb: number } | null };
 type WelcomeShortcuts = { talk: string; dictation: string };
 type WelcomeBridge = UiBridge & {
   complete: (practice?: boolean) => Promise<UiResult>;
@@ -314,7 +314,7 @@ function renderSetup() {
   setLocalizedText($("#h-setup"), tr("welcome.setupTitle", { device }), state.resolvedLang);
   if (!offer) return;
   $("#screen-routes").hidden = !offer.screenChoice;
-  $("#screen-wait").textContent = tr(offer.measuredCpu ? "screenRoute.measured" : "screenRoute.wait");
+  $("#screen-wait").textContent = tr("screenRoute.wait");
   $("#screen-free-option").hidden = !offer.freellmReady;
   $("#screen-free-later").hidden = !!offer.freellmReady;
   $<HTMLInputElement>("#screen-free").disabled = !offer.freellmReady;

@@ -74,7 +74,8 @@ export function startFakeModel(port = 4812, { localModel = "fake-local", routerK
         const user = String((body.messages ?? []).filter((m) => m.role === "user").pop()?.content ?? "");
         const system = String((body.messages ?? [])[0]?.content ?? "");
         let answer;
-        if (system.includes("planning a short whiteboard lesson")) answer = JSON.stringify(outlineFor(/broken/i.test(user)));
+        if (routerKey && !body.messages?.some(message => message.images?.length)) answer = "Words-only reply: " + user;
+        else if (system.includes("planning a short whiteboard lesson")) answer = JSON.stringify(outlineFor(/broken/i.test(user)));
         else if (system.includes("strict examiner")) answer = JSON.stringify({ sentences: (user.match(/^\d+\. /gm) ?? []).map((_, i) => ({ n: i + 1, true: true })), answers: true });
         else if (system.includes("prepare the drawing")) answer = JSON.stringify(user.includes("Already on the board") ? MORE_PLAN : PLAN);
         else if (system.includes("A fact checker went through")) answer = JSON.stringify({ relations: [] });

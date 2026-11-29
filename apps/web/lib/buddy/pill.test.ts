@@ -53,6 +53,21 @@ describe("screen questions on a words-only setup", () => {
     "ここをクリックするの？", "ここで何をすればいい？",
   ])("recognizes %s", question => expect(asksAboutScreen(question)).toBe(true));
 
+  it.each([
+    "What is this year's inflation in Italy?", "What is this called in French?", "Read this poem by Leopardi aloud.",
+    "Where is the orders department in a company?", "What does this proverb mean?", "What am I looking at spending on rent?",
+    "What should I do here in Rome?", "How do birds live here?", "Where is the post office?", "Point to a flaw in my argument.",
+    "Sto guardando un film, cosa mi consigli?", "Cosa dice questo proverbio?", "Che cosa sto guardando in TV stasera?",
+    "Leggimi questo sonetto.", "Come si dice questo in francese?", "Cosa faccio qui a Roma?", "Dove posso mangiare qui?",
+    "Dove si trova Milano?", "Spiegami questa ricetta.", "Quale film mi consigli?",
+    "Что это значит по-итальянски?", "Как здесь в Риме погода?", "Прочитай это стихотворение.", "Кто здесь живёт?",
+    "На что я смотрю в музее?", "Что это за птица?", "Где здесь вокзал?", "Что здесь растёт?", "Как это перевести?", "Где находится Рим?",
+    "Ce vreme e aici în București?", "Ce este asta în franceză?", "Citește asta cu voce tare din poezie.", "Cine locuiește aici?",
+    "Ce fac aici în vacanță?", "Ce păsări trăiesc aici?", "Cum se spune asta în italiană?", "Unde este Roma?", "Ce mâncăm aici?", "La ce mă uit la teatru?",
+    "これは日本語で何と言いますか？", "ここに住んでいる人は何人？", "これは食べられますか？", "ここでは何語を話しますか？",
+    "これを英語に訳して。", "ここに来たことがありますか？", "ここの天気は？", "ここで電車を降りますか？", "これは誰の本？", "ローマはどこですか？",
+  ])("answers the general question %s in words only", question => expect(asksAboutScreen(question)).toBe(false));
+
   it.each(["Where is the column of Trajan?", "Where is Rome?", "Show me a photo of a leaf.", "Summarize my selected text."])("keeps %s in words-only mode", question => {
     expect(asksAboutScreen(question)).toBe(false);
   });
@@ -66,6 +81,7 @@ describe("screen route choice", () => {
     ["local", "text", "off", false, false, "explain"],
     ["local", "text", "on", false, false, "answer"],
     ["local", "picture", "auto", false, false, "answer"],
+    ["local", "picture", "off", false, false, "answer"],
     ["local", "text", "auto", false, true, "answer"],
     ["freellm", "text", "auto", false, false, "answer"],
   ] as const)("handles %s %s %s asked=%s resumed=%s", (route, local, eye, asked, resumed, expected) => {

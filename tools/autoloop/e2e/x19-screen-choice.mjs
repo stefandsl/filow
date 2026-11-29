@@ -45,6 +45,7 @@ try {
   assert.equal(await welcome.evaluate("document.querySelector('#screen-free-option').getBoundingClientRect().height > 0"), configured);
   assert.match(copy, /may take a while/);
   assert.match(copy, /FreeLLMAPI/);
+  if (configured) assert.match(copy, /Requires a model that can read images/);
   for (const theme of ["light", "dark"]) {
     const updated = await welcome.evaluate(`window.filowWelcome.updatePreferences({ theme: "${theme}" })`);
     assert.equal(updated.state.resolvedTheme, theme);
@@ -81,6 +82,7 @@ try {
   if (configured) {
     const freeOption = `Array.from(document.querySelectorAll('${card} button')).find(b => b.textContent.includes("FreeLLMAPI"))`;
     assert.ok(await waitFor(() => panel.evaluate(`!!(${freeOption})`), 10000));
+    assert.match(await panel.evaluate(`(${freeOption}).innerText`), /Requires a model that can read images/);
     await panel.evaluate(`(${freeOption}).click()`);
     assert.ok(await waitFor(() => panel.evaluate('document.querySelector(".okf-notice[role=alertdialog]")?.innerText.includes("FreeLLMAPI")'), 15000));
     assert.ok(!router.seen.some(call => call.url === "/v1/chat/completions"));
@@ -90,10 +92,18 @@ try {
   } else {
     assert.ok(await panel.evaluate(`document.activeElement === document.querySelector('${card}')`));
     await panel.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+    async function wordsOnlyAnswer(question) {
+      assert.ok(await waitFor(async () => router.seen.some(call => call.url === "/api/chat" && call.user.includes(question) && !call.hasImage), 20000), question);
+      assert.ok(await waitFor(() => panel.evaluate(`document.querySelector(".okf-a")?.innerText.includes(${JSON.stringify(question)}) && document.querySelector(".okf-a")?.innerText.includes("Words-only reply")`), 15000), "no displayed reply to " + question);
+      assert.ok(!router.seen.some(call => call.user.includes(question) && call.hasImage));
+      assert.ok(!await panel.evaluate(`!!document.querySelector('${card}')`));
+    }
+    await wordsOnlyAnswer("Where is the Print button?");
     await ask("What does this say?");
-    assert.ok(await waitFor(() => panel.evaluate('document.querySelector(".okf-a")?.innerText.includes("Screen answers are off")'), 10000));
-    assert.ok(!await panel.evaluate(`!!document.querySelector('${card}')`));
-    assert.ok(!router.seen.some(call => call.user.includes("What does this say?")));
+    await wordsOnlyAnswer("What does this say?");
+    await panel.evaluate('localStorage.setItem("prefs:setup", "standard"); window.okFilow.configure({seeScreen:"off"})');
+    await ask("Where is the Edit menu?");
+    await wordsOnlyAnswer("Where is the Edit menu?");
   }
   panel.close();
   console.log("PASS: local image and " + (configured ? "consented router answer" : "unconfigured router and one-time recovery"));

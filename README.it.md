@@ -292,7 +292,7 @@ La guida di benvenuto consiglia una configurazione in base a RAM, grafica e spaz
 
 Il totale include il programma di installazione di Ollama su Windows o macOS quando serve. Su Linux, se la configurazione richiede Ollama, usa il comando nelle impostazioni dei modelli locali.
 
-Su un PC con risorse limitate la configurazione consiglia di elaborare le schermate sul computer. Se FreeLLMAPI è configurato, puoi sceglierlo e leggere la richiesta di consenso per lo screenshot.
+Su un PC con risorse limitate la configurazione consiglia di elaborare le schermate sul computer. FreeLLMAPI richiede un modello che possa leggere immagini e chiede il consenso prima di inviare lo screenshot. Se chiudi la scelta, ricevi una risposta basata solo sul testo. La scelta resta chiusa per il resto della sessione del pannello.
 
 ### Primo avvio
 

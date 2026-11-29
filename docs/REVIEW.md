@@ -452,3 +452,7 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R497 (2026-11-29, X-19-5): Save the screen route alongside the accepted setup queue. Check the saved local eye and picture-model download together.
 - R498 (2026-11-29, X-19-5): Enable a first-run local picture choice only if its model is installed or accepted for download. Check deferral with and without an installed model.
 - R499 (2026-11-29, X-19-5): Focus the screen-choice dialog when it opens and let Escape dismiss it immediately. Check keyboard dismissal and the next question in the packaged panel.
+- R500 (2026-11-29, X-19-5): Continue a screen question with words only when the choice is dismissed or the eye is closed. Check the original request and the next request reach the local model without an image, including Balanced with the eye closed.
+- R501 (2026-11-29, X-19-5): Limit implicit display references to standalone requests or concrete screen context. Check at least ten ordinary questions per language alongside the positive examples.
+- R502 (2026-11-29, X-19-5): Disclose the image-model prerequisite when the router model list reports readiness without input capabilities. Check the option wording during setup and recovery.
+- R503 (2026-11-29, X-19-5): Show a screen-answer time estimate only for a measured screenshot workload. Check a CPU with only a text benchmark receives the untimed message.

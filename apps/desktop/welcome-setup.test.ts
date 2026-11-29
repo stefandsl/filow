@@ -28,9 +28,9 @@ describe("setup offer", () => {
     expect(offer.screenChoice).toBe(expected);
   });
 
-  it.each([2, 4, 8, undefined, 32])("limits the CPU estimate to measured hardware (%s threads)", cores => {
+  it.each([2, 4, 8, undefined, 32])("omits timing estimates without a screen benchmark (%s threads)", cores => {
     const machine = { ...hw, cpu: "Intel Core i9-13900KF", gpuKind: "none", cores };
-    expect(setupOffer({ hw: machine, rec, catalog: CATALOG, installed: none, online: true }).measuredCpu).toBe(cores === 32);
+    expect(setupOffer({ hw: machine, rec, catalog: CATALOG, installed: none, online: true })).not.toHaveProperty("measuredCpu");
   });
   it("on a fresh PC offers the whole recommendation with its real size and Ollama", () => {
     const o = setupOffer({ hw, rec, catalog: CATALOG, installed: none, online: true });
