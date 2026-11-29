@@ -26,7 +26,15 @@ export type DailyBridge = {
   onSpeech(fn: (message: DailySpeech) => void): () => void;
   control(action: string, payload?: Record<string, unknown>): Promise<DailyView>;
 };
+export type SetupDownloadStatus = { name: string; percent: number; loaded: number; total: number; seconds: number | null; failed?: boolean };
+
 export type DesktopBridge = {
+  setupDownloads?: {
+    status(): Promise<SetupDownloadStatus | null>;
+    retry(): Promise<void>;
+    start(names: string[]): Promise<boolean>;
+    subscribe(fn: (state: SetupDownloadStatus | null) => void): () => void;
+  };
   daily?: DailyBridge;
   lesson?: {
     control(action: "prepare" | "confirmPresenter" | "talk" | "request" | "approve" | "reconcile" | "observe" | "state" | "stop", turn?: string, payload?: string | LessonDecision): Promise<LessonView>;

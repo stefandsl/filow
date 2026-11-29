@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { UiPreferencesProvider } from "../components/UiPreferencesProvider";
+import { SetupDownloadBar } from "../components/SetupDownloadBar";
 import { FullScreenBar } from "../components/FullScreenBar";
 
 // The manifest comes from app/manifest.ts (Next.js links it). appleWebApp and the extra meta tag make the
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       {/* The full-screen bar comes first, so the first Tab in full screen reaches it. */}
-      <body><UiPreferencesProvider><FullScreenBar />{children}</UiPreferencesProvider></body>
+      <body><UiPreferencesProvider><FullScreenBar /><SetupDownloadBar />{children}</UiPreferencesProvider></body>
     </html>
   );
 }

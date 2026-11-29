@@ -242,7 +242,7 @@ Il motore (il browser o l'app desktop con il microfono) crea una **sessione** su
 Come è protetto l'abbinamento: un codice funziona **una sola volta** e per **5 minuti** (la finestra mostra il conto alla rovescia e un pulsante Nuovo codice; un secondo telefono ha bisogno di un nuovo codice). Un telefono che si abbina tramite il link pubblico resta **in attesa** finché non lo accetti: l'app mostra il dispositivo ("iPhone · Safari") con Consenti / Solo vista / Rifiuta, e fino ad allora il telefono non vede nulla. I telefoni sulla stessa Wi-Fi dell'app desktop entrano senza richiesta. I tentativi di abbinamento sono limitati per indirizzo e globalmente, e la pagina del telefono non si connette mai a un server diverso dal proprio senza chiedertelo.
 
 - Modalità web: il relay è `apps/server` sulla porta 4748, avviato da `npm run dev` insieme all'app web.
-- App desktop: il relay gira dentro l'app. Il QR contiene l'indirizzo LAN del tuo portatile. Il primo avvio provoca una richiesta del firewall di Windows.
+- App desktop: il relay gira dentro l'app. Il QR contiene l'indirizzo LAN del tuo portatile. Durante l’abbinamento del telefono puoi autorizzare la regola del firewall di Windows.
 - Server ospitato: vedi la sezione Debian; imposta `ACCESS_PASSWORD` così gli estranei non spendono i tuoi crediti.
 
 Il pannello di abbinamento LAN verifica che una regola in ingresso di Windows copra questo eseguibile ed entrambe le porte del server. Le copie di test private mantengono intatte le regole del firewall e la registrazione di PowerPoint.
@@ -284,31 +284,22 @@ Scarica il file per il tuo sistema dalla pagina **Releases** di questo repositor
 
 ### L'installer per Windows
 
-Una procedura guidata passo per passo nella lingua del tuo Windows (inglese, italiano, tedesco, francese, spagnolo, portoghese, olandese, polacco, russo, giapponese, cinese; le pagine personalizzate sono in inglese e italiano): benvenuto, licenza (proprietaria, © VoidExploit), cartella di installazione, una pagina **AI in locale su questo PC** (vedi sotto), poi la pagina finale con **Esegui Filow** e **Crea un collegamento sul desktop**. L'app si apre con una schermata iniziale (logo, barra di avanzamento, "Modelli locali · i dati restano su questo PC · GDPR" quando gira in locale, "Filtro PII attivo · GDPR" altrimenti) mentre si avviano i server locali, poi va alle Impostazioni per scaricare i modelli che hai spuntato.
+Il programma di installazione di Windows mostra la licenza e la cartella di installazione nella lingua del sistema. Nella pagina finale puoi scegliere **Esegui Filow** e **Crea un collegamento sul desktop**. L'app desktop apre la guida di benvenuto dopo l'installazione.
 
 #### AI locale scelta in base all'hardware
 
-L'installer esegue una scansione rapida (RAM, nome della GPU, spazio libero sul disco del profilo) e preseleziona i modelli che girano bene su quella macchina; la pagina mostra il risultato della scansione e lascia spuntare o togliere qualsiasi voce, quindi nulla è imposto:
+La guida di benvenuto consiglia una configurazione in base a RAM, grafica e spazio libero. Controlla la dimensione del download e il modello opzionale per la dettatura in inglese, poi scegli **Scarica e continua**. Filow scarica i file in sequenza mentre usi la finestra principale. La barra mostra la percentuale complessiva, la quantità di dati trasferiti e il tempo residuo stimato. Se un trasferimento si interrompe, scegli **Riprova**. Filow ricorda i download completati anche dopo il riavvio.
 
-| Questo PC | Preselezionati |
-|---|---|
-| 32 GB di RAM o più | Whisper small, Clef Flash (decisioni in locale), Gemma 4 E4B (copione dalle slide) |
-| 16 GB | Whisper small con una vera GPU (NVIDIA, Radeon, Arc, Iris Xe) altrimenti Whisper base, Clef Flash, Gemma 4 E2B |
-| 8 GB | Whisper base, Gemma 4 E2B |
-| meno | Whisper base |
-
-I modelli Ollama più grandi vengono tolti se il disco resterebbe con meno di 3 GB liberi. **Installa Ollama in background** è spuntato ogni volta che lo è un modello Clef o Gemma: al primo avvio l'app scarica l'installer ufficiale di Ollama (circa 1 GB), lo esegue in silenzio, lo avvia e poi scarica i modelli scelti mentre usi l'app. La pagina Impostazioni mostra ogni passo (download di Ollama 42 % → installazione → avvio → pronto → download dei modelli) e ha lo stesso pulsante **Installa Ollama automaticamente** per dopo. Su macOS e Linux, o con la versione portable, l'app pone la stessa domanda in una finestra al primo avvio (macOS: Ollama.app viene estratta in `~/Applications`; Linux: viene mostrato lo script ufficiale di una riga, perché richiede sudo).
+Il totale include il programma di installazione di Ollama su Windows o macOS quando serve. Su Linux, se la configurazione richiede Ollama, usa il comando nelle impostazioni dei modelli locali.
 
 ### Primo avvio
 
 All’avvio normale, la Home mostra nove strumenti e guide. Scegli **Punti chiave**, poi **Apri il gobbo**. Quando il gobbo è inattivo, il collegamento **Home** permette di tornare alla lista. La configurazione dei modelli accettati e la pratica in sospeso si aprono per prime.
 
-1. Avvia l'app. Mostra un avviso che nessuna chiave OpenRouter è impostata.
-2. Menu **Filow → Apri la cartella di configurazione**. Trovi una cartella con due file:
-   - `.env` – incolla qui le tue chiavi (stesso formato di `.env.example`)
-   - `script.md` – i tuoi punti (modificabili anche da **Modifica punti** dentro l'app)
-3. Salva `.env`, chiudi e riavvia l'app.
-4. Premi **Avvia**, consenti il microfono, parla.
+1. Completa la guida di benvenuto e scegli se scaricare la configurazione locale.
+2. Premi **Avvia**, consenti il microfono e parla.
+
+Per una configurazione cloud che richiede chiavi API, apri **Filow → Apri la cartella di configurazione**. La cartella contiene `.env` (stesso formato di `.env.example`) e `script.md` (modificabile anche da **Modifica punti**). Riavvia Filow dopo una modifica manuale a `.env`.
 
 Posizione della cartella di configurazione:
 
@@ -811,7 +802,7 @@ Quando è disponibile il rettangolo del bersaglio, il puntatore si ferma sul suo
 
 Un riquadro attività per PowerPoint vive in [apps/powerpoint](apps/powerpoint/README.md). Le note del relatore diventano lo script (una slide per sezione, le righe `-` sono i punti), il riquadro segue la slide selezionata mentre modifichi, e gestisce da sé il microfono su Windows e in PowerPoint per il web, oppure altrove rispecchia una sessione tramite codice. PowerPoint nasconde i riquadri durante una presentazione e non offre un'API per seguirla, quindi sul palco la vista dal vivo è il mirror sul telefono o l'app desktop. Compila con `npm run build -w apps/powerpoint`; il riquadro viene poi servito dall'app web sotto `/powerpoint/`.
 
-**Windows e macOS, un clic.** Al primo avvio l'app desktop chiede "Aggiungere Filow a PowerPoint?". Sì crea un certificato per localhost e lo rende attendibile per il tuo utente (Windows: una finestra di conferma; macOS: la password del portachiavi di login una volta), avvia un proxy HTTPS sulla porta 4749 davanti all'app e registra l'add-in per PowerPoint: tramite la chiave di sideload per sviluppatori di Office su Windows (HKCU, senza admin) o la cartella `wef` del container di PowerPoint su macOS. Riavvia PowerPoint e Filow è nella scheda Home (Mac: Inserisci → Miei componenti aggiuntivi). Il riquadro parla con l'app su questo computer, quindi tieni Filow in esecuzione mentre presenti; su Mac il riquadro è una vista (Office per Mac non dà il microfono agli add-in), quindi avvia la sessione nell'app o dal telefono. Il menu ha "Rimuovi Filow da PowerPoint su questo PC" per annullare, e la voce di installazione se hai risposto "Non ora".
+**Windows e macOS, un clic.** Scegli la voce per aggiungere Filow a PowerPoint nel menu desktop. Filow crea un certificato per localhost e lo rende attendibile per il tuo utente (Windows: una finestra di conferma; macOS: la password del portachiavi di login una volta), avvia un proxy HTTPS sulla porta 4749 davanti all'app e registra l'add-in per PowerPoint: tramite la chiave di sideload per sviluppatori di Office su Windows (HKCU, senza admin) o la cartella `wef` del container di PowerPoint su macOS. Riavvia PowerPoint e Filow è nella scheda Home (Mac: Inserisci → Miei componenti aggiuntivi). Il riquadro parla con l'app su questo computer, quindi tieni Filow in esecuzione mentre presenti; su Mac il riquadro è una vista (Office per Mac non dà il microfono agli add-in), quindi avvia la sessione nell'app o dal telefono. Il menu ha "Rimuovi Filow da PowerPoint su questo PC" per annullare.
 
 **Altri computer.** PowerPoint carica gli add-in solo via HTTPS e non ne mostra mai uno da solo: ha bisogno di un file manifest. Dall'app desktop: attiva **Condividi sul telefono da qualsiasi rete**, poi menu → **Add-in PowerPoint: salva il manifest per un altro computer…**; il file punta all'URL del tunnel pubblico. Caricalo in PowerPoint per il web (Home → Componenti aggiuntivi → Altri componenti aggiuntivi → Miei componenti aggiuntivi → Carica il mio componente aggiuntivo) oppure, su Windows, tramite una cartella condivisa attendibile (passaggi nel README dell'add-in). L'URL del tunnel cambia ogni volta che la condivisione riparte, quindi questo serve per provare; per un'installazione permanente fai il deploy sul tuo server con HTTPS, imposta `PUBLIC_ORIGIN=https://your-domain` in `.env`, e la stessa voce di menu scrive un manifest per quel dominio.
 

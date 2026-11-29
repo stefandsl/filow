@@ -24,7 +24,8 @@ export function offersDownload(offer: { online: boolean; unknown?: boolean; down
  * The size the setup step shows and asks about: the offer's total, less the share of the cleanup model
  * (S1-mini by Superwhisper) when its line is unticked.
  */
-export function offerGb(offer: { downloadGb: number; cleanup?: { gb: number } | null }, cleanupTicked: boolean): number {
+export function offerGb(offer: { downloadGb: number; bytes?: number; cleanup?: { gb: number; bytes?: number } | null }, cleanupTicked: boolean): number {
+  if (offer.bytes !== undefined) return Math.round((offer.bytes - (cleanupTicked ? 0 : offer.cleanup?.bytes ?? 0)) / 1e8) / 10;
   if (cleanupTicked || !offer.cleanup) return offer.downloadGb;
   return Math.max(0, Math.round((offer.downloadGb - offer.cleanup.gb) * 10) / 10);
 }

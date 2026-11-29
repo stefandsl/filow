@@ -9,7 +9,8 @@ import { spawnTestApp } from "./test-launch.cjs";
 //          [--lang en|it] [--keyboard] [--models <dir to copy into the profile>] [--mic <wav> (QA build)]
 //          [--offline] [--no-ollama] [--no-mic] [--accept-local-ai] [--welcome-only]
 //          [--devtools <port>] [--port <app port; the session port is the next one>] [--profile <new dir on G:>]
-// Writes G:/FILOW/tmp/t3-shots/<round>/*.png and report.json. Stops only the process tree it started.
+// --check-setup checks one acceptance through completion; --out selects the report directory.
+// Writes screenshots and report.json. Stops only the process tree it started.
 // Exit code: 0 PASS; 1 the probe crashed; 2 no main window; 3 timeout; 4 a check failed (no point ticked,
 // an axe violation or axe error, a Tab stop without visible focus, zoom overflow): onboarding-verdict.mjs.
 import { execFileSync, execSync } from "node:child_process";
@@ -26,7 +27,7 @@ const round = opt("round", "probe");
 const lang = opt("lang", "en");
 const keyboard = flag("keyboard");
 const DEVTOOLS = Number(opt("devtools", "9353")), PORT = Number(opt("port", "4821"));
-const OUT = path.join("G:/FILOW/tmp/t3-shots", round);
+const OUT = opt("out") ? path.resolve(opt("out")) : path.join("G:/FILOW/tmp/t3-shots", round);
 const profile = opt("profile") ? path.resolve(opt("profile")) : path.join("G:/FILOW/tmp", `t3-profile-${round}-${Date.now().toString(36)}`);
 if (/^c:/i.test(profile)) { console.error(`profile must not be on C: (the app's temp goes there too): ${profile}`); process.exit(1); }
 // A first run needs an empty profile: never reuse one (it would skip the welcome and measure nothing).
@@ -54,7 +55,7 @@ if (opt("mic")) env.FILOW_OKF_FAKE_MIC = path.resolve(opt("mic"));
 const app = spawnTestApp(path.join(exeDir, "Filow.exe"), [`--remote-debugging-port=${DEVTOOLS}`, `--lang=${lang === "it" ? "it-IT" : "en-US"}`], { env, stdio: "ignore" });
 const stop = () => { try { execSync(`taskkill /PID ${app.pid} /T /F`, { stdio: "ignore" }); } catch { /* gone */ } };
 process.on("exit", stop);
-setTimeout(() => { report.problems.push("probe timeout (6 min)"); finish(3); }, 360000);
+setTimeout(() => { report.problems.push("probe timeout"); finish(3); }, flag("check-setup") ? 30 * 60_000 : 360000);
 
 // ---- CDP ----
 async function targets() { try { return await (await fetch(`http://127.0.0.1:${DEVTOOLS}/json`)).json(); } catch { return []; } }
@@ -260,6 +261,7 @@ try {
     }
     await w.call("Emulation.clearDeviceMetricsOverride");
     await sleep(250);
+    if (info === "setup" && flag("check-setup")) report.quoted = await w.evaluate('document.querySelector("#setup-size").textContent');
     if (info === "setup" && flag("welcome-only")) await finish(0); // never start a real download from a probe
     // Ready for a take with an optional rest to download: answer "Not now" (Escape on the keyboard) unless
     // --accept-local-ai; the probe measures the way to the first take, not a 10 GB download.
@@ -317,6 +319,36 @@ try {
   step("main", { shot: await main.shot("main"), words: mainWords, url: await main.evaluate("location.href") });
   await axe(main, "main");
 
+  // The setup pass ends at the first window, after counting native boxes and observing actual transfer progress.
+  if (flag("check-setup")) {
+    let state = await main.evaluate("window.filow.setupDownloads.status()");
+    const queue = () => JSON.parse(fs.readFileSync(path.join(profile, "settings.json"), "utf8")).setupQueue;
+    const plan = queue();
+
+    const accepted = log().split("\n").filter(line => line.includes("welcome: speech setup accepted"));
+    const dialogs = report.steps.filter(s => s.name.startsWith("dialog"));
+    report.setup = { accepted: accepted.length, dialogs: dialogs.length, plan: plan?.items, firstProgress: state };
+    if (accepted.length !== 1 || dialogs.length || !state || state.failed || !state.total || !state.loaded) {
+      report.problems.push("Expected one acceptance, zero dialogs and a running transfer");
+    }
+    if (plan) {
+      const bytes = plan.items.reduce((sum, item) => sum + item.bytes, 0);
+      const quoted = (Math.round(bytes / 1e8) / 10).toLocaleString(lang);
+      if (state?.total !== bytes || !report.quoted?.includes(quoted)) report.problems.push("Welcome and transfer sizes differ");
+    }
+    for (const theme of ["light", "dark"]) {
+      await main.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
+      await sleep(200);
+      await main.shot(`setup-progress-${theme}`);
+    }
+    while (!report.problems.length && queue()) {
+      await sleep(2000);
+      state = await main.evaluate("window.filow.setupDownloads.status()");
+      if (state?.failed) report.problems.push(`Setup stopped at ${state.name}`);
+    }
+    report.setup.completed = !queue();
+    await finish();
+  }
   // First take.
   if (flag("no-mic")) await main.evaluate(`navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error("Requested device not found"), { name: "NotFoundError" })); true`);
   const startSel = `[...document.querySelectorAll("button")].find(b => b.querySelector('[data-icon="play"], svg') && /Start take|Avvia/.test(b.textContent))`;

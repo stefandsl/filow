@@ -410,3 +410,7 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R456 (2026-11-29, X-20b): Keep optional QA arguments from interrupting normal preload initialization. Check: run the real preload with the LAN pairing fixture and verify the isolated capture shortcut in the QA package.
 
 - R457 (2026-11-29, X-20b): Read mutable desktop settings from main when their consumer mounts and honor them when starting a take. Check: toggle Offline on Home, open the prompter with Cloud remembered, and verify the Offline chip, local speech choices and disabled cloud start.
+- R458 (2026-11-29, X-19-6): Quote and run the same ordered desktop setup list, including the selected optional models. Check each tier, restart an interrupted queue, and accept setup on an empty packaged profile while counting native dialogs.
+- R459 (2026-11-29, X-19-6): Check combined progress in the packaged main window during an actual transfer. Check that the percentage, transferred size and time remaining have visible spacing in both themes.
+- R460 (2026-11-29, X-19-6): Estimate remaining transfer time from two byte samples for the active file. Check that connection startup and bytes resumed from disk do not generate an ETA from the first chunk.
+- R461 (2026-11-29, X-19-6): Keep a measured Windows Git recovery timeout local to the checkout fixture. Check all five interrupted states in the full suite.

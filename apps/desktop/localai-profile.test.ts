@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import { createHash } from "node:crypto";
+import { offerGb } from "./welcome-flow";
 import path from "node:path";
 import { runInThisContext } from "node:vm";
 import Module, { createRequire } from "node:module";
@@ -29,7 +31,7 @@ const { CATALOG, hardwareScan, profileOf, recommend } = loadLocalai() as {
   CATALOG: Record<string, unknown>;
   hardwareScan: (o?: { refresh?: boolean; run?: ProbeRunner }) => Promise<Hw & { gpu: string }>;
   profileOf: (hw: Hw) => string;
-  recommend: (hw: Hw & { gpuClass?: string }) => { profile: string; models: string[] };
+  recommend: (hw: Hw & { gpuClass?: string }) => { profile: string; models: string[]; downloadGb: number };
 };
 
 // every combination the rules distinguish, and the values just around each threshold
@@ -66,7 +68,7 @@ describe("first-start recommendation follows the setup profiles", () => {
   });
 
   // Review T2 finding 2: the screen helper downloaded must be the one OK Filow calls (setupChoices)
-  it("downloads exactly the profile's models (no other screen helper), plus Whisper and the slide model, at every free disk size", () => {
+  it("downloads exactly the profile's models (no other screen helper), plus the slide model, at every free disk size", () => {
     for (const ramGb of RAM)
       for (const cores of CORES)
         for (const gpu of GPUS)
@@ -86,6 +88,28 @@ describe("first-start recommendation follows the setup profiles", () => {
         }
   });
 
+  it.each([[8, 2, 0], [16, 8, 0], [32, 12, 8]])("offers only the desktop tier downloads on %i GB, %i cores, %i GB VRAM", async (ramGb, cores, vram) => {
+    const machine: MachineInfo = { ramGb, cores, gpu: { kind: vram ? "discrete" : "none", vramGb: vram }, freeDiskGb: 100 };
+    const rec = recommend({ ramGb, cores, gpuKind: machine.gpu.kind, vramGb: vram, freeGb: 100 });
+    const tier = profileRules.resolveSetup("auto", machine);
+    const downloads = profileRules.missingModels(tier.choices, { ollama: [], sherpa: false });
+    const script = profileRules.scriptModel(machine);
+    if (script) downloads.push(script);
+    expect(rec.models).toEqual(downloads.map(m => m.name));
+    expect(rec.downloadGb).toBe(Math.round(downloads.reduce((n, m) => n + m.downloadGb, 0) * 10) / 10);
+    const { quoteSetup, totalBytes } = require("./setup-downloads");
+    const assetBytes = 123456789;
+    const items = await quoteSetup([...rec.models, "s1-mini"], {
+      catalog: CATALOG, speechBytes: 475271763, cleanupBytes: 484219808, installerUrl: "installer",
+      hasBlob: () => false,
+      request: async (url: string) => url === "installer" ? new Response(null, { headers: { "content-length": "234567890" } }) :
+        Response.json({ layers: [], config: { digest: "sha256:" + createHash("sha256").update(url).digest("hex"), size: assetBytes } }),
+    });
+    const expected = 475271763 + 484219808 + 234567890 + downloads.filter(m => m.runtime === "ollama").length * assetBytes;
+    expect(totalBytes(items)).toBe(expected);
+    expect(offerGb({ bytes: totalBytes(items), downloadGb: rec.downloadGb }, true)).toBe(Math.round(expected / 1e8) / 10);
+  });
+
   it("never Clef below Best quality; nothing for OK Filow under 6 GB", () => {
     const cases: Array<[Hw, string]> = [
       [{ ramGb: 8, cores: 4, gpuKind: "none", vramGb: null, freeGb: 100 }, "lite"],
@@ -97,8 +121,8 @@ describe("first-start recommendation follows the setup profiles", () => {
       expect(rec.profile).toBe(profile);
       expect(rec.models.includes("clef-flash")).toBe(profile === "advanced");
     }
-    expect(recommend({ ramGb: 4, cores: 2, gpuKind: "none", vramGb: null, freeGb: 100 }).models).toEqual(["nemotron-streaming", "whisper-base"]);
-    expect(recommend({ ramGb: 6, cores: 2, gpuKind: "none", vramGb: null, freeGb: 100 }).models).toEqual(["nemotron-streaming", "whisper-base", "lfm3-vl"]);
+    expect(recommend({ ramGb: 4, cores: 2, gpuKind: "none", vramGb: null, freeGb: 100 }).models).toEqual(["nemotron-streaming"]);
+    expect(recommend({ ramGb: 6, cores: 2, gpuKind: "none", vramGb: null, freeGb: 100 }).models).toEqual(["nemotron-streaming", "lfm3-vl"]);
   });
 });
 

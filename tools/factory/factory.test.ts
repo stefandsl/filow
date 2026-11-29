@@ -942,7 +942,7 @@ it.each(['dependencies', 'dirty', 'branch', 'unrelated commit', 'ticketed commit
     expect(git(copy, 'status', '--porcelain')).toBe('');
     expect(git(copy, 'branch', '--show-current')).toBe(state.branch);
     expect(git(copy, 'rev-parse', 'HEAD')).toBe(expectedHead);
-  });
+  }, 30000); // The real Windows Git checkout and recovery with a ticketed commit took 24.4 s.
 
 it('rejects a dirty builder reply, preserves the ticket and accepts only the ticketed private commit', async () => {
   const { builderCheckout, builderResult } = await import('./builder.mjs');

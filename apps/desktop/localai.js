@@ -117,8 +117,8 @@ function profileOf(hw) {
 }
 
 /**
- * What this machine can run comfortably: exactly its setup profile's downloads (setupChoices), the
- * Whisper model of that profile for the browser, plus the slide model the RAM allows (script from
+ * What this machine can run comfortably: the desktop profile downloads plus the slide model for
+ * this machine (script from
  * slides). The profile's own models already fit (the core picks a lighter setup, or no screen
  * helper, when they would not); only the slide model is dropped for disk space, keeping 4 GB free.
  */
@@ -127,13 +127,8 @@ function recommend(hw) {
   const machine = machineOf(hw);
   const profile = recommendProfile(machine).profile;
   const choices = setupChoices(profile, machine);
-  const whisper = `whisper-${choices.stt.browserWhisper.split("whisper-")[1]}`;
-  // the matcher's small model ("browser") loads inside the page on first use and is not listed here
-  let models = [
-    ...choices.models.filter((m) => m.runtime === "sherpa").map((m) => m.name),
-    whisper,
-    ...choices.models.filter((m) => m.runtime === "ollama").map((m) => m.name),
-  ];
+  // Browser fallback speech and the on-demand matcher are outside the desktop download.
+  let models = choices.models.filter(m => m.runtime !== "browser").map(m => m.name);
   if (hw.ramGb >= 32) models.push("gemma4:e4b");
   else if (hw.ramGb >= 8) models.push("gemma4:e2b");
   const total = (list) => list.reduce((s, n) => s + (CATALOG[n]?.dl || 0), 0);
@@ -519,12 +514,20 @@ async function installOllama(binDir, onStatus, deps = {}) {
     const installedByUs = require("./local-ownership").ownership(path.dirname(binDir));
     installedByUs.beginRuntime(platform);
     fs.mkdirSync(binDir, { recursive: true });
+    const fetchInstaller = async (url, file) => {
+      const resume = deps.resume === true;
+      const dest = resume ? file + ".part" : file;
+      report({ state: "downloading", pct: 0 });
+      try {
+        await download(url, dest, { onPct: (pct, bytes) => report({ state: "downloading", pct, bytes }), resume, idleMs, signal });
+        if (resume) fs.renameSync(dest, file);
+      } catch (err) {
+        throw isCancelled(err) ? err : stepError("download_failed", `Ollama download failed: ${err.message}`);
+      }
+    };
     if (platform === "win32") {
       const setup = path.join(binDir, "OllamaSetup.exe");
-      report({ state: "downloading", pct: 0 });
-      await download(urls.win32, setup, { onPct: (pct) => report({ state: "downloading", pct }), idleMs, signal }).catch((err) => {
-        throw isCancelled(err) ? err : stepError("download_failed", `Ollama download failed: ${err && err.message ? err.message : err}`);
-      });
+      await fetchInstaller(urls.win32, setup);
       // SEC-15: run the installer only with a valid Windows signature from Ollama Inc.
       try {
         await require("./integrity.js").verifyAuthenticode(setup, "Ollama Inc.");
@@ -558,10 +561,7 @@ async function installOllama(binDir, onStatus, deps = {}) {
     } else {
       const zip = path.join(binDir, "Ollama-darwin.zip");
       const staging = path.join(binDir, "ollama-staging");
-      report({ state: "downloading", pct: 0 });
-      await download(urls.darwin, zip, { onPct: (pct) => report({ state: "downloading", pct }), idleMs, signal }).catch((err) => {
-        throw isCancelled(err) ? err : stepError("download_failed", `Ollama download failed: ${err && err.message ? err.message : err}`);
-      });
+      await fetchInstaller(urls.darwin, zip);
       report({ state: "installing", pct: 0 });
       try {
         installMacApp(zip, staging, path.join(os.homedir(), "Applications"));
@@ -587,4 +587,4 @@ const OLLAMA_STOPPED = /\bOllama\b.*\bis not running\b/;
 /** A failed OK Filow answer { error, code } that means Ollama is stopped: the panel's code for it, or the server's sentence itself. */
 const isOllamaStopped = (failure) => Boolean(failure && (failure.code === "ollama_stopped" || OLLAMA_STOPPED.test(String(failure.error || ""))));
 
-module.exports = { isolatedOllamaUrl, ollamaProbeUrl, fetchOllamaTags, CATALOG, OLLAMA_STOPPED, isOllamaStopped, hardwareScan, profileOf, recommend, ollamaExe, ollamaVersion, ollamaIsLocal, probeOllama, scrubLogLine, startOllama, stopOwnOllama, installOllama, installMacApp };
+module.exports = { OLLAMA_DOWNLOADS, isolatedOllamaUrl, ollamaProbeUrl, fetchOllamaTags, CATALOG, OLLAMA_STOPPED, isOllamaStopped, hardwareScan, profileOf, recommend, ollamaExe, ollamaVersion, ollamaIsLocal, probeOllama, scrubLogLine, startOllama, stopOwnOllama, installOllama, installMacApp };

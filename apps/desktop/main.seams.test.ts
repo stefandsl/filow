@@ -65,6 +65,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     "node:http": { get: () => { const req = new EventEmitter(); queueMicrotask(() => req.emit("error", new Error("Ollama absent"))); return req; } },
     "node:https": { get: outbound }, "node:crypto": {}, "node:net": {}, "node:child_process": childProcess,
     "node:worker_threads": {}, "node:events": EventEmitter,
+    "./setup-downloads": createRequire(import.meta.url)("./setup-downloads.js"),
     "./stt-download": { idleTimeout: () => ({ stop() {} }), retryDownload: (operation: () => unknown) => operation() },
     "./integrity": { sha256File: async () => "" },
     "./vendor/i18n": { t: recordingT, isLang, langFromLocale }, "./vendor/profile": profileRules, "./vendor/hardware": hardwareRules, "./slideshow": {},
@@ -103,7 +104,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
        setTakeLive, loadUpdater, installUpdate, setUpdateState, setMainWin: (win, shown = false) => { mainWin = win; mainWasShown = shown; }, setLang: lang => { settings.lang = lang; },
        guardNavigation, endTakeWithPage, APP_URL, publicSession: () => currentSession, setSlideShowRunning: running => { slideShow = { ...slideShow, running }; },
        setTrackingSession: session => { sttSession = session; },
-       offerLocalAi, offerFirewall, welcomeSetup, registerHotkey, permissionFor, copyText: text => clipboard.writeText(text), settings: () => settings, patchSettings: patch => Object.assign(settings, patch),
+       offerLocalAi, welcomeSetup, registerHotkey, permissionFor, copyText: text => clipboard.writeText(text), settings: () => settings, patchSettings: patch => Object.assign(settings, patch),
        onWelcomeReady, welcomeOfferForStep, chooseWelcomeSetup, setWelcomeWin: win => { welcomeWin = win; }, buildMenu, st, initializeUiPreferences,
        setLocalAiHardware: hw => { localAiHardware = Promise.resolve(hw); } });`, {
     require: (id: string) => {
@@ -636,13 +637,10 @@ describe("desktop shell texts at run time", () => {
     const f = fixture();
     f.api.setLocalAiHardware(machine("win32"));
     await f.api.offerLocalAi();
-    f.api.patchSettings({ remoteShare: false });
-    f.showMessageBox.mockResolvedValueOnce({ response: 1 }); // "Later": the rule is not written
-    await f.api.offerFirewall(null);
     await f.api.checkForUpdates({ manual: true });
     for (const key of ["title", "local", "guard", "download", "starting"]) f.api.st(key);
     const asked = [...f.asked];
-    for (const prefix of ["shell.localAi.", "shell.firewall.", "catalog.", "menu.", "shell.splash."]) expect(asked.some((k) => k.startsWith(prefix)), prefix).toBe(true);
+    for (const prefix of ["shell.localAi.", "catalog.", "menu.", "shell.splash."]) expect(asked.some((k) => k.startsWith(prefix)), prefix).toBe(true);
     // st() is called with names this test made up: only the ones the dictionary has count as asked by the shell.
     const real = asked.filter((k) => !k.startsWith("shell.splash.") || k in DICTIONARIES.en);
     expect(missing(real)).toEqual([]);
@@ -719,19 +717,7 @@ describe("first-run dialogs after the welcome", () => {
     await f.api.offerLocalAi(); // the fake machine (0 GB RAM) still gets the Lite recommendation
     expect(f.showMessageBox).toHaveBeenCalledOnce();
   });
-  it("the public link is on: the firewall question is left to the pairing panel", async () => {
-    const f = fixture();
-    f.api.patchSettings({ remoteShare: true });
-    await f.api.offerFirewall(null);
-    expect(f.showMessageBox).not.toHaveBeenCalled();
-  });
-  it("the public link is off and the rule is missing: the firewall question is asked", async () => {
-    const f = fixture();
-    f.api.patchSettings({ remoteShare: false });
-    f.showMessageBox.mockResolvedValueOnce({ response: 1 });
-    await f.api.offerFirewall(null);
-    expect(f.showMessageBox).toHaveBeenCalledOnce();
-  });
+
 });
 
 // Review T3 findings 2, 3, 8 on the main-process side of the welcome (the IPC handlers call these).

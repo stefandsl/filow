@@ -241,6 +241,16 @@ contextBridge.exposeInMainWorld("filow", {
     useInterface: (address) => ipcRenderer.invoke("net:useInterface", address),
   },
   /** Local AI setup: hardware scan + recommendation, unattended Ollama install with progress. */
+  setupDownloads: {
+    status: () => ipcRenderer.invoke("setup:status"),
+    retry: () => ipcRenderer.invoke("setup:retry"),
+    start: names => ipcRenderer.invoke("setup:start", names),
+    subscribe: fn => {
+      const listener = (_event, state) => fn(state);
+      ipcRenderer.on("setup:progress", listener);
+      return () => ipcRenderer.removeListener("setup:progress", listener);
+    },
+  },
   localAi: {
     status: () => ipcRenderer.invoke("localai:status"),
     hardware: () => ipcRenderer.invoke("localai:hardware"),

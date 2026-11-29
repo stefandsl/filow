@@ -153,7 +153,7 @@ function createS1Runtime(deps) {
     fetching = (async () => {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       log(`s1: downloading the model (${Math.round(MODEL.bytes / 1024 / 1024)} MiB) from huggingface.co`);
-      await deps.download(deps.modelUrl || MODEL_URL, part, { resume: true, fallbackSize: MODEL.bytes, onPct: (p) => { pct = p; }, signal: ctl.signal });
+      await deps.download(deps.modelUrl || MODEL_URL, part, { resume: true, fallbackSize: MODEL.bytes, onPct: (p, bytes) => { pct = p; deps.onBytes?.(bytes); }, signal: ctl.signal });
       await verifyDownload(part);
       if (ctl.signal.aborted) throw cancelError();
       fs.renameSync(part, dest);

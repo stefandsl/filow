@@ -118,9 +118,8 @@ To plug in profiles, replace `localAiInfo().recommended` in `welcomeSetupOffer` 
 ## 5. Open, outside T3 ownership (proposed patches for the orchestrator)
 
 1. Take blocked by CSP: `script-src` needs `blob:` for the audio worklet (T1 has it).
-2. "Add your OpenRouter key" box in main(): local-first means no key is needed; remove it, or show it only
-   when the user picks Cloud, translated, without `.env`.
-3. PowerPoint box at first start: ask when PowerPoint is first used, in plain words (no certificate talk).
+2. X-19-6 removed the startup OpenRouter box. Selecting OpenRouter in provider settings without a key shows the translated key prompt.
+3. X-19-6 moved PowerPoint installation to the desktop menu. Phone pairing offers the Windows firewall action.
 4. Start the servers while the welcome is open: today the splash starts after it (10 to 16 s measured).
 5. First take: skip the Cloud / Local / Auto dialog when the picked setup is ready (start on Auto).
 6. Default script: a short practice script in the UI language; the demo talk is English only.

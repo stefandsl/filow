@@ -41,7 +41,7 @@ function receiveArchive(res, out, { contentLength, fallbackSize, onPct, startAt 
         // log line and tell every window each time, which for a 500 MB model was 30,000 times.
         if (total) {
           const pct = Math.min(99, Math.round((startAt + received) / total * 100));
-          if (pct !== lastPct) { lastPct = pct; onPct(pct); }
+          if (pct !== lastPct) { lastPct = pct; onPct(pct, startAt + received); }
         }
         done(null, chunk);
       },

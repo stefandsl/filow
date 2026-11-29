@@ -91,6 +91,7 @@ export default function LocalModelsPage() {
 function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (l: Lang) => void; theme: "system" | "light" | "dark"; onTheme: (t: "system" | "light" | "dark") => void }) {
   const t = useT();
   const [status, setStatus] = useState<Status | null>(null);
+  const [needsRouterKey, setNeedsRouterKey] = useState(false);
   const [provider, setProvider] = useState<DecisionProviderId | "">("");
   const [progress, setProgress] = useState<Record<string, ReactNode>>({});
   /** One AbortController per running pull, so a pull started by mistake can be stopped. */
@@ -448,6 +449,11 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
   const getSetupModels = async (models: SetupModel[]) => {
     setSetupBusy(true);
     try {
+      const queue = desktopBridge()?.setupDownloads;
+      if (queue) {
+        await queue.start(models.map(m => m.name));
+        return;
+      }
       for (const m of models) {
         if (m.runtime === "llama") {
           // the same call the button in the Dictation section makes: the app downloads, resumes and checks the hash
@@ -469,6 +475,8 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
         }
         await pull(m.name);
       }
+    } catch {
+      setError(t("settings.ai.err.download_failed"));
     } finally {
       setSetupBusy(false);
       void refresh();
@@ -483,6 +491,9 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
   }, [status]);
 
   const choose = (id: DecisionProviderId | "") => {
+    const missing = id === "openrouter" && !status?.openrouterKey;
+    setNeedsRouterKey(missing);
+    if (missing) return;
     setProvider(id);
     setDecisionProvider(id);
   };
@@ -686,7 +697,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
               <div className="row">
                 {(["matcher", "clef-local", "openrouter", "clef-cloudflare"] as DecisionProviderId[]).map((id) => {
                   const disabled =
-                    (id === "openrouter" && (!status.openrouterKey || status.offline)) ||
+                    (id === "openrouter" && status.offline) ||
                     (id === "clef-cloudflare" && (!status.cloudflareKey || status.offline));
                   return (
                     <label key={id} className={`btn choice ${provider === id ? "primary" : ""}`} title={disabled ? t("settings.notConfigured") : ""}>
@@ -699,6 +710,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
                   {t("settings.serverDefault", { name: providerLabel(status.defaultProvider) })}
                 </label>
               </div>
+              {needsRouterKey && <p role="status">{t("menu.keyTitle")}</p>}
             </section>
           </details>
 

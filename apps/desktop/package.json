@@ -20,7 +20,7 @@
     "predist:win": "npm run vendor",
     "predist:mac": "npm run vendor",
     "predist:linux": "npm run vendor",
-    "build:welcome": "esbuild stt-unpack.js --bundle --platform=node --format=cjs --outfile=vendor/stt-unpack.js && esbuild welcome.ts --bundle --platform=browser --target=chrome130 --outfile=vendor/welcome.js && esbuild offered-choice=../../packages/core/src/offered-choice.ts i18n=../../packages/core/src/i18n/index.ts ui-preferences=../../packages/core/src/ui-preferences.ts profile=../../packages/core/src/profile.ts hardware=../../packages/core/src/hardware.ts --bundle --platform=node --format=cjs --outdir=vendor && esbuild ../web/app/theme-tokens.css --bundle --outfile=vendor/theme-tokens.css",
+    "build:welcome": "esbuild stt-unpack.js --bundle --platform=node --format=cjs --outfile=vendor/stt-unpack.js && esbuild welcome.ts --bundle --platform=browser --target=chrome130 --outfile=vendor/welcome.js && esbuild setup-auth=../server/src/auth.ts offered-choice=../../packages/core/src/offered-choice.ts i18n=../../packages/core/src/i18n/index.ts ui-preferences=../../packages/core/src/ui-preferences.ts profile=../../packages/core/src/profile.ts hardware=../../packages/core/src/hardware.ts --bundle --platform=node --format=cjs --outdir=vendor && esbuild ../web/app/theme-tokens.css --bundle --outfile=vendor/theme-tokens.css",
     "prestart": "npm run build:welcome && node native/uia/build.mjs && node native/action/build.mjs",
     "typecheck": "tsc --noEmit --strict --skipLibCheck --target es2022 --moduleResolution bundler --module esnext --jsx react-jsx welcome.ts"
   },
@@ -110,6 +110,7 @@
       "welcome.html",
       "welcome-preload.js",
       "welcome-setup.js",
+      "setup-downloads.js",
       "ui-preferences.js",
       "vendor/*.css",
       "okfilow.js",
@@ -316,7 +317,7 @@
       "owner": "stefandsl",
       "repo": "filow-releases"
     },
-    "copyright": "Copyright Ã‚Â© 2026 VoidExploit",
+    "copyright": "Copyright Ãƒâ€šÃ‚Â© 2026 VoidExploit",
     "asarUnpack": [
       "vendor/stt-unpack.js",
       "stt-worker.js",

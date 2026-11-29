@@ -71,16 +71,14 @@ describe("S1-mini in the setup: one download path, kept until the file is here",
     expect(wantModel(rt, s)).toEqual({ started: false, reason: "no runtime" });
     expect(s.sets).toEqual([]);
   });
-  it("the welcome's answer, the first-start dialog and the Settings button all go through wantCleanupModel in main.js", () => {
+  it("setup awaits the verified cleanup file and standalone Settings retains its pending wish", () => {
     const main = here("main.js");
-    expect(main).not.toMatch(/\.fetchModel\(/); // only s1-runtime.js wantModel starts the download
-    expect(main.match(/wantCleanupModel\(/g)!.length).toBeGreaterThanOrEqual(3); // its definition, Settings, the setup
+    expect(main).toMatch(/item.name === CLEANUP_MODEL[\s\S]{0,80}await s1Runtime\(\)\.fetchModel\(\)/);
     expect(main).toMatch(/ipcMain\.handle\("dictation:cleanup:download"[\s\S]{0,160}wantCleanupModel\("asked in Settings"\)/);
-    expect(main).toMatch(/choices\.models\.includes\(CLEANUP_MODEL\)/);
-    expect(main).toMatch(/settings\.cleanupModelWanted\) wantCleanupModel\(/);
-    // the settings page asks the app for the same thing, it does not download by itself
+    expect(main).toContain('wantCleanupModel("still pending")');
     const page = fs.readFileSync(path.join(__dirname, "../web/app/settings/local/page.tsx"), "utf8");
-    expect(page).toMatch(/m\.runtime === "llama"[\s\S]{0,260}downloadCleanup/);
+    expect(page).toContain("queue.start(models.map(m => m.name))");
+
   });
 });
 

@@ -330,7 +330,7 @@ async function ensureModel(userData, onStatus, spec = MODEL, opts = {}) {
       if (fs.existsSync(part) && fs.statSync(part).size > spec.sizeBytes) fs.rmSync(part, { force: true });
       if (!(fs.existsSync(part) && fs.statSync(part).size === spec.sizeBytes)) {
         // Resumes the part on disk; the pinned hash below makes a bad resume cost one fresh download, never a corrupt model.
-        await download(spec.url, part, { onPct: (pct) => onStatus({ state: "downloading", pct }), fallbackSize: spec.sizeBytes, resume: true, signal });
+        await download(spec.url, part, { onPct: (pct, bytes) => onStatus({ state: "downloading", pct, bytes }), fallbackSize: spec.sizeBytes, resume: true, signal });
       }
       if (opts.retryIntegrity) await verifyPart();
     }, attempt => onStatus({ state: "downloading", pct: partialPct(userData, spec), message: `download attempt ${attempt}/4` }),
@@ -389,7 +389,7 @@ async function ensureAll(userData, specs, onStatus, opts = {}) {
       // "cancelled" (the user's Stop) ends the run like a failure does, and is passed on as it is.
       if (s.state === "error" || s.state === "cancelled") failed = true;
       const pct = s.state === "cancelled" ? 0 : Math.min(99, Math.floor(((done + (spec.sizeBytes * s.pct) / 100) / total) * 100));
-      onStatus({ ...s, pct, model: spec.key ?? spec.id });
+      onStatus({ ...s, ...(Number.isFinite(s.bytes) && { bytes: done + s.bytes }), pct, model: spec.key ?? spec.id });
     }, spec, opts);
     if (failed) return;
     done += spec.sizeBytes;

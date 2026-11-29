@@ -238,7 +238,7 @@ The engine (the browser or desktop app with the microphone) creates a **session*
 How pairing is protected: a code works **once** and for **5 minutes** (the dialog shows the countdown and a New code button; a second phone needs a new code). A phone that pairs through the public link is **pending** until you accept it: the app shows the device ("iPhone · Safari") with Allow / View only / Reject, and the phone sees nothing until then. Phones on the same Wi-Fi as the desktop app are let in without the prompt. Pairing attempts are limited per address and globally, and the phone page never connects to a server other than its own without asking you.
 
 - Web mode: the relay is `apps/server` on port 4748, started by `npm run dev` together with the web app.
-- Desktop app: the relay runs inside the app. The QR carries your laptop's LAN address. The first launch triggers one Windows firewall prompt.
+- Desktop app: the relay runs inside the app. The QR carries your laptop's LAN address. Phone pairing offers the Windows firewall rule when needed.
 - Hosted server: see the Debian section; set `ACCESS_PASSWORD` so strangers cannot spend your credits.
 
 The LAN pairing panel checks that a Windows inbound rule covers this executable and both server ports. Private test copies leave firewall rules and PowerPoint registration alone.
@@ -280,31 +280,22 @@ Download the file for your OS from the **Releases** page of this repo (built aut
 
 ### The Windows installer
 
-A step-by-step wizard in the language of your Windows (English, Italian, German, French, Spanish, Portuguese, Dutch, Polish, Russian, Japanese, Chinese; the custom pages are in English and Italian): welcome, licence (proprietary, © VoidExploit), install folder, a **Local AI on this PC** page (see below), then the finish page with **Run Filow** and **Create a desktop shortcut**. The app opens with a splash screen (logo, progress bar, "Local models · data stays on this PC · GDPR" when it runs locally, "PII guard on · GDPR" otherwise) while the local servers start, then goes to Settings to fetch the models you ticked.
+The Windows installer guides you through the licence and installation folder in your Windows language. On the finish page you can select **Run Filow** and **Create a desktop shortcut**. The desktop app opens its welcome guide after installation.
 
 #### Local AI chosen from your hardware
 
-The installer runs a quick scan (RAM, GPU name, free disk on your profile drive) and preselects the models that run well on that machine; the page shows the scan result and lets you tick or untick anything, so nothing is forced:
+The welcome guide recommends a setup from the RAM, graphics hardware and free disk on this computer. Review the download size and the optional English dictation model, then select **Download and continue**. Filow downloads the selected files in sequence while you use the main window. The progress bar shows the combined percentage, transferred size and estimated time left. If a transfer fails, choose **Try again** to resume. Filow remembers completed downloads across restarts.
 
-| This PC | Preselected |
-|---|---|
-| 32 GB RAM or more | Whisper small, Clef Flash (local decisions), Gemma 4 E4B (script from slides) |
-| 16 GB | Whisper small on a real GPU (NVIDIA, Radeon, Arc, Iris Xe) else Whisper base, Clef Flash, Gemma 4 E2B |
-| 8 GB | Whisper base, Gemma 4 E2B |
-| less | Whisper base |
-
-The biggest Ollama models are dropped when the disk would end up with less than 3 GB free. **Install Ollama in the background** is ticked whenever a Clef or Gemma model is: on first start the app downloads the official Ollama installer (about 1 GB), runs it silently, starts it, then pulls the chosen models while you use the app. The Settings page shows every step (downloading Ollama 42 % → installing → starting → ready → model pulls) and has the same **Install Ollama automatically** button for later. On macOS and Linux, or with the portable build, the app asks the same question in a dialog on first start (macOS: Ollama.app is unzipped into `~/Applications`; Linux: the official one-line install script is shown, since it needs sudo).
+The total includes the Ollama installer on Windows or macOS when it is needed. On Linux, install Ollama using the command in local model settings if your setup needs it.
 
 ### First start
 
 On an ordinary desktop launch, Home shows nine tools and guides. Choose **Talking points**, then **Open the prompter**. The idle prompter header has a **Home** link. Accepted model setup and pending practice open first.
 
-1. Launch the app. It shows a notice that no OpenRouter key is set.
-2. Menu **Filow → Open config folder**. You get a folder with two files:
-   - `.env` – paste your keys here (same format as `.env.example`)
-   - `script.md` – your talking points (also editable from **Edit points** inside the app)
-3. Save `.env`, quit and relaunch the app.
-4. Press **Start take**, allow the microphone, talk.
+1. Complete the welcome guide and choose whether to download the local setup.
+2. Press **Start take**, allow the microphone and speak.
+
+For a cloud setup that requires API keys, open **Filow → Open config folder**. The folder contains `.env` (same format as `.env.example`) and `script.md` (also editable from **Edit points**). Restart Filow after editing `.env` manually.
 
 Config folder locations:
 
@@ -800,7 +791,7 @@ When a target rectangle is available, the pointer lands on its corner and underl
 
 A task pane for PowerPoint lives in [apps/powerpoint](apps/powerpoint/README.md). Your speaker notes become the script (one slide per section, `-` lines are points), the pane follows the selected slide while you edit, and it runs the microphone itself on Windows and PowerPoint for the web or mirrors a session by code elsewhere. PowerPoint hides panes during a slide show and offers no API to follow one, so on stage the phone mirror or the desktop app is the live view. Build with `npm run build -w apps/powerpoint`; the pane is then served by the web app under `/powerpoint/`.
 
-**Windows and macOS, one click.** On first start the desktop app asks "Add Filow to PowerPoint?". Yes creates a certificate for localhost and trusts it for your user (Windows: one confirmation dialog; macOS: the login-keychain password once), starts an HTTPS proxy on port 4749 in front of the app, and registers the add-in for PowerPoint: through Office's developer sideload key on Windows (HKCU, no admin) or the `wef` folder of the PowerPoint container on macOS. Restart PowerPoint and Filow is on the Home tab (Mac: Insert → My Add-ins). The pane talks to the app on this computer, so keep Filow running while you present; on a Mac the pane is a view (Office for Mac gives add-ins no microphone), so start the take in the app or from the phone. The menu has "Remove Filow from PowerPoint on this PC" to undo it, and the install item if you said "Not now".
+**Windows and macOS, one click.** Choose "Add Filow to PowerPoint on this PC" in the desktop menu. Filow creates a certificate for localhost and trusts it for your user (Windows: one confirmation dialog; macOS: the login-keychain password once), starts an HTTPS proxy on port 4749 in front of the app, and registers the add-in for PowerPoint: through Office's developer sideload key on Windows (HKCU, no admin) or the `wef` folder of the PowerPoint container on macOS. Restart PowerPoint and Filow is on the Home tab (Mac: Insert → My Add-ins). The pane talks to the app on this computer, so keep Filow running while you present; on a Mac the pane is a view (Office for Mac gives add-ins no microphone), so start the take in the app or from the phone. The menu has "Remove Filow from PowerPoint on this PC" to undo it.
 
 **Other computers.** PowerPoint only loads add-ins over HTTPS and never shows one by itself: it needs a manifest file. From the desktop app: turn on **Share to phone on any network**, then menu → **PowerPoint add-in: save manifest for another computer…**; the file points at the public tunnel URL. Sideload it in PowerPoint for the web (Home → Add-ins → More Add-ins → My Add-ins → Upload My Add-in) or, on Windows, through a trusted shared folder (steps in the add-in README). The tunnel URL changes each time sharing restarts, so this is for trying it out; for a permanent install deploy on your server with HTTPS, set `PUBLIC_ORIGIN=https://your-domain` in `.env`, and the same menu item writes a manifest for that domain.
 

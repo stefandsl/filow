@@ -271,6 +271,7 @@ let startupTransition = false, quitting = false;
 let welcomeHydrationTimer;
 const { probeSetup, ollamaDiskModels, withCleanup, setupOffer, setupChoice, savedSetupAnswer, createOfferGate, CLEANUP_MODEL } = require("./welcome-setup");
 /** shown: the welcome's speech-setup step was answered; choice: that answer (install choices or null); rec, installed: what the offer was made from; offered: the offer the step showed. */
+const setupDownloads = require("./setup-downloads");
 const welcomeSetup = { shown: false, choice: null, rec: null, installed: null, offered: null };
 // The hardware scan behind the offer waits until the welcome window is on screen (opened in welcome:ready).
 const welcomeOffer = createOfferGate(computeWelcomeOffer);
@@ -281,7 +282,7 @@ async function computeWelcomeOffer() {
   logLine(`welcome: hardware scan ${Date.now() - scanStarted} ms`);
   const installed = await probeSetup({
     fetchJson: () => localAi.fetchOllamaTags(),
-    sherpaReady: () => sttLocal.modelReady(userData),
+    sherpaReady: () => sttStatus().model === "ready",
     // Chromium's CacheStorage for this profile: empty or absent = no Whisper model can be cached yet.
     browserCache: () => {
       const dir = path.join(userData, "Service Worker", "CacheStorage");
@@ -294,7 +295,16 @@ async function computeWelcomeOffer() {
   const rec = withCleanup(info.recommended, s1Runtime().status(), localAi.CATALOG);
   welcomeSetup.rec = rec;
   welcomeSetup.installed = installed;
-  return setupOffer({ hw: info, rec, catalog: localAi.CATALOG, installed, online: !offline && net.isOnline() });
+  const offer = setupOffer({ hw: info, rec, catalog: localAi.CATALOG, installed, online: !offline && net.isOnline() });
+  const choice = setupChoice(offer, rec, true, localAi.CATALOG, installed);
+  if (choice) {
+    const items = await setupItems(choice.models, installed.ollamaRunning);
+    welcomeSetup.items = items;
+    offer.needsOllama = items.some(i => i.name === "ollama-installer");
+    offer.bytes = setupDownloads.totalBytes(items);
+    offer.downloadGb = Math.round(offer.bytes / 1e8) / 10;
+  }
+  return offer;
 }
 
 function uiSender(event, welcomeOnly = false) {
@@ -470,6 +480,9 @@ function chooseWelcomeSetup(accept, cleanup = true) {
   welcomeSetup.shown = true; // answered: closing the window before this step still gets the question later
   // Kept on disk until offerLocalAi() uses it: quitting before the server check must not ask again.
   settings.welcomeSetupAnswer = { choice: welcomeSetup.choice };
+  if (welcomeSetup.choice && welcomeSetup.items) {
+    settings.setupQueue = { items: welcomeSetup.items.filter(i => i.name === "ollama-installer" || welcomeSetup.choice.models.includes(i.name)), next: 0 };
+  }
   try { saveSettings(); } catch (err) { logLine(`welcome: speech setup answer not saved: ${err.message}`); }
   logLine(`welcome: speech setup ${accept ? "accepted" : "declined"}${welcomeSetup.choice ? ` (${welcomeSetup.choice.models.join(", ")})` : ", nothing to download"}`);
   return { ok: true };
@@ -631,6 +644,23 @@ function wireScreenSense() {
   appHandle("remote:status", linkForPairing);
   wireStt();
   wireModels();
+  appHandle("setup:status", event => event.sender === mainWin?.webContents ? setupProgress : null);
+  appHandle("setup:retry", event => {
+    if (event.sender === mainWin?.webContents && settings.setupQueue) void resumeSetup();
+  });
+  appHandle("setup:start", async (event, names) => {
+    if (event.sender !== mainWin?.webContents || offline || !Array.isArray(names) || !names.length ||
+        !names.every(n => n === CLEANUP_MODEL || n === "nemotron-streaming" || Object.hasOwn(localAi.CATALOG, n) && localAi.CATALOG[n].ollama)) throw Error("Denied");
+    if (settings.setupQueue || preparingSetup) return false;
+    preparingSetup = true;
+    try {
+      const items = await setupItems(names);
+      settings.setupQueue = { items, next: 0 };
+      saveSettings();
+      void resumeSetup();
+      return true;
+    } finally { preparingSetup = false; }
+  });
   appHandle("localai:status", () => localAiState);
   appHandle("net:status", () => {
     const ranked = rankedInterfaces();
@@ -865,22 +895,6 @@ function allowFirewall() {
     p.on("error", () => resolve(firewallStatus()));
   });
 }
-function rebuildMenu(win) {
-  try {
-    buildMenu(win);
-  } catch {
-    /* menu rebuild is cosmetic */
-  }
-}
-// A LAN phone may need a Windows firewall rule. The same choice is available in the pairing panel.
-async function offerFirewall(win) {
-  if (privateLaunch || process.platform !== "win32" || settings.remoteShare !== false) { logLine("firewall offer: left to the pairing panel"); return; }
-  if (firewallStatus() !== "missing") return;
-  const tx = (key) => sharedText(`shell.firewall.${key}`, menuLang());
-  const { response } = await dialog.showMessageBox(win, { type: "question", title: tx("title"), message: tx("message"), detail: tx("detail"), buttons: [tx("allow"), tx("later")], defaultId: 0, cancelId: 1, noLink: true });
-  if (response === 0) await allowFirewall();
-}
-
 // ---- Phone on another network: Cloudflare quick tunnel (README "Phone on another network") ----
 // `cloudflared tunnel --url` gives a public https URL with no account. One tunnel for the
 // web app (the mirror page) and one for the session relay. The QR then carries public URLs,
@@ -1645,7 +1659,7 @@ function appIcon() {
 let s1 = null;
 /** The local runtime for S1-mini by Superwhisper (s1-runtime.js): started at the first English dictation. */
 function s1Runtime() {
-  s1 ||= require("./s1-runtime").createS1Runtime({ userData, logLine, spawn: require("node:child_process").spawn, download: require("./download").download, sha256File: require("./integrity").sha256File, threads: () => Math.max(2, Math.min(6, Math.floor((require("./qa.js").qaHardware?.()?.cores ?? os.cpus().length) / 2))) });
+  s1 ||= require("./s1-runtime").createS1Runtime({ userData, logLine, onBytes: bytes => setupBytes(CLEANUP_MODEL, bytes), spawn: require("node:child_process").spawn, download: require("./download").download, sha256File: require("./integrity").sha256File, threads: () => Math.max(2, Math.min(6, Math.floor((require("./qa.js").qaHardware?.()?.cores ?? os.cpus().length) / 2))) });
   return s1;
 }
 app.on("will-quit", () => { if (s1) s1.stop(); });
@@ -1815,6 +1829,70 @@ function setSttLanguage(language) {
 function sttStatus() {
   return { ...sttLocal.speechStatus(userData, { language: sttLanguage(), job: sttJob }), running: Boolean(sttSession && sttSession.ready) };
 }
+let activeTransfer = null;
+function setupBytes(name, bytes) {
+  if (activeTransfer?.name === name && Number.isFinite(bytes)) activeTransfer.progress(bytes);
+}
+function showSetupProgress(state) {
+  setupProgress = state;
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("setup:progress", state);
+}
+let setupProgress = null, setupRunning = false, preparingSetup = false;
+
+async function setupItems(names, running) {
+  const catalog = localAi.CATALOG;
+  const needsRuntime = names.some(n => catalog[n]?.ollama);
+  const modelsDir = process.env.OLLAMA_MODELS || path.join(os.homedir(), ".ollama", "models");
+  const needsInstaller = needsRuntime && !(running ?? await localAi.ollamaVersion()) && !localAi.ollamaExe();
+  return setupDownloads.quoteSetup(names, {
+    catalog, speechBytes: sttStatus().downloadBytes, cleanupBytes: require("./s1-runtime").MODEL.bytes,
+    installerUrl: needsInstaller && localAi.OLLAMA_DOWNLOADS[process.platform],
+    request: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(12000) }),
+    hasBlob: (digest, size) => {
+      try { return fs.statSync(path.join(modelsDir, "blobs", digest.replace(":", "-"))).size === size; }
+      catch { return false; }
+    },
+  });
+}
+
+async function transferSetupItem(item, progress) {
+  if (offline) throw Error("offline");
+  activeTransfer = { name: item.name, progress };
+  if (item.name === "nemotron-streaming") {
+    if (sttStatus().model === "ready") return;
+    await sttDownload();
+    if (sttStatus().model !== "ready") throw Error("speech download interrupted");
+  } else if (item.name === CLEANUP_MODEL) {
+    if (!await s1Runtime().fetchModel()) throw Error("cleanup download interrupted");
+    delete settings.cleanupModelWanted;
+  } else {
+    if (item.name !== "ollama-installer" && !(Object.hasOwn(localAi.CATALOG, item.name) && localAi.CATALOG[item.name].ollama)) throw Error("Invalid setup item");
+    await startOllamaInstall({ resume: true });
+    if (localAiState.state !== "ready") throw Error("Ollama unavailable");
+    if (item.name === "ollama-installer") return;
+    const secret = process.env.ACCESS_PASSWORD;
+    const token = secret && require("./vendor/setup-auth").mintEngineToken(secret, "desktop-setup", 60000);
+    const response = await fetch(APP_URL + "/api/local/pull", {
+      method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+      body: JSON.stringify({ name: item.name }), redirect: "error",
+    });
+    await setupDownloads.pullModel(response, progress, item.missing);
+  }
+}
+
+async function resumeSetup() {
+  const queue = settings.setupQueue;
+  if (setupRunning || !queue) return;
+  setupRunning = true;
+  try {
+    await setupDownloads.runQueue(queue, transferSetupItem, () => saveSettings(), showSetupProgress);
+    delete settings.setupQueue;
+    saveSettings();
+  } catch (error) {
+    showSetupProgress({ ...setupProgress, failed: true });
+    logLine(`setup download stopped: ${error.message}`);
+  } finally { activeTransfer = null; setupRunning = false; }
+}
 function sttBroadcast(channel, payload) {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload);
 }
@@ -1850,6 +1928,7 @@ function sttDownload(use = "tracking") {
   const signal = modelDownloads.begin("speech");
   sttDownloading = sttLocal
     .ensureAll(userData, sttLocal.requiredSpecs(key), (s) => {
+      setupBytes("nemotron-streaming", s.bytes);
       if (s.state === "cancelled") {
         // Stop is the user's choice: back to "Download", no error kept, and the log says who stopped it.
         sttJob = null;
@@ -1969,6 +2048,7 @@ function localAiInfo() {
   return localAiHardware;
 }
 function setLocalAi(s) {
+  setupBytes("ollama-installer", s.bytes);
   localAiState = s;
   logLine(`local AI: ${s.state}${s.pct ? ` ${s.pct}%` : ""}${s.code ? ` [${s.code}]` : ""}${s.error ? ` ${s.error}` : ""}`);
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("localai:status", s);
@@ -1988,7 +2068,7 @@ function localAiDeps() {
  * Installs Ollama if it is missing, then starts it and waits for it. `startOnly`: never download, only
  * start an Ollama that is installed (when Filow opens, or when OK Filow finds it stopped).
  */
-function startOllamaInstall({ startOnly = false } = {}) {
+function startOllamaInstall({ startOnly = false, resume = false } = {}) {
   if (!startOnly && process.env.FILOW_OFFLINE === "1") {
     setLocalAi({ ...localAiState, state: "error", pct: 0, code: "", error: sharedText("offline.downloadDisabled", menuLang()) });
     return Promise.resolve();
@@ -2007,7 +2087,7 @@ function startOllamaInstall({ startOnly = false } = {}) {
     setLocalAi(s);
   };
   localAiInstalling = Promise.resolve()
-    .then(() => localAi.installOllama(path.join(userData, "bin"), onStatus, { ...localAiDeps(), startOnly, signal }))
+    .then(() => localAi.installOllama(path.join(userData, "bin"), onStatus, { ...localAiDeps(), startOnly, resume, signal }))
     .catch((err) => {
       // whatever went wrong, the status may not stay on "starting"
       setLocalAi({ state: "error", pct: 0, code: "unexpected", error: String(err && err.message ? err.message : err), version: "", command: "" });
@@ -2476,7 +2556,6 @@ function buildMenu(win) {
             { label: mt("customHost"), enabled: false },
           ],
         },
-        ...(!privateLaunch && process.platform === "win32" ? [{ label: mt("firewall"), click: () => void allowFirewall().then(() => rebuildMenu(win)) }] : []),
         ...(!privateLaunch ? [settings.pptInstalled
           ? { label: mt("pptRemove"), click: () => void uninstallPowerPointAddin(win) }
           : { label: mt("pptInstall"), click: () => void installPowerPointAddin(win) }] : []),
@@ -2813,23 +2892,18 @@ async function main() {
     if (!process.env.FILOW_SESSION_URL) await waitFor(`http://127.0.0.1:${SESSION_PORT}/health`);
     stage("servers answering");
     if (!choices && !settings.localAiOffered) choices = await offerLocalAi();
-    if (!settings.localAiOffered) {
-      settings.localAiOffered = true;
-      saveSettings();
+    if (!settings.localAiOffered) settings.localAiOffered = true;
+    if (choices && !settings.setupQueue) {
+      const items = await setupItems(choices.models);
+      settings.setupQueue = { items, next: 0 };
     }
-    if (!settings.firewallOffered) {
-      settings.firewallOffered = true;
-      saveSettings();
-      await offerFirewall(win);
-    }
-    // S1-mini by Superwhisper is fetched here, by the main process, not by the settings page below.
-    const cleanupChosen = Boolean(choices && Array.isArray(choices.models) && choices.models.includes(CLEANUP_MODEL));
-    if (cleanupChosen) choices = { ...choices, models: choices.models.filter((n) => n !== CLEANUP_MODEL) };
-    if (cleanupChosen || settings.cleanupModelWanted) wantCleanupModel(cleanupChosen ? "chosen in the setup" : "still pending from the setup");
-    if (settings.punctuationModelWanted) wantPunctuationModel("still pending");
-    if (choices && choices.ollama) void startOllamaInstall();
+    saveSettings();
+    if (settings.setupQueue) void resumeSetup();
     else startOllamaIfWanted("Filow opened");
-    const { page, saveNext } = require("./tour").launchPage(choices, settings.practicePending, settings.practiceNext);
+    if (settings.cleanupModelWanted && !settings.setupQueue?.items.some(i => i.name === CLEANUP_MODEL)) wantCleanupModel("still pending");
+    if (settings.punctuationModelWanted) wantPunctuationModel("still pending");
+    const browserModels = choices?.models.filter(n => n === "whisper-base" || n === "whisper-small");
+    const { page, saveNext } = require("./tour").launchPage({ models: browserModels }, settings.practicePending, settings.practiceNext);
     if (saveNext) {
       settings.practiceNext = saveNext;
       saveSettings();
@@ -2848,27 +2922,7 @@ async function main() {
       if (settings.pptInstalled) {
         startHttpsProxy();
         if (!fs.existsSync(pptManifestFile)) writeLocalPptManifest();
-      } else if (!settings.pptAsked) {
-        settings.pptAsked = true;
-        saveSettings();
-        const { response } = await dialog.showMessageBox(win, {
-          type: "question",
-          buttons: [mt("pptYes"), mt("pptNo")],
-          defaultId: 0,
-          title: "PowerPoint",
-          message: mt("pptFirstRun"),
-          detail: mt("pptFirstRunDetail"),
-        });
-        if (response === 0) await installPowerPointAddin(win);
       }
-    }
-    if (!settings.practicePending && process.env.FILOW_OFFLINE !== "1" && !process.env.OPENROUTER_API_KEY) {
-      dialog.showMessageBox(win, {
-        type: "info",
-        title: mt("keyTitle"),
-        message: mt("keyMessage"),
-        detail: mt("keyDetail", { file: envFile }),
-      });
     }
   } catch (err) {
     failStartup(err);
