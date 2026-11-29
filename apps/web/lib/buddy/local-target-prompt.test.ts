@@ -15,7 +15,9 @@ async function request(provider: "local" | "cloud" | "freellm", overrides: Parti
   const bodies: Array<{ messages: Array<{content: unknown}> }> = [];
   vi.stubGlobal("fetch", vi.fn(async (url, init) => {
     if (String(url).endsWith("/api/version")) return Response.json({version:"0.40.16"});
-    bodies.push(JSON.parse(init.body));
+    const body = JSON.parse(init.body);
+    // the small helper may first read the system prompt alone (providers.ts readSystemAhead): not the question
+    if (body.messages.length > 1) bodies.push(body);
     return new Response(provider === "local" ? '{"message":{"content":"Here."},"done":true}\n' : 'data: {"choices":[{"delta":{"content":"Here."}}]}\n\ndata: [DONE]\n\n');
   }));
   const consent = provider === "cloud" ? consentKey("ask", buddyCloudRecipient()) : provider === "freellm" ? consentKey("ask", freellmRecipient()) : undefined;

@@ -204,7 +204,8 @@ describe("m4: a phone's words stay a quote, and its answer stays words", () => {
     // every provider passes the flag, from the question itself
     const providers = read("lib", "buddy", "providers.ts");
     expect(providers.match(/buddySystemPrompt\(req\.screens, req\.language \?\? "", \{ pictures, quoted: isPhoneQuestionForModel\(req\.question\) \}\)/g)).toHaveLength(3);
-    expect(providers.match(/buddySystemPrompt\(/g)).toHaveLength(3);
+    // the fourth is the warm-up, which has no question
+    expect(providers.match(/buddySystemPrompt\(/g)).toHaveLength(4);
   });
 
   it("the answer route gives a quoted question no card and no drawing, whatever it asks for", () => {

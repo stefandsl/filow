@@ -266,7 +266,7 @@ export default function OkFilowPanel() {
     void b.status().then(async (s) => {
       if (s.enabled && (s.provider === "local" || s.offline)) {
         const warmStart = Date.now();
-        const ok = await fetch("/api/buddy/warm", { method: "POST", headers: { "Content-Type": "application/json", ...(await engineHeadersRef.current()) }, body: JSON.stringify({ setup: getSetupPreference() }) }).then((r) => r.ok, () => false);
+        const ok = await fetch("/api/buddy/warm", { method: "POST", headers: { "Content-Type": "application/json", ...(await engineHeadersRef.current()) }, body: JSON.stringify({ setup: getSetupPreference(), language: requestLanguage("", langRef.current) ?? "en", ...(s.seeScreen === "on" ? { sees: true } : s.seeScreen === "off" ? { sees: false } : {}) }) }).then((r) => r.ok, () => false);
         // The speed baseline: whether the warm-up was over before the first question (cold starts).
         b.timings?.({ run: "-", kind: "warm", end: ok ? "done" : "error", marks: { warmStart, warmEnd: Date.now() } });
       }

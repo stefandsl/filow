@@ -4,6 +4,7 @@ import { withLocalDate } from "../../../desktop/prompt-date";
 // this follow-up change" (the lesson's own local model). Both go to the local Ollama only; nothing
 // here can reach an online model.
 import { OLLAMA_URL } from "@/lib/decide/clef";
+import { forgetSystemAhead } from "@/lib/buddy/providers";
 
 /** Vision models that may look at the board, in order: small first (it answers in about a second). */
 export const VISION_MODELS = ["lfm3-vl"];
@@ -30,6 +31,7 @@ export function visionModel(installed: string[]): string | null {
 /** One JSON answer from a local model, held to `schema`. */
 export async function localJson(model: string, system: string, user: string, schema: unknown, opts: { images?: string[]; timeoutMs: number; maxTokens?: number; at?: { base: string; headers: Record<string, string> } }): Promise<unknown> {
   // `at`: where the model runs (the user's own server, when chosen for the whiteboard and allowed); else this PC
+  forgetSystemAhead(opts.at, model);
   const res = await fetch(`${opts.at?.base ?? OLLAMA_URL()}/api/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...opts.at?.headers },

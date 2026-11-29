@@ -1,5 +1,5 @@
 ﻿import { afterEach, expect, it, vi } from "vitest";
-import { askOllama, warmLocalModel } from "./providers";
+import { askOllama, forgetSystemAhead, warmLocalModel } from "./providers";
 vi.mock("@/lib/sysinfo", () => ({
   gpuInfo: async () => ({ kind: "none", vramTotalGb: null }),
   machineInfo: () => ({ ramGb: 16, cores: 8, freeDiskGb: 500, gpu: { kind: "none", vramGb: null } }),
@@ -44,9 +44,65 @@ it.each(["lfm3-vl", "lfm3-vl:latest"])("gives %s the same smaller batch in its w
     for await (const _part of askOllama({ question: "q", images: [], screens: [] }, undefined, { model: small, pictures: false })) { /* drain */ }
   } finally { helper.model = "answer"; }
   const mine = calls.filter(c => c.model === small);
-  expect(mine).toHaveLength(2);
+  // load, the expected system prompt alone, the question's own system prompt alone (it differs: no screen), the question
+  expect(mine).toHaveLength(4);
   expect(mine[0].options).toEqual({ num_ctx: 8192, num_batch: 512 });
-  expect(mine[1].options).toMatchObject(mine[0].options);
+  for (const call of mine.slice(1)) expect(call.options).toMatchObject(mine[0].options);
   // the pointing model is another runner: its options stay as they were
   expect(calls.find(c => c.model === "pointer")!.options).toEqual({ num_ctx: 8192 });
+});
+// X-19-1: the engine goes back only to the end of a request, so the system prompt is first sent alone.
+it("has the small helper read a system prompt alone once, and again only when it changes", async () => {
+  vi.stubEnv("BUDDY_LOCAL_MODEL", "");
+  helper.model = "lfm3-vl";
+  type Sent = { model: string; messages?: Array<{ role: string; content: string }>; options: Record<string, unknown> };
+  const calls: Sent[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    if (String(url).endsWith("/api/version")) return Response.json({ version: "0.40.19" });
+    if (String(url).endsWith("/api/tags")) return Response.json({ models: [{ name: "lfm3-vl" }] });
+    calls.push(JSON.parse(init.body));
+    return String(url).endsWith("/api/chat") ? new Response('{"message":{"content":"ok"},"done":true}\n') : Response.json({ done: true });
+  }));
+  const screens = [{ index: 1, width: 512, height: 288, cursor: true }];
+  const ask = async (extra: object = {}) => { for await (const _part of askOllama({ question: "q", images: ["data:image/jpeg;base64,AA=="], screens, language: "it", ...extra }, undefined, { model: "lfm3-vl", pictures: true })) { /* drain */ } };
+  try {
+    await warmLocalModel("standard", { language: "it", sees: true });
+    const alone = () => calls.filter(c => c.model === "lfm3-vl" && c.messages?.length === 1);
+    expect(alone()).toHaveLength(1);
+    expect(alone()[0].messages![0].role).toBe("system");
+    expect(alone()[0].options).toEqual({ num_ctx: 8192, num_batch: 512, num_predict: 1 });
+    await ask();
+    await ask({ history: [{ role: "user", text: "a" }, { role: "assistant", text: "b" }] });
+    // the warm-up read the same text the questions send: nothing is read ahead again
+    expect(alone()).toHaveLength(1);
+    const asked = calls.filter(c => (c.messages?.length ?? 0) > 1);
+    expect(asked).toHaveLength(2);
+    for (const call of asked) expect(call.messages![0].content).toBe(alone()[0].messages![0].content);
+    // a remembered fact changes the prompt for that question only: it is not read ahead, and the next plain question is
+    await ask({ memory: ["I am a teacher."] });
+    expect(alone()).toHaveLength(1);
+    await ask();
+    expect(alone()).toHaveLength(2);
+    await ask({ language: "en" });
+    expect(alone()).toHaveLength(3);
+    // the whiteboard asked this model something of its own in between
+    forgetSystemAhead(undefined, "lfm3-vl:latest");
+    await ask({ language: "en" });
+    expect(alone()).toHaveLength(4);
+    // the short known-target prompt is not read ahead
+    await ask({ language: "en", knownTarget: true });
+    expect(alone()).toHaveLength(4);
+  } finally { helper.model = "answer"; }
+});
+it("still answers when the small helper cannot read the system prompt ahead", async () => {
+  vi.stubEnv("BUDDY_LOCAL_MODEL", "");
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    if (String(url).endsWith("/api/version")) return Response.json({ version: "0.40.19" });
+    if (String(url).endsWith("/api/tags")) return Response.json({ models: [{ name: "lfm3-vl" }] });
+    const body = JSON.parse(init.body) as { messages: unknown[] };
+    return body.messages.length === 1 ? new Response("no", { status: 500 }) : new Response('{"message":{"content":"ok"},"done":true}\n');
+  }));
+  const parts: string[] = [];
+  for await (const part of askOllama({ question: "another q", images: [], screens: [], language: "ro" }, undefined, { model: "lfm3-vl", pictures: false })) parts.push(part);
+  expect(parts.join("")).toBe("ok");
 });

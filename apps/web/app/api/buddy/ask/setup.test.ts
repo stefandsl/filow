@@ -11,6 +11,7 @@ const shot = { images: ["data:image/jpeg;base64,YQ=="], screens: [{ index: 1, wi
 const request = (body: unknown) => new Request("http://unit.invalid/api/buddy/ask", { method: "POST", body: JSON.stringify(body) });
 let chats: Array<{ model: string; messages: Array<{ role: string; content: string; images?: string[] }> }>;
 let loads: string[];
+let aheads: typeof chats;
 
 const machine = (ramGb: number, cores: number, gpu: MachineInfo["gpu"] = { kind: "none", vramGb: null }) => {
   vi.spyOn(sysinfo, "machineInfo").mockReturnValue({ ramGb, cores, gpu, freeDiskGb: 500 });
@@ -20,6 +21,7 @@ beforeEach(() => {
   for (const [k, v] of Object.entries({ ACCESS_PASSWORD: "", FILOW_OFFLINE: "1", OLLAMA_URL: "http://127.0.0.1:11434", BUDDY_LOCAL_MODEL: "" })) vi.stubEnv(k, v);
   chats = [];
   loads = [];
+  aheads = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (String(url).endsWith("/api/tags")) return Response.json({ models: [{ name: "gemma4:e2b" }, { name: "lfm3-vl:latest" }, { name: "qwen3-vl:2b" }, { name: "qwen3-vl:8b" }] });
     if (String(url).endsWith("/api/generate")) {
@@ -30,7 +32,10 @@ beforeEach(() => {
       return Response.json({});
     }
     if (String(url).endsWith("/api/chat")) {
-      chats.push(JSON.parse(String(init?.body)));
+      const chat = JSON.parse(String(init?.body));
+      // the small helper first reads its system prompt alone (providers.ts readSystemAhead): no question, no picture
+      if (chat.messages.length === 1) { expect(chat.messages[0]).toEqual({ role: "system", content: expect.any(String) }); aheads.push(chat); }
+      else chats.push(chat);
       return new Response('{"message":{"content":"It saves the file."},"done":true}\n');
     }
     throw new Error(`unexpected ${url}`);
@@ -114,6 +119,10 @@ describe("OK Filow asks the screen helper of the setup", () => {
     machine(8, 4);
     await warm(new Request("http://unit.invalid/api/buddy/warm", { method: "POST", body: JSON.stringify({ setup: "auto" }) }));
     expect(loads).toEqual(["lfm3-vl"]);
+    // then the system prompt the first question is expected to have, alone: nothing of the user's leaves the panel
+    expect(aheads).toHaveLength(1);
+    expect(aheads[0].messages[0].content).toMatch(/^You are OK Filow/);
+    expect(chats).toHaveLength(0);
   });
 });
 // Version rejection is covered with real HTTP fakes in ollama-runtime.test.ts.
