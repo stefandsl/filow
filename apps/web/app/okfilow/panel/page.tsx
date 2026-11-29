@@ -276,7 +276,9 @@ export default function OkFilowPanel() {
           body: JSON.stringify({ setup: getSetupPreference(), language: langRef.current, sees: askSees(s.seeScreen),
             displayCount: s.displayCount, onBattery: s.onBattery }),
         });
-        bridge.timings?.({ run: "-", kind: "warm", end: result.ok ? "done" : "error", marks: { warmStart, warmEnd: Date.now() } });
+        const outcome = result.ok ? await result.json() : null;
+        const end = outcome?.ok ? "done" : outcome?.skipped ? "dismissed" : "error";
+        bridge.timings?.({ run: "-", kind: "warm", end, marks: { warmStart, warmEnd: Date.now() } });
       } catch { /* A cancelled or unavailable warm-up leaves the question to load its model. */ }
     });
   }, [appStarted, bridge, status?.enabled, status?.seeScreen, status?.provider, status?.offline, mode, localScreen, sttReady]);

@@ -1,3 +1,4 @@
+import * as roleStore from "@/lib/modelRoles/store";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST as learn } from "@/app/api/buddy/memory/route";
 import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
@@ -194,6 +195,28 @@ it("keeps a user-configured server out of prefix reads even when its address is 
     helper.model = "answer";
   }
 });
+
+it("warms a pinned answer server while the local pointer's Ollama is unavailable", async () => {
+  const at = { base: "http://remote.invalid", server: { id: "own", name: "own" }, headers: {} };
+  const roles = vi.spyOn(roleStore, "readRoles").mockReturnValue({
+    version: 1, pins: { okfilowAnswers: { source: "own", model: "answer", agreed: true } }, servers: [],
+  });
+  helper.at = at;
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    calls.push(url);
+    if (url.endsWith("/api/tags")) throw new TypeError("connection refused");
+    return Response.json({ done: true });
+  }));
+  try {
+    expect(await warmLocalModel("standard")).toEqual({ model: "answer", ok: true });
+    expect(calls).toEqual(["http://127.0.0.1:11435/api/tags", at.base + "/api/generate"]);
+  } finally {
+    delete helper.at;
+    roles.mockRestore();
+  }
+});
+
 
 it("keeps facts on the user turn and still answers after a failed prefix", async () => {
   const calls: { messages: { content: string }[] }[] = [];

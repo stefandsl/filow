@@ -234,3 +234,32 @@ The panel starts its single speculative read while idle. Key-down cancels it. In
 All twenty paired streams returned visible content on their first line with thinking disabled. The instrumented host met the 600 ms gap threshold on both arms. The packaged two-vCPU VM and its reported 0.4 to 4.6 s gap still need a replay.
 
 An additional alternating control repeated four turn classes twice per arm. Median first byte in ms (base to candidate) was 3339 to 3422 for the first short question, 3904 to 3890 with a remembered fact, 6894 to 6635 for history exceeding one batch and 3263 to 3231 on the following short turn. The first short control used the same cached token count on both arms. Its median prompt evaluation increased by 84 ms and accounted for the observed difference. Speech finalisation across the control was 343 to 324 ms. The strict requirement that every class be at least as fast remains unmet.
+
+### Startup readiness and the loaded two-processor replay
+
+The VM startup log showed warm-up ending after 36 ms while the desktop was starting Ollama. The warm route now retries the local model list after 250 ms, doubling the delay up to four seconds within the desktop's four-minute startup window. Once tags arrive, the route uses that inventory for model selection and its GPU gate. Key-down cancels the probe, backoff or read. A loopback test closes the listening port, observes connection refusal, opens it again and counts one load and one system-only read. Cancelling during backoff produces zero loads.
+
+The host replay compared main 723d99f9 with the checkpoint change on an i9-13900KF. The client, Nemotron speech worker, private Ollama server and single-slot runner shared logical processors 2 and 4. A continuously runnable thread pinned to processor 2 consumed 0.75 and 0.93 CPU-seconds per second in samples from the two measurement blocks. Measurements began with the first complete pair at that load. In each of ten pairs, each arm opened a fresh panel warm-up, finished its idle read, then asked the same short screen question followed by a question with history. Pair order alternated. Each request carried one 512 by 288 JPEG. Question receipt followed key-down by 3.42 to 4.16 s and key-up by a median 1.31 s on both arms.
+
+| Median milliseconds | Main | Branch |
+|---|---:|---:|
+| First byte, all 20 turns per arm | 6683.5 | 6357 |
+| Prompt evaluation | 6358.3 | 6307.9 |
+| First byte minus that request's prompt evaluation | 397.6 | 43.5 |
+| Queue wait upper bound after answer dispatch | 81.0 | 18.6 |
+| Estimated image encoding within prompt evaluation | 2011.5 | 1886 |
+| Image batch decode within prompt evaluation | 2235.5 | 2445.5 |
+| First streamed line to visible text | 0 | 0 |
+| Speech release to stop acknowledgement | 385.5 | 391 |
+| First byte, first short question | 6036.5 | 6000.5 |
+| First byte, history question | 7799.5 | 7147 |
+| First byte minus prompt evaluation, history question | 537.8 | 36.7 |
+| Time spent on the extra system-only read, history question | 390.5 | 0 |
+
+On main, each extra read started 2 to 8 ms **after** its history question arrived. The question waited 185 to 966 ms from the start of that read to answer dispatch. The branch skipped all ten reads. With the idle warm-up complete, the largest observed gap was 998 ms on main and 287 ms on the branch. The paired median change in speech finalisation was -3.5 ms. The separate arm medians differed by +5.5 ms, so a strict comparison of those medians still misses the speech bar.
+
+The earlier 84 ms first-short slowdown did not repeat. Six of ten paired first bytes were faster on the branch. The median paired change was -40.5 ms (range -429 to +613 ms). Both arms reused 1634 cached tokens on every short question. The earlier difference is consistent with run-to-run variation.
+
+A separate control pressed the talk key during a cold idle read. With the frozen question sent 3.61/3.62 s after key-down and 1.30/1.31 s after key-up (main/branch), the runner released the cancelled task about 634/592 ms after question receipt. The question then needed the missing prefix. Its system-only request occupied the answer path for 12.87/12.99 s including queueing, and the first-byte gap was 13.32/13.50 s. Each arm ran once. With paced speech and actual stop acknowledgement, contention delayed receipt until 9.46/4.86 s after key-down and the gaps were 18.95/12.92 s. These interrupted reads explain a multi-second gap on the first turn. Both arms still rebuild the interrupted prefix.
+
+The VM ran the installed Electron app on Windows Server 2022 with 8 GB RAM and two virtual CPUs shared by the whole OS. Its harness recorded the desktop at 30 fps and used real screen capture. The host replay used processor affinity, synthetic CPU contention, recorded speech, frozen question text and JPEGs. VM prompts contained about 1960 to 2000 tokens against 1830 to 1924 here. The cause of the VM's repeated gaps on warm questions remains unverified.

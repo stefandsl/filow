@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_GPU, type MachineInfo } from "@filow/core";
 import * as sysinfo from "@/lib/sysinfo";
@@ -9,6 +11,7 @@ import { POST as warm } from "../warm/route";
 
 // Review T2 finding 2, end to end on the server: the setup's screen helper is the model the ask
 // route sends to Ollama, with or without the picture as the setup says.
+const realFetch = globalThis.fetch;
 const shot = { images: ["data:image/jpeg;base64,YQ=="], screens: [{ index: 1, width: 10, height: 10, cursor: true }] };
 const request = (body: unknown) => new Request("http://unit.invalid/api/buddy/ask", { method: "POST", body: JSON.stringify(body) });
 let chats: Array<{ model: string; messages: Array<{ role: string; content: string; images?: string[] }> }>;
@@ -129,6 +132,62 @@ describe("OK Filow asks the screen helper of the setup", () => {
     await warm(request({ setup: "standard", language: "en", sees: true, onBattery: false, displayCount: 1, ...override }));
     expect(aheads).toEqual([]);
   });
+
+  it("waits for a refused loopback connection before loading and reading the prompt once", async () => {
+    machine(8, 2);
+    const paths: string[] = [];
+    const server = createServer((req, res) => {
+      paths.push(req.url!);
+      req.resume();
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(req.url === "/api/tags" ? { models: [{ name: "lfm3-vl" }] } : { done: true }));
+    });
+    // Reserve a loopback port, then close it to reproduce Ollama's startup window.
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    vi.stubEnv("OLLAMA_URL", `http://127.0.0.1:${port}`);
+    let refused = 0;
+    let start: ReturnType<typeof setTimeout> | undefined;
+    vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+      try { return await realFetch(...args); }
+      catch (error) {
+        if ((error as { cause?: { code?: string } }).cause?.code === "ECONNREFUSED") {
+          refused++;
+          start ??= setTimeout(() => server.listen(port, "127.0.0.1"), 100);
+        }
+        throw error;
+      }
+    });
+    try {
+      const res = await warm(request({ setup: "standard", sees: true, onBattery: false, displayCount: 1 }));
+      expect(refused).toBeGreaterThan(0);
+      expect(await res.json()).toMatchObject({ model: "lfm3-vl", ok: true });
+      expect(paths.filter(p => p !== "/api/tags")).toEqual(["/api/generate", "/api/chat"]);
+    } finally {
+      clearTimeout(start);
+      if (server.listening) {
+        server.closeAllConnections();
+        await new Promise<void>(resolve => server.close(() => resolve()));
+      }
+    }
+  });
+
+  it("cancels the startup backoff on key-down without loading a model", async () => {
+    machine(8, 2);
+    const controller = new AbortController();
+    let probes = 0;
+    vi.stubGlobal("fetch", async (url: string) => {
+      expect(url).toMatch(/\/api\/tags$/);
+      probes++;
+      if (probes === 1) setTimeout(() => controller.abort(), 20);
+      throw new TypeError("connection refused");
+    });
+    const res = await warm(new Request(request({ setup: "standard" }), { signal: controller.signal }));
+    expect(await res.json()).toEqual({ model: null, ok: false });
+    expect(probes).toBe(1);
+  });
+
 
   it("reads the prefix once on two processors", async () => {
     vi.stubEnv("FILOW_QA_HARDWARE", "ramGb=8,cores=2,gpu=none");

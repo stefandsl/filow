@@ -1,3 +1,6 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { isLoopback } from "./media";
+import { readRoles } from "@/lib/modelRoles/store";
 import { startImageTiming } from "./ollama-image-timing";
 import { withLocalDate } from "../../../desktop/prompt-date";
 // OK Filow answer providers. Local: the screen helper the setup for this computer chose
@@ -127,13 +130,15 @@ export function localHelper(setup: Pick<ResolvedSetup, "active" | "choices">, in
   return { model: h.model, pictures, ...(h.pointer && pictures ? { pointer: h.pointer } : {}) };
 }
 
-async function installedModels(): Promise<string[]> {
+async function installedModels(signal?: AbortSignal): Promise<string[] | undefined> {
   try {
-    const res = await fetch(`${OLLAMA_URL()}/api/tags`, { signal: AbortSignal.timeout(3000) });
+    const timeout = AbortSignal.timeout(3000);
+    const res = await fetch(`${OLLAMA_URL()}/api/tags`, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    if (!res.ok) return;
     const json = (await res.json()) as { models?: Array<{ name: string }> };
     return (json.models ?? []).map((m) => m.name);
   } catch {
-    return [];
+    return undefined;
   }
 }
 
@@ -147,10 +152,10 @@ export async function serverSetup(preference?: unknown, installed?: string[]): P
  * per task in Settings (lib/modelRoles/helper.ts); throws when none fits, saying why.
  */
 /** `pins: false`: the setup's own choice on this PC only (no yes was given for the user's server). */
-export async function resolveLocalHelper(preference: unknown, question: string, sees?: boolean, task: PinOptions["task"] = "okfilowAnswers", pins = true): Promise<LocalHelper> {
+export async function resolveLocalHelper(preference: unknown, question: string, sees?: boolean, task: PinOptions["task"] = "okfilowAnswers", pins = true, inventory?: string[]): Promise<LocalHelper> {
   const see = typeof sees === "boolean" ? sees : undefined;
   if (process.env.BUDDY_LOCAL_MODEL) return localHelper(await serverSetup(preference, []), [], question, undefined, see);
-  const installed = await installedModels();
+  const installed = inventory ?? await installedModels() ?? [];
   const setup = await serverSetup(preference, installed);
   let auto: LocalHelper | Error;
   try {
@@ -201,29 +206,43 @@ function warmRunner(model: string, at?: Place, signal?: AbortSignal) {
  * this PC are not loaded ahead: the first question loads its own, and the take keeps its model.
  */
 export async function warmLocalModel(preference?: unknown, expected: { language?: string; sees?: boolean; readAhead?: boolean; signal?: AbortSignal } = {}): Promise<{ model: string | null; ok: boolean; skipped?: "decision-model" }> {
-  let model: string;
-  let pointer: string | undefined;
-  let pictures: boolean;
-  let at: Place | undefined;
-  let pointerAt: Place | undefined;
+  const startupTimeout = AbortSignal.timeout(240_000); // desktop startOllama's full startup window
+  const startup = expected.signal ? AbortSignal.any([expected.signal, startupTimeout]) : startupTimeout;
+  let installed = await installedModels(startup);
+  const resolve = () => resolveLocalHelper(preference, "", expected.sees, "okfilowAnswers", true, installed ?? []);
+  let helper: LocalHelper | undefined;
   try {
-    ({ model, pictures, pointer, at, pointerAt } = await resolveLocalHelper(preference, "", expected.sees));
+    if (!installed && isLoopback(new URL(OLLAMA_URL()).hostname)) {
+      // A reachable pinned answer server can warm even while this PC's Ollama is down.
+      const source = readRoles().pins.okfilowAnswers?.source;
+      if (source && source !== "local") helper = await resolve().catch(() => undefined);
+      if (!helper?.at?.server) {
+        helper = undefined;
+        for (let ms = 250; !installed; ms = Math.min(4000, ms * 2)) {
+          await delay(ms, undefined, { signal: startup });
+          installed = await installedModels(startup);
+        }
+      }
+    }
+    startup.throwIfAborted();
+    helper ??= await resolve();
   } catch {
     return { model: null, ok: false };
   }
+  const { model, pictures, pointer, at, pointerAt } = helper;
   // Only a model on this PC shares its graphics card; one on the user's own server is still loaded ahead.
   const here = (p?: Place) => !p?.server;
   let keepCard = false;
   let cpuOnly = false;
   if (here(at) || (pointer && here(pointerAt))) {
-    const [gpu, decision, installed] = await Promise.all([gpuInfo(), clefTarget(), installedModels()]);
+    const [gpu, decision] = await Promise.all([gpuInfo(), clefTarget()]);
     cpuOnly = !gpu.ollama;
-    keepCard = warmEvictsDecision(gpu, decision, installed);
+    keepCard = warmEvictsDecision(gpu, decision, installed ?? []);
   }
   // The small model that places the points is loaded too, so the first point does not wait for it. Its failure is not the answer's.
   const timeout = AbortSignal.timeout(180_000);
   const signal = expected.signal ? AbortSignal.any([expected.signal, timeout]) : timeout;
-  if (pointer && !(keepCard && here(pointerAt))) void warmRunner(pointer, pointerAt, signal).catch(() => null);
+  if (pointer && (!here(pointerAt) || (installed && !keepCard))) void warmRunner(pointer, pointerAt, signal).catch(() => null);
   if (keepCard && here(at)) return { model, ok: false, skipped: "decision-model" };
   try {
     const res = await warmRunner(model, at, signal);
