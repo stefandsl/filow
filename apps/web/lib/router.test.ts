@@ -54,6 +54,13 @@ describe("model router", () => {
     expect(p.decision).toMatchObject({ provider: "openrouter", reason: "measured-cloud-faster" });
   });
 
+  it("estimates a discrete card without Ollama support as a CPU decision", () => {
+    const p = buildPlan({ ...base, installed: ["clef-flash"], ollamaOk: true, ramGb: 16,
+      sherpaReady: true, gpu: { kind: "discrete", vramTotalGb: 8, ollama: false } });
+    expect(p.decision.reason).toBe("local-in-ram");
+    expect(p.expectedTickMs).toBe(3250);
+  });
+
   it("offline: only local candidates, even when keys exist", () => {
     const p = buildPlan({
       ...base,

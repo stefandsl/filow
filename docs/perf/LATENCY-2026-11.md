@@ -134,25 +134,34 @@ disabled and one parallel slot. The first short question and the fifth short
 question with one recalled preference are individual observations. Other rows
 are later-turn medians (three short, four per longer size).
 
-| Turn | Before 227619df (a76a61d2) | Main (cabd664d) | Candidate |
-|---|---:|---:|---:|
-| First short question | 7.76 | 1.30 | 1.25 |
-| Later short question | 5.14 | 1.36 | 1.18 |
-| Later 600-token turn | 4.42 | 2.69 | 2.79 |
-| Later 900-token turn | 4.60 | 3.95 | 3.83 |
-| Remembered fact | 5.21 | 3.32 | 1.40 |
+| Turn | Before 227619df (a76a61d2) | Main (cabd664d) | Prior candidate (2d2d58b8) | origin/main at 4bbdb584 | This branch |
+|---|---:|---:|---:|---:|---:|
+| First short question | 7.76 | 1.30 | 1.25 | 1.18 | 1.49 |
+| Later short question | 5.14 | 1.36 | 1.18 | 1.20 | 1.55 |
+| Later 600-token turn | 4.42 | 2.69 | 2.79 | 2.53 | 2.88 |
+| Later 900-token turn | 4.60 | 3.95 | 3.83 | 3.80 | 4.27 |
+| Remembered fact | 5.21 | 3.32 | 1.40 | 1.47 | 1.90 |
+
+The first three columns are earlier host measurements. The last two were
+replayed in order on this host, with the completed speculative read outside
+the timer. All five candidate timings were higher than `4bbdb584` in this
+run and lower than the pre-branch baseline. The run did not interleave arms.
+On a two-processor machine the first candidate question also pays for the
+deferred read.
 
 The speculative request is eligible five idle seconds after the desktop shows
 its first window and the panel receives its screen and speech status. It needs
-an enabled local or offline helper, picture answers from a CPU-only
-`lfm3-vl` on loopback, one display, mains power, and no reported energy saver
+an enabled local or offline helper, picture answers from a loopback
+`lfm3-vl`, no Ollama-usable GPU, more than two available logical processors,
+one display, mains power, and no reported energy saver
 or active take. The existing guard for evicting the decision model still
 applies to model loading. Ollama receives one system message in the panel
 language with the local date, one output token and a 30-minute keep-alive.
 Ollama exposes no per-request inference priority in the tested API.
 
 The recognizer and shortcut never wait for the read. Shortcut-down cancels
-the HTTP request before the hold is confirmed. A question arriving during a
+the HTTP request before the hold is confirmed. A shortcut during the settle
+interval also consumes the panel's single warm-up opportunity. A question arriving during a
 read sends no second prefix request. After a completed warm-up, even the
 first long turn can use its checkpoint. Later turns on a different batch
 class refresh the prefix on demand. A normal screen question carries recalled
@@ -162,7 +171,7 @@ prompts. The app cannot predict those questions from the desktop state.
 
 On the RTX 3070, three first-question measurements per arm with batch 512
 and the runner loaded gave medians of 0.401 s without the speculative read
-and 0.168 s with it, saving 0.233 s. GPU detection disables the read.
+and 0.168 s with it, saving 0.233 s. Ollama offload capability disables both prefix reads.
 
 For the contention check, the private Ollama server, its child runner and
 the Node process hosting the production Nemotron worker shared Windows
@@ -174,9 +183,26 @@ medians of three trials were 457 ms alone and 5,688 ms with a system-only
 read still in flight. All trials produced the same words. The packaged
 server check observed the Ollama connection close on shortcut-down.
 
+Repeating the paced replay with cancellation 300 ms into the read gave median
+release-to-final times of 330 ms without a read and 1,832 ms with cancellation.
+Each arm had five observations after one discarded warm-up. The Ollama log
+reported cancellation after 512 tokens in all five reads. The runner continued
+using CPU for a median of 4.67 s after key-down (range 4.44 to 4.77 s), measured
+from key-down to the last increase in process CPU time before a plateau of at
+least 300 ms. This includes any worker spin time. All transcripts agreed.
+
+On machines with at most two available logical processors, the candidate loads
+the model but defers the prefix until the question, after recognition.
+In a second five-pair replay, the packaged warm route sent five model loads
+and zero speculative chats. Median release-to-final was 324 ms with the guard
+and 325 ms without warm-up. All transcripts matched. The larger-host path
+still cancels on key-down.
+
 **Quoted 2-vCPU VM results from the earlier run.** With batch 512 the first
 screen question went from 22.2 to 4.4 s with read-ahead. Later questions
 went from 7.7 to 4.3 to 4.5 s. Its remembered-fact question went from 7.9
-to 10.9 s with facts in the system message. The VM session separately reported
-5.3 s to the first answer token with facts in the user message. These VM
+to 10.9 s with facts in the system message. At `4bbdb584` the VM session reported
+5.3 s to the first answer token with facts in the user message. Its blind
+correctness scores were 4.56/5 with facts in the question and 3.38/5 with
+facts in the system prompt (16 English answers per layout). These VM
 measurements were not rerun. Packaged voice on the two-vCPU VM remains unverified.

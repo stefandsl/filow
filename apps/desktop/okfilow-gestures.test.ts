@@ -44,7 +44,7 @@ describe("OK Filow gestures", () => {
     expect(events).toEqual(["preview", "talk:start"]);
   });
 
-  it.each([["Italian", "@#[]{}"], ["Romanian", "ăâîșț€"]])("keeps %s AltGr typing invisible", (_, chars) => {
+  it.each([["Italian", "@#[]{}"], ["Romanian", "ÄƒÃ¢Ã®È™È›â‚¬"]])("keeps %s AltGr typing invisible", (_, chars) => {
     const keys = withPreview();
     for (let i = 0; i < 36; i++) {
       const altFirst = i % 2 === 0;
@@ -59,10 +59,22 @@ describe("OK Filow gestures", () => {
     expect(events.filter(e => e !== "retract")).toEqual([]);
   });
 
+  it("signals shortcut-down before a declined preview or confirmed hold", () => {
+    const { createPreview } = require("./okfilow.js");
+    const sendPanel = vi.fn();
+    const prepare = vi.fn(() => { expect(sendPanel).toHaveBeenCalledExactlyOnceWith("okfilow:shortcut-down"); return false; });
+    const emit = vi.fn();
+    const preview = createPreview({ sendPanel, prepare, hide: vi.fn() });
+    const keys = createGestures({ talk: () => "ctrl+alt", dictate: () => null, preview, emit });
+    keys.keydown("ctrl"); keys.keydown("alt");
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
   it("keeps quick shortcuts invisible, ramps a held preview and never sends a provisional press", () => {
     const { createPreview } = require("./okfilow.js");
     const opacity = vi.fn(), warm = vi.fn(), hide = vi.fn(), panel = vi.fn();
-    const preview = createPreview({ prepare: () => true, opacity, warm, hide, reducedMotion: () => false });
+    const preview = createPreview({ sendPanel: vi.fn(), prepare: () => true, opacity, warm, hide, reducedMotion: () => false });
     const keys = createGestures({ talk: () => "ctrl+alt", dictate: () => null, preview, emit: panel });
     keys.keydown("ctrl"); keys.keydown("alt");
     vi.advanceTimersByTime(45);

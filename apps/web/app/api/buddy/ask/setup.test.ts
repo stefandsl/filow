@@ -21,6 +21,7 @@ const machine = (ramGb: number, cores: number, gpu: MachineInfo["gpu"] = { kind:
 
 beforeEach(() => {
   for (const [k, v] of Object.entries({ ACCESS_PASSWORD: "", FILOW_OFFLINE: "1", OLLAMA_URL: "http://127.0.0.1:11434", BUDDY_LOCAL_MODEL: "" })) vi.stubEnv(k, v);
+  vi.spyOn(sysinfo, "availableMachineCores").mockReturnValue(4);
   vi.spyOn(sysinfo, "powerSaverActive").mockResolvedValue(false);
   chats = [];
   loads = [];
@@ -120,15 +121,46 @@ describe("OK Filow asks the screen helper of the setup", () => {
 
   it.each([
     { sees: false }, { displayCount: 2 }, { onBattery: true }, { displayCount: undefined },
-    { sees: undefined, setup: "light" }, { gpu: true }, { saver: true },
+    { sees: undefined, setup: "lite" }, { cores: 2 }, { saver: true },
   ])("does not schedule a prefix for %j", async override => {
     machine(8, 4);
     if ("saver" in override) vi.mocked(sysinfo.powerSaverActive).mockResolvedValue(true);
-    if ("gpu" in override) vi.mocked(sysinfo.gpuInfo).mockResolvedValue({
-      name: "GPU", kind: "integrated", vramTotalGb: null, vramUsedGb: null, sharedUsedGb: null, utilPct: null, source: "none",
-    });
+    if ("cores" in override) vi.mocked(sysinfo.availableMachineCores).mockReturnValue(override.cores!);
     await warm(request({ setup: "standard", language: "en", sees: true, onBattery: false, displayCount: 1, ...override }));
     expect(aheads).toEqual([]);
+  });
+
+  it.each([
+    ["none", false], ["integrated", false], ["discrete", false], ["discrete", true],
+  ] as const)("uses Ollama offload on %s (%s) for idle and per-question reads", async (kind, ollama) => {
+    machine(8, 4);
+    const gpu = await sysinfo.gpuInfo();
+    vi.mocked(sysinfo.gpuInfo).mockResolvedValue({ ...gpu, kind, ollama });
+    // Change the language between calls so neither path can reuse the other's prefix.
+    await warm(request({ setup: "standard", language: "en", sees: true, onBattery: false, displayCount: 1 }));
+    expect(aheads).toHaveLength(ollama ? 0 : 1);
+    await (await ask(request({ question: "q", language: "it", ...shot, setup: "standard", provider: "local" }))).text();
+    expect(chats).toHaveLength(1);
+    expect(aheads).toHaveLength(ollama ? 0 : 2);
+  });
+
+  it("propagates an incoming abort through the warm route to the pending Ollama read", async () => {
+    machine(8, 4);
+    const normalFetch = fetch;
+    const controller = new AbortController();
+    let reading!: (signal: AbortSignal) => void;
+    const started = new Promise<AbortSignal>(resolve => { reading = resolve; });
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      if (!url.endsWith("/api/chat")) return normalFetch(url, init);
+      const signal = init.signal!;
+      reading(signal);
+      return new Promise<Response>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    });
+    const pending = warm(new Request(request({ setup: "standard", language: "ja", sees: true, onBattery: false, displayCount: 1 }), { signal: controller.signal }));
+    const ollama = await started;
+    controller.abort();
+    expect(ollama.aborted).toBe(true);
+    await pending;
   });
 
   it.each(["en", "it", "ru", "ro", "ja"] as const)("warms the exact first screen question in %s", async language => {

@@ -60,6 +60,7 @@ export function buildPlan(inp: PlanInput): Plan {
 
   // ---- decisions: measured when probed; otherwise what the machine can hold
   const clefInstalled = inp.ollamaOk && (has(inp, "clef-flash") || has(inp, "clef"));
+  const gpuDecision = inp.gpu.ollama ?? inp.gpu.kind === "discrete";
   const clefFits = fitsGpu(inp, 12) || fitsRam(inp, 16);
   const cloudOk = !inp.offline && inp.keys.openrouter;
   const clefMs = inp.probes.clefLocalMs;
@@ -74,7 +75,7 @@ export function buildPlan(inp: PlanInput): Plan {
   } else if (cloudOk && typeof cloudMs === "number" && (typeof clefMs !== "number" || clefMs > cloudMs * 1.2 || clefMs > 2500)) {
     decision = { provider: "openrouter", reason: clefInstalled ? "measured-cloud-faster" : "cloud-only", measuredMs: cloudMs };
   } else if (clefInstalled && clefFits && clefMs !== null) {
-    decision = { provider: "clef-local", reason: inp.gpu.kind === "discrete" ? "local-on-gpu" : "local-in-ram", measuredMs: null };
+    decision = { provider: "clef-local", reason: gpuDecision ? "local-on-gpu" : "local-in-ram", measuredMs: null };
   } else if (cloudOk) {
     decision = { provider: "openrouter", reason: clefInstalled ? "local-too-big" : "cloud-only", measuredMs: typeof cloudMs === "number" ? cloudMs : null };
   } else if (clefInstalled) {
@@ -101,7 +102,7 @@ export function buildPlan(inp: PlanInput): Plan {
   const vision: Plan["vision"] = cloudOk ? { provider: "openrouter", reason: "cloud-only" } : { provider: "none", reason: "none" };
 
   // matcher: p95 under 25 ms in the gauntlet (Node); the page adds the tick, so 50 is a fair figure
-  const decMs = decision.measuredMs ?? (decision.provider === "matcher" ? 50 : decision.provider === "clef-local" ? (inp.gpu.kind === "discrete" ? 900 : 1500) : decision.provider ? 1500 : null);
+  const decMs = decision.measuredMs ?? (decision.provider === "matcher" ? 50 : decision.provider === "clef-local" ? (gpuDecision ? 900 : 1500) : decision.provider ? 1500 : null);
   const expectedTickMs = stt.expectedLagMs !== null && decMs !== null ? stt.expectedLagMs + decMs + 250 : null;
   return { stt, decision, generate, vision, expectedTickMs, probes: inp.probes };
 }

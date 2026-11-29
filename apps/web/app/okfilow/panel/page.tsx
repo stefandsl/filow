@@ -4,6 +4,7 @@ import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mi
 // screenshots -> /api/buddy/ask streamed -> voice + pointing). Lives in a hidden desktop window.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "@filow/ui";
+import { createPanelWarmup, idleForWarmup } from "@/lib/buddy/panel-warmup";
 import { createWakeCapture } from "@/lib/buddy/wake";
 import { floatMicNode, openSelectedMic } from "@filow/stt";
 import { abandonedNote, createHoldRelease, emptyRecordingNote, micNoteText, openMicrophone, type MicOpening } from "@/lib/buddy/micOpen";
@@ -254,6 +255,7 @@ export default function OkFilowPanel() {
   const [cuConfirm, setCuConfirm] = useState<{ nonce: string; category: string; explanation: string; intent: string; action: string; targetExe: string; targetTitle: string } | null>(null);
   const outRef = useRef<OutboundController | null>(null);
 
+  const warmup = useRef(createPanelWarmup());
   useEffect(() => {
     const b = okFilowBridge();
     setBridge(b);
@@ -268,7 +270,7 @@ export default function OkFilowPanel() {
     // What the setup for this computer picked for looking at the screen (the switch shows it until the user chooses).
     void readLocalScreen();
     const offs = [
-      b.onShortcutDown?.(() => warmRequest.current?.abort()),
+      b.onShortcutDown?.(() => warmup.current.interrupt()),
       b.onConfig(setStatus),
       b.onMode((m) => setModeState(m.mode)),
       b.outbound?.onChange(setOutSnap),
@@ -283,34 +285,23 @@ export default function OkFilowPanel() {
     };
   }, [readLocalScreen]);
 
-  const warmed = useRef(false);
-  const warmRequest = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (!appStarted || !bridge || !status?.enabled || mode !== "idle" || localScreen === null || sttReady === null || warmed.current) return;
-    const controller = new AbortController();
-    warmRequest.current = controller;
-    const timer = setTimeout(async () => {
+    if (!appStarted || !bridge || !status?.enabled || mode !== "idle" || localScreen === null || sttReady === null) return;
+    return warmup.current.schedule(async (signal, claim) => {
       try {
         const s = await bridge.status();
         const headers = await engineHeadersRef.current();
-        if (controller.signal.aborted || starting.current || stopping.current || audio.current ||
-          s.mode !== "idle" || s.takeRunning || !s.enabled || (s.provider !== "local" && !s.offline)) return;
-        warmed.current = true;
+        if (starting.current || stopping.current || audio.current || !idleForWarmup(s) || !claim()) return;
         const warmStart = Date.now();
         const result = await fetch("/api/buddy/warm", {
-          method: "POST", signal: controller.signal,
+          method: "POST", signal,
           headers: { "Content-Type": "application/json", ...headers },
           body: JSON.stringify({ setup: getSetupPreference(), language: langRef.current, sees: askSees(s.seeScreen),
             displayCount: s.displayCount, onBattery: s.onBattery }),
         });
         bridge.timings?.({ run: "-", kind: "warm", end: result.ok ? "done" : "error", marks: { warmStart, warmEnd: Date.now() } });
       } catch { /* A cancelled or unavailable warm-up leaves the question to load its model. */ }
-    }, 5000);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-      warmRequest.current = null;
-    };
+    });
   }, [appStarted, bridge, status?.enabled, status?.seeScreen, status?.provider, status?.offline, mode, localScreen, sttReady]);
 
   const setMode = useCallback((m: OkFilowMode, extra?: Record<string, unknown>) => {
@@ -1241,7 +1232,7 @@ export default function OkFilowPanel() {
   const wakeSilenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hadBubble = useRef<Promise<boolean> | undefined>(undefined);
   const startListening = useCallback(async (why: Purpose = "talk", carry?: Float32Array) => {
-    warmRequest.current?.abort();
+    warmup.current.interrupt();
     const b = okFilowBridge();
     if (!b) return;
     if (lessonTurn.current && (why !== "talk" || !panelMic.current || carry)) return;

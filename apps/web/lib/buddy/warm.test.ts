@@ -20,6 +20,7 @@ describe("warming OK Filow's helpers would push the decision model out of the gr
   });
 
   it("no card of its own (shared memory, none, or unknown size): no", () => {
+    expect(warmEvictsDecision({ ...card(8), ollama: false }, here, INSTALLED)).toBe(false);
     expect(warmEvictsDecision(card(8, "integrated"), here, INSTALLED)).toBe(false);
     expect(warmEvictsDecision(card(8, "unified"), here, INSTALLED)).toBe(false);
     expect(warmEvictsDecision(card(null, "none"), here, INSTALLED)).toBe(false);

@@ -1,0 +1,34 @@
+import type { OkFilowStatus } from "./bridge";
+
+type Status = Pick<OkFilowStatus, "enabled" | "mode" | "takeRunning" | "provider" | "offline">;
+
+export function idleForWarmup(s: Status) {
+  return s.enabled && !s.takeRunning && s.mode === "idle" && (s.provider === "local" || s.offline);
+}
+
+// One opportunity per panel. A shortcut can arrive before status or engine headers resolve.
+export function createPanelWarmup() {
+  let spent = false;
+  let pending: AbortController | undefined;
+  return {
+    interrupt() {
+      spent = true;
+      pending?.abort();
+    },
+    schedule(run: (signal: AbortSignal, claim: () => boolean) => Promise<void>) {
+      if (spent) return;
+      const controller = new AbortController();
+      pending = controller;
+      const timer = setTimeout(() => void run(controller.signal, () => {
+        if (spent || controller.signal.aborted) return false;
+        spent = true;
+        return true;
+      }), 5000);
+      return () => {
+        clearTimeout(timer);
+        controller.abort();
+        if (pending === controller) pending = undefined;
+      };
+    },
+  };
+}

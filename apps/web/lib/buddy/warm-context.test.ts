@@ -4,6 +4,7 @@ import { localRunnerOptions, prepareLocalChat } from "./local-runner";
 import { localJson } from "@/lib/whiteboard/local";
 import { askOllama, warmLocalModel, type LocalHelper } from "./providers";
 vi.mock("@/lib/sysinfo", () => ({
+  availableMachineCores: () => 8,
   powerSaverActive: async () => false,
   gpuInfo: async () => ({ kind: "none", vramTotalGb: null }),
   machineInfo: () => ({ ramGb: 16, cores: 8, freeDiskGb: 500, gpu: { kind: "none", vramGb: null } }),
@@ -234,6 +235,9 @@ it("has the small helper read a system prompt alone once, and again only when it
     expect(asked).toHaveLength(2);
     for (const call of asked) expect(call.messages![0].content).toBe(alone()[0].messages![0].content);
     await ask({ memory: ["I am a teacher."] });
+    const remembered = calls.at(-1)!.messages!;
+    expect(remembered[0]).toEqual(alone()[0].messages![0]);
+    expect(remembered.at(-1)!.content).toMatch(/^The user asked you to remember[^]*\n- I am a teacher\.\n\nq/);
     await ask();
     expect(alone()).toHaveLength(1);
     await ask({ language: "en" });
@@ -242,7 +246,8 @@ it("has the small helper read a system prompt alone once, and again only when it
     await ask({ language: "en" });
     expect(alone()).toHaveLength(3);
     // the short known-target prompt is not read ahead
-    await ask({ language: "en", knownTarget: true });
+    await ask({ language: "en", knownTarget: true, memory: ["I am a teacher."] });
+    expect(calls.at(-1)!.messages![0].content).toContain("I am a teacher.");
     expect(alone()).toHaveLength(3);
   } finally { helper.model = "answer"; }
 });

@@ -193,7 +193,7 @@ function nextCfg(was, patch) {
 }
 
 // A provisional press owns only the native window and its timers.
-function createPreview({ prepare, opacity, hide, warm, reducedMotion }) {
+function createPreview({ sendPanel, prepare, opacity, hide, warm, reducedMotion }) {
   let timers = [], watchdog;
   function preview(kind) {
     for (const timer of timers) clearTimeout(timer);
@@ -201,6 +201,7 @@ function createPreview({ prepare, opacity, hide, warm, reducedMotion }) {
     timers = [];
     if (!kind) { hide(); return; }
     const pressed = performance.now();
+    sendPanel("okfilow:shortcut-down");
     if (!prepare(kind)) return;
     const steps = reducedMotion() ? [0.65] : [0.25, 0.4, 0.55, 0.65];
     steps.forEach((value, i) => timers.push(setTimeout(() => opacity(value), Math.max(0, 60 + i * 20 - (performance.now() - pressed)))));
@@ -787,8 +788,8 @@ function createOkFilow(deps) {
     if (process.platform !== "linux") showWindow(previewWindow, "shortcut indicator", true);
   }
   const preview = createPreview({
+    sendPanel,
     prepare(kind) {
-      sendPanel("okfilow:shortcut-down");
       if (!previewWindow || previewWindow.isDestroyed() || held || outbound.active()) return false;
       if (!(kind === "dictate" ? dictation.cfg().enabled : cfg().enabled)) return false;
       const b = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
