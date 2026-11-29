@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld("okFilow", {
   accessPassword: process.env.ACCESS_PASSWORD || "",
   /** The session server mints the engine token the spend endpoints need while ACCESS_PASSWORD is set. */
   sessionUrl: process.env.FILOW_SESSION_URL || `http://127.0.0.1:${process.env.SESSION_PORT || 4748}`,
+  whenStarted: () => ipcRenderer.invoke("okfilow:when-started"),
+  onShortcutDown: on("okfilow:shortcut-down"),
   status: () => ipcRenderer.invoke("okfilow:status"),
   wakeAction: (action, data) => ipcRenderer.invoke("okfilow:wake:action", action, data),
   wakeFeed: (samples) => ipcRenderer.invoke("okfilow:wake:feed", samples),

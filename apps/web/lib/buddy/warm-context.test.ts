@@ -2,13 +2,14 @@
 import { POST as learn } from "@/app/api/buddy/memory/route";
 import { localRunnerOptions, prepareLocalChat } from "./local-runner";
 import { localJson } from "@/lib/whiteboard/local";
-import { askOllama, warmLocalModel } from "./providers";
+import { askOllama, warmLocalModel, type LocalHelper } from "./providers";
 vi.mock("@/lib/sysinfo", () => ({
+  powerSaverActive: async () => false,
   gpuInfo: async () => ({ kind: "none", vramTotalGb: null }),
   machineInfo: () => ({ ramGb: 16, cores: 8, freeDiskGb: 500, gpu: { kind: "none", vramGb: null } }),
 }));
 vi.mock("@/lib/decide/clef", () => ({ OLLAMA_URL: () => "http://127.0.0.1:11435", clefTarget: async () => ({ model: null, server: null }) }));
-const helper = vi.hoisted(() => ({ model: "answer", pointer: "pointer" }));
+const helper = vi.hoisted(() => ({ model: "answer", pointer: "pointer" } as LocalHelper));
 vi.mock("@/lib/modelRoles/helper", () => ({ pinHelper: () => ({ ...helper, pictures: true }) }));
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("warms both runners with the answer context, without pre-filling a different dated prefix", async () => {
@@ -60,7 +61,7 @@ it.each([
   const sizes = () => calls.splice(0).map(c => [c.model, c.options.num_ctx, c.options.num_batch]);
   const expectedWarm = (batch: number, read: boolean) => [pointer, answer, ...(read ? [answer] : [])].map(model => [model, 8192, model === small ? batch : undefined]);
   try {
-    await warmLocalModel("standard");
+    await warmLocalModel("standard", { readAhead: true });
     expect(sizes()).toEqual(expectedWarm(512, answer === small));
     await ask("Where is Save?", ["image"]);
     expect(sizes()).toEqual(Array(3).fill([small, 8192, 512]));
@@ -125,11 +126,11 @@ it("skips private, compact, and caller prompts even on long turns and invalidate
     return calls.map(c => c.messages.length);
   };
   const excluded: [{ memory?: string[]; knownTarget?: boolean }, { system: string }?][] = [
-    [{ memory: ["private"] }], [{ knownTarget: true }], [{}, { system: "caller" }],
+    [{ knownTarget: true }], [{}, { system: "caller" }],
   ];
   for (const [extra, shape] of excluded) {
     expect(await ask(extra, shape)).toEqual([2]);
-    expect(await ask()).toEqual([1, 2]);
+    expect(await ask({ question: "short" })).toEqual([1, 2]);
     expect(await ask({ question: "short" })).toEqual([2]);
   }
   await localJson(model.model, "whiteboard", "edit", {}, { timeoutMs: 1000 });
@@ -147,4 +148,118 @@ it("retries a failed local prefix and never pre-reads on a remote Ollama endpoin
   await prepare("http://localhost:1234");
   await prepare("http://localhost:1234");
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("uses an unused warm prefix for the first long question", async () => {
+  const base = "http://localhost:12001";
+  const fetch = vi.fn(async () => Response.json({ done: true }));
+  vi.stubGlobal("fetch", fetch);
+  const prepare = (turn?: { question: string; imageCount: number }) =>
+    prepareLocalChat("lfm3-vl", base, turn, "fixed", {}, AbortSignal.timeout(1000));
+  await prepare();
+  await prepare({ question: "x".repeat(600), imageCount: 0 });
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await prepare({ question: "x".repeat(600), imageCount: 0 });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each([[495, 512], [496, 1024]])("sizes %i bytes plus 16 framing tokens", async (length, batch) => {
+  const options = await prepareLocalChat("lfm3-vl", `http://localhost:${12002 + length}`,
+    { question: "a".repeat(length), imageCount: 0 }, undefined, {}, AbortSignal.timeout(1000));
+  expect(options).toMatchObject({ num_batch: batch });
+});
+
+it("keeps a user-configured server out of prefix reads even when its address is loopback", async () => {
+  const calls: { messages?: unknown[] }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    if (String(url).endsWith("/api/tags")) return Response.json({ models: [{ name: "lfm3-vl" }] });
+    if (String(url).endsWith("/api/version")) return Response.json({ version: "99.0.0" });
+    calls.push(JSON.parse(init.body));
+    return Response.json({ message: { content: "ok" }, done: true });
+  }));
+  const at = { base: "http://localhost:12003", headers: {}, server: { id: "own", name: "own" } };
+  Object.assign(helper, { model: "lfm3-vl", at });
+  try {
+    await warmLocalModel("standard", { readAhead: true, sees: true });
+    for await (const part of askOllama({ question: "what?", images: [], screens: [] }, undefined,
+      { model: "lfm3-vl", pictures: true, at })) expect(part).toBe("ok");
+    expect(calls.map(c => c.messages?.length)).toEqual([undefined, undefined, 2]);
+  } finally {
+    delete helper.at;
+    helper.model = "answer";
+  }
+});
+
+it("keeps facts on the user turn and still answers after a failed prefix", async () => {
+  const calls: { messages: { content: string }[] }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    if (String(url).endsWith("/api/version")) return Response.json({ version: "99.0.0" });
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    return body.messages.length === 1 ? new Response(null, { status: 503 }) : Response.json({ message: { content: "ok" }, done: true });
+  }));
+  for await (const part of askOllama({ question: "Which?", memory: ["my private fact"], images: [], screens: [], language: "ja" },
+    undefined, { model: "lfm3-vl", pictures: true })) expect(part).toBe("ok");
+  expect(calls.map(c => c.messages.length)).toEqual([1, 2]);
+  expect(calls[0].messages).toEqual([calls[1].messages[0]]);
+  expect(calls[0].messages[0].content).not.toContain("my private fact");
+  expect(calls[1].messages[1].content).toContain("my private fact");
+});
+
+it("has the small helper read a system prompt alone once, and again only when it changes", async () => {
+  vi.stubEnv("BUDDY_LOCAL_MODEL", "");
+  helper.model = "lfm3-vl";
+  type Sent = { model: string; messages?: Array<{ role: string; content: string }>; options: Record<string, unknown> };
+  const calls: Sent[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    if (String(url).endsWith("/api/version")) return Response.json({ version: "0.40.19" });
+    if (String(url).endsWith("/api/tags")) return Response.json({ models: [{ name: "lfm3-vl" }] });
+    calls.push(JSON.parse(init.body));
+    if (calls.at(-1)?.messages && !JSON.parse(init.body).stream) return Response.json({ message: { content: "{}" } });
+    return String(url).endsWith("/api/chat") ? new Response('{"message":{"content":"ok"},"done":true}\n') : Response.json({ done: true });
+  }));
+  const screens = [{ index: 1, width: 512, height: 288, cursor: true }];
+  const ask = async (extra: object = {}) => { for await (const _part of askOllama({ question: "q", images: ["data:image/jpeg;base64,AA=="], screens, language: "it", ...extra }, undefined, { model: "lfm3-vl", pictures: true })) { /* drain */ } };
+  try {
+    await warmLocalModel("standard", { language: "it", sees: true, readAhead: true });
+    const alone = () => calls.filter(c => c.model === "lfm3-vl" && c.messages?.length === 1);
+    expect(alone()).toHaveLength(1);
+    expect(alone()[0].messages![0].role).toBe("system");
+    expect(alone()[0].options).toEqual({ num_ctx: 8192, num_batch: 512, num_predict: 1 });
+    await ask();
+    await ask({ history: [{ role: "user", text: "a" }, { role: "assistant", text: "b" }] });
+    // the warm-up read the same text the questions send: nothing is read ahead again
+    expect(alone()).toHaveLength(1);
+    const asked = calls.filter(c => (c.messages?.length ?? 0) > 1);
+    expect(asked).toHaveLength(2);
+    for (const call of asked) expect(call.messages![0].content).toBe(alone()[0].messages![0].content);
+    await ask({ memory: ["I am a teacher."] });
+    await ask();
+    expect(alone()).toHaveLength(1);
+    await ask({ language: "en" });
+    expect(alone()).toHaveLength(2);
+    await localJson("lfm3-vl:latest", "whiteboard", "edit", {}, { timeoutMs: 1000 });
+    await ask({ language: "en" });
+    expect(alone()).toHaveLength(3);
+    // the short known-target prompt is not read ahead
+    await ask({ language: "en", knownTarget: true });
+    expect(alone()).toHaveLength(3);
+  } finally { helper.model = "answer"; }
+});
+
+it("starts one prefix when a different question arrives during the idle read", async () => {
+  let finish!: (response: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>(resolve => { finish = resolve; }));
+  vi.stubGlobal("fetch", fetch);
+  const prepare = (system: string, question?: string) => prepareLocalChat("lfm3-vl", "http://localhost:12490",
+    question ? { question, imageCount: 0 } : undefined, system, {}, AbortSignal.timeout(1000));
+  const pending = prepare("English");
+  await prepare("Japanese", "first");
+  expect(fetch).toHaveBeenCalledTimes(1);
+  finish(Response.json({ done: true }));
+  await pending;
+  const refresh = prepare("English", "next");
+  expect(fetch).toHaveBeenCalledTimes(2);
+  finish(Response.json({ done: true }));
+  await refresh;
 });

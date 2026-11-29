@@ -9,7 +9,7 @@ import { openRouterHeaders, openRouterChatUrl, reasoningFor, withProvider } from
 import { WHITEBOARD_MODELS, isWhiteboardModel } from "@/lib/whiteboard/models";
 import { askRecipient, consentKey, freellmRecipient, type Recipient } from "./outbound";
 import { freellmStream, requireFreeLlm } from "@/lib/freellm";
-import { gpuInfo, machineInfo, type GpuInfo } from "@/lib/sysinfo";
+import { gpuInfo, machineInfo, powerSaverActive, type GpuInfo } from "@/lib/sysinfo";
 import { buddySystemPrompt, trimHistory, withScreenNote, type BuddyScreen, type BuddyTurn } from "./prompt";
 import { wantsDrawing } from "./visuals";
 import { drawModelFor, type DrawTask } from "./drawModels";
@@ -184,11 +184,11 @@ export function warmEvictsDecision(gpu: Pick<GpuInfo, "kind" | "vramTotalGb">, d
   return installed.some((n) => n.replace(/:latest$/, "") === want);
 }
 
-function warmRunner(model: string, at?: Place) {
+function warmRunner(model: string, at?: Place, signal?: AbortSignal) {
   const base = at?.base ?? OLLAMA_URL();
   return fetch(`${base}/api/generate`, {
     method: "POST",
-    signal: AbortSignal.timeout(180_000),
+    signal: signal ?? AbortSignal.timeout(180_000),
     headers: { "Content-Type": "application/json", ...at?.headers },
     body: JSON.stringify({ model, keep_alive: "30m", options: localRunnerOptions(model, base) }),
   });
@@ -199,7 +199,7 @@ function warmRunner(model: string, at?: Place) {
  * On a small graphics card that the decision model needs whole (warmEvictsDecision), the models on
  * this PC are not loaded ahead: the first question loads its own, and the take keeps its model.
  */
-export async function warmLocalModel(preference?: unknown, expected: { language?: string; sees?: boolean } = {}): Promise<{ model: string | null; ok: boolean; skipped?: "decision-model" }> {
+export async function warmLocalModel(preference?: unknown, expected: { language?: string; sees?: boolean; readAhead?: boolean; signal?: AbortSignal } = {}): Promise<{ model: string | null; ok: boolean; skipped?: "decision-model" }> {
   let model: string;
   let pointer: string | undefined;
   let pictures: boolean;
@@ -213,20 +213,26 @@ export async function warmLocalModel(preference?: unknown, expected: { language?
   // Only a model on this PC shares its graphics card; one on the user's own server is still loaded ahead.
   const here = (p?: Place) => !p?.server;
   let keepCard = false;
+  let cpuOnly = false;
   if (here(at) || (pointer && here(pointerAt))) {
     const [gpu, decision, installed] = await Promise.all([gpuInfo(), clefTarget(), installedModels()]);
+    cpuOnly = gpu.kind === "none";
     keepCard = warmEvictsDecision(gpu, decision, installed);
   }
   // The small model that places the points is loaded too, so the first point does not wait for it. Its failure is not the answer's.
-  if (pointer && !(keepCard && here(pointerAt))) void warmRunner(pointer, pointerAt).catch(() => null);
+  const timeout = AbortSignal.timeout(180_000);
+  const signal = expected.signal ? AbortSignal.any([expected.signal, timeout]) : timeout;
+  if (pointer && !(keepCard && here(pointerAt))) void warmRunner(pointer, pointerAt, signal).catch(() => null);
   if (keepCard && here(at)) return { model, ok: false, skipped: "decision-model" };
   try {
-    const res = await warmRunner(model, at);
-    if (res.ok && isSmallScreenHelper(model) && !at?.server) {
+    const res = await warmRunner(model, at, signal);
+    if (res.ok && expected.readAhead && !signal.aborted && pictures && expected.sees !== false
+      && cpuOnly && isSmallScreenHelper(model) && !at?.server && process.env.BUDDY_LOCAL_THINK !== "1"
+      && !await powerSaverActive()) {
       const screens = [{ index: 1, width: 0, height: 0, cursor: true }];
-      const system = withLocalDate(buddySystemPrompt(screens, expected.language ?? "", { pictures }), new Date());
+      const system = withLocalDate(buddySystemPrompt(screens, expected.language ?? "", { pictures: true }), new Date());
       await prepareLocalChat(model, at?.base ?? OLLAMA_URL(), undefined, system,
-        { "Content-Type": "application/json", ...at?.headers }, AbortSignal.timeout(180_000));
+        { "Content-Type": "application/json", ...at?.headers }, signal);
     }
     return { model, ok: res.ok };
   } catch {
@@ -334,11 +340,14 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const targetPrompt = !shape && !isPointOnly(req.question) && !isPhoneQuestionForModel(req.question)
     ? localTargetPrompt(req, model, pictures) : null;
   const history = trimHistory(req.history ?? []).map((t) => ({ role: t.role, content: t.text }));
-  const question = shape ? req.question : targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language);
+  const text = shape ? req.question : targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language);
   const images = pictures ? req.images.map(base64Of) : [];
   const base = chosen.at?.base ?? OLLAMA_URL();
   const memory = memoryBlock(req.memory);
-  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + memory, requestDate);
+  const factsWithQuestion = !!memory && isSmallScreenHelper(model) && pictures && !shape && !targetPrompt &&
+    !chosen.at?.server && !isPhoneQuestionForModel(req.question) && !isPointOnly(req.question);
+  const question = factsWithQuestion ? `${memory.trim()}\n\n${text}` : text;
+  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + (factsWithQuestion ? "" : memory), requestDate);
   const headers = { "Content-Type": "application/json", ...chosen.at?.headers };
   const timeout = AbortSignal.timeout(180_000);
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
@@ -346,8 +355,9 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   try {
     markTiming(timing, "ollamaSent");
     // Only numeric screen indices belong to the fixed prompt, including for direct HTTP callers.
-    const reusable = !shape && !targetPrompt && !memory && !chosen.at?.server && !isPointOnly(req.question)
-      && req.screens.every(screen => Number.isInteger(screen.index));
+    const reusable = isSmallScreenHelper(model) && !shape && !targetPrompt && (!memory || factsWithQuestion) && pictures && !chosen.at?.server && !isPointOnly(req.question)
+      && !isPhoneQuestionForModel(req.question) && req.screens.every(screen => Number.isInteger(screen.index))
+      && (await gpuInfo()).kind === "none";
     const sizing = await prepareLocalChat(model, base, { question, history, imageCount: images.length, screens: req.screens },
       reusable ? system : undefined, headers, requestSignal);
     res = await fetch(`${base}/api/chat`, {

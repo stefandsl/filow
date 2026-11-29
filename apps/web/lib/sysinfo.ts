@@ -42,6 +42,18 @@ const run = (cmd: string, args: string[], ms = 4000) =>
     }
   });
 
+/** The OS can enable its energy-saving profile even while the computer is plugged in. */
+export async function powerSaverActive(): Promise<boolean> {
+  if (process.platform === "win32") {
+    const mode = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      "[Windows.System.Power.PowerManager, Windows.System.Power, ContentType=WindowsRuntime]::EnergySaverStatus"]);
+    return mode.trim() === "On";
+  }
+  if (process.platform === "darwin") return /lowpowermode\s+1/.test(await run("/usr/bin/pmset", ["-g"]));
+  if (process.platform === "linux") return (await run("powerprofilesctl", ["get"])).trim() === "power-saver";
+  return false;
+}
+
 const gb = (bytes: number) => Math.round((bytes / 1024 ** 3) * 10) / 10;
 
 // ---- CPU: percentage over the interval since the previous call (first call samples 250 ms).

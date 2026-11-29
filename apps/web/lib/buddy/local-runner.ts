@@ -13,7 +13,7 @@ type Turn = {
 
 // Next can bundle warm-up and chat in different route modules in the same server process.
 // Keep the selected batch for the lifetime requested from Ollama, including across panel reopens.
-type Runner = { batch: number; expires: number; prefix?: { system: string; until: number; used: boolean } };
+type Runner = { batch: number; expires: number; reading?: boolean; prefix?: { system: string; until: number; used: boolean } };
 const server = globalThis as typeof globalThis & { filowScreenBatches?: Map<string, Runner> };
 const batches = server.filowScreenBatches ??= new Map<string, Runner>();
 
@@ -59,6 +59,13 @@ export async function prepareLocalChat(model: string, base: string, turn: Turn |
     delete runner.prefix;
     return options;
   }
+  if (runner.reading) {
+    if (turn && runner.prefix) {
+      if (runner.prefix.system === fixedSystem) runner.prefix.used = true;
+      else delete runner.prefix;
+    }
+    return options;
+  }
   const now = Date.now();
   // After a mismatched turn the tail can displace the shared checkpoint. Refresh it
   // before another mismatched turn, but reuse an unused panel warm-up for the first.
@@ -68,8 +75,9 @@ export async function prepareLocalChat(model: string, base: string, turn: Turn |
     runner.prefix.until = now + 25 * 60_000;
     return options;
   }
-  // Publish before sending so a question arriving during warm-up queues behind it in Ollama.
+  // Publish before sending so overlapping questions send only their own chat.
   const prefix = runner.prefix = { system: fixedSystem, until: now + 25 * 60_000, used: !!turn };
+  runner.reading = true;
   try {
     const response = await fetch(`${base}/api/chat`, {
       method: "POST", headers, signal, redirect: "error",
@@ -83,6 +91,8 @@ export async function prepareLocalChat(model: string, base: string, turn: Turn |
     await response.arrayBuffer();
   } catch {
     if (runner.prefix === prefix) delete runner.prefix;
+  } finally {
+    runner.reading = false;
   }
   return options;
 }

@@ -464,7 +464,8 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R509 (2026-11-29, X-19-8): Recognize Windows AltGr through native modifier identities and event timestamps. Check repeats, a 400 ms composition hold and a deliberate staggered right Alt chord.
 - R510 (2026-11-29, X-19-8): Delay and ramp a distinct neutral press cue, then hand over after the cursor display paints. Check a quick shortcut, a confirmed hold and a panel that never responds.
 - R511 (2026-11-29, X-19-8): Allocate appended review rule numbers on the rebased ticket. Check the added IDs against the target branch before committing.
-
 - R512 (2026-11-29, X-19-1): Derive warm-up and request sizing for each model and turn class in one place. Check: record outgoing options for both model roles during warm-up, ordinary and retried answers, grounding, pointing and memory, including long turns.
-
 - R513 (2026-11-29, X-19-1): Check startup prompt reuse separately from later turn-class changes. Check: compare the system-only message with the first screen question in all five languages, exercise the excluded prompts on a long turn, and measure first and later questions including every on-demand prefix read.
+- R514 (2026-11-29, X-19-1): Schedule a speculative screen read only after desktop startup and an idle interval, with a reusable single-display CPU prompt on mains power. Check the disabled eye, text tier, GPU, saver, multiple displays and a shortcut press during the read.
+- R515 (2026-11-29, X-19-1): Measure release-to-final speech time while background inference shares two logical processors with the recognizer. Check that the physical shortcut cancels a contending prefix before capture starts.
+- R516 (2026-11-29, X-19-1): Keep recalled facts out of the speculative request and measure the next personalised question against the earlier runner. Check the role carrying the facts, the first long turn after warm-up, the byte-budget boundary and checkpoint invalidation after another caller.

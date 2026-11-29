@@ -48,6 +48,9 @@ export type DictationStatus = {
 export type DictationResult = { ok: boolean; action: "paste" | "typed" | "copy" | "direct" | "refused" | "none"; reason: string; chars: number };
 
 export type OkFilowStatus = {
+  displayCount?: number;
+  onBattery?: boolean;
+  takeRunning?: boolean;
   wakeWord?: boolean;
   wakeBare?: boolean;
   wakeSensitivity?: "strict" | "balanced" | "sensitive";
@@ -171,6 +174,8 @@ export type OkFilowBridge = {
   onWakeDetected?(fn: (carry: Float32Array) => void): Off;
   accessPassword: string;
   sessionUrl: string;
+  whenStarted?(): Promise<void>;
+  onShortcutDown?(fn: () => void): Off;
   status(): Promise<OkFilowStatus>;
   configure(patch: OkFilowPatch): Promise<OkFilowStatus>;
   /** `images: false` ("Look at my screen" is off): no picture of the screen is taken; `images` comes back empty. */

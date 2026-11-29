@@ -21,6 +21,7 @@ const machine = (ramGb: number, cores: number, gpu: MachineInfo["gpu"] = { kind:
 
 beforeEach(() => {
   for (const [k, v] of Object.entries({ ACCESS_PASSWORD: "", FILOW_OFFLINE: "1", OLLAMA_URL: "http://127.0.0.1:11434", BUDDY_LOCAL_MODEL: "" })) vi.stubEnv(k, v);
+  vi.spyOn(sysinfo, "powerSaverActive").mockResolvedValue(false);
   chats = [];
   loads = [];
   aheads = [];
@@ -117,9 +118,22 @@ describe("OK Filow asks the screen helper of the setup", () => {
     expect(text).not.toMatch(/not running/);
   });
 
+  it.each([
+    { sees: false }, { displayCount: 2 }, { onBattery: true }, { displayCount: undefined },
+    { sees: undefined, setup: "light" }, { gpu: true }, { saver: true },
+  ])("does not schedule a prefix for %j", async override => {
+    machine(8, 4);
+    if ("saver" in override) vi.mocked(sysinfo.powerSaverActive).mockResolvedValue(true);
+    if ("gpu" in override) vi.mocked(sysinfo.gpuInfo).mockResolvedValue({
+      name: "GPU", kind: "integrated", vramTotalGb: null, vramUsedGb: null, sharedUsedGb: null, utilPct: null, source: "none",
+    });
+    await warm(request({ setup: "standard", language: "en", sees: true, onBattery: false, displayCount: 1, ...override }));
+    expect(aheads).toEqual([]);
+  });
+
   it.each(["en", "it", "ru", "ro", "ja"] as const)("warms the exact first screen question in %s", async language => {
     machine(8, 4);
-    await warm(new Request("http://unit.invalid/api/buddy/warm", { method: "POST", body: JSON.stringify({ setup: "auto", language, sees: true }) }));
+    await warm(new Request("http://unit.invalid/api/buddy/warm", { method: "POST", body: JSON.stringify({ setup: "auto", language, sees: true, displayCount: 1, onBattery: false }) }));
     expect(loads).toEqual(["lfm3-vl"]);
     // then the system prompt the first question is expected to have, alone: nothing of the user's leaves the panel
     expect(aheads).toHaveLength(1);

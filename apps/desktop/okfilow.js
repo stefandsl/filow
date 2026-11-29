@@ -3,7 +3,7 @@
 // bubble, pointing), a small panel window that is also the "brain" (mic, speech-to-text, the
 // /api/buddy/ask call, the voice), a tray icon, the hold-to-talk hotkey and the screenshots.
 // Screenshots stay in memory; every OK Filow window is excluded from capture.
-const { app, BaseWindow, View, BrowserWindow, Tray, Menu, screen, nativeTheme, desktopCapturer, ipcMain, globalShortcut: electronShortcuts, nativeImage, shell, systemPreferences } = require("electron");
+const { app, BaseWindow, View, BrowserWindow, Tray, Menu, screen, powerMonitor, nativeTheme, desktopCapturer, ipcMain, globalShortcut: electronShortcuts, nativeImage, shell, systemPreferences } = require("electron");
 const { globalInputOff, shortcutsFor, REFUSED_INSERT } = require("./global-input");
 /** Test isolation (global-input.js): no hook, no global shortcut, no typing into other windows, no focus taken. */
 const INPUT_OFF = globalInputOff();
@@ -788,6 +788,7 @@ function createOkFilow(deps) {
   }
   const preview = createPreview({
     prepare(kind) {
+      sendPanel("okfilow:shortcut-down");
       if (!previewWindow || previewWindow.isDestroyed() || held || outbound.active()) return false;
       if (!(kind === "dictate" ? dictation.cfg().enabled : cfg().enabled)) return false;
       const b = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
@@ -1617,7 +1618,13 @@ function createOkFilow(deps) {
       return handler(...args);
     };
   }
-  ipcMain.handle("okfilow:status", guard(() => status()));
+  ipcMain.handle("okfilow:when-started", guard(() => deps.firstWindowShown));
+  ipcMain.handle("okfilow:status", guard(() => ({
+    ...status(),
+    displayCount: screen.getAllDisplays?.().length,
+    onBattery: powerMonitor?.isOnBatteryPower?.(),
+    takeRunning: deps.takeRunning?.() === true,
+  })));
   ipcMain.handle("okfilow:configure", guard((patch) => applyConfig(patch && typeof patch === "object" ? patch : {})));
   ipcMain.handle("okfilow:capture", guard(async (opts) => {
     const t = Date.now();

@@ -267,6 +267,7 @@ const { pathToFileURL } = require("node:url");
 const welcomeFile = path.join(__dirname, "welcome.html");
 const welcomeUrl = pathToFileURL(welcomeFile).href;
 let uiPreferences, welcomeController, welcomeWin = null;
+const firstWindowShown = Promise.withResolvers();
 let startupTransition = false, quitting = false;
 let welcomeHydrationTimer;
 const { probeSetup, ollamaDiskModels, withCleanup, setupOffer, setupChoice, savedSetupAnswer, createOfferGate, CLEANUP_MODEL } = require("./welcome-setup");
@@ -1795,6 +1796,7 @@ function startOkFilow() {
   if (okFilow) return;
   try {
     okFilow = require("./okfilow").createOkFilow({
+      firstWindowShown: firstWindowShown.promise,
       appUrl: APP_URL,
       getSettings: () => settings,
       saveSettings,
@@ -3006,6 +3008,7 @@ async function loadFirstPage(win) {
     setTimeout(() => {
       closeSplash();
       if (!win.isDestroyed()) showAtStart(win);
+      firstWindowShown.resolve();
       logLine(`main window shown (${Math.round(performance.now())} ms after process start)`);
     }, wait);
     if (!privateLaunch && (process.platform === "win32" || process.platform === "darwin")) {

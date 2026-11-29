@@ -12,8 +12,10 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const denied = requireEngine(req);
   if (denied) return denied;
-  const body = (await req.json().catch(() => ({}))) as { setup?: unknown; language?: unknown; sees?: unknown };
+  const body = (await req.json().catch(() => ({}))) as { setup?: unknown; language?: unknown; sees?: unknown; displayCount?: unknown; onBattery?: unknown };
   return NextResponse.json(await warmLocalModel(body?.setup, {
+    readAhead: body?.displayCount === 1 && body?.onBattery === false,
+    signal: req.signal,
     language: typeof body?.language === "string" ? body.language : undefined,
     sees: typeof body?.sees === "boolean" ? body.sees : undefined,
   }));
