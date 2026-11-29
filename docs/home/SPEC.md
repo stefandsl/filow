@@ -91,6 +91,28 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 | Tooltip triggers and disclosure | Pointer hover previews after 200 ms, keyboard focus immediately. Click, Space, Enter or touch pins the card and puts focus on its labelled region. Tab reaches its action without traversing every remaining row. The primary action is separate from selection. |
 | Status, progress and button | Pair a state word with an icon and reason. Use native progress semantics and visible numeric text. Route links for navigation, buttons for IPC, play or retry. One primary action per card. |
 
+### List and Dashboard
+
+**Layout choice remains owner decision pending.** The reference opens in List, Glass light, with Tactile controls. Choose Dashboard under Layout to compare the same seven capabilities. Its design controls sit below the cards. Theme and language stay in the top bar. Both layouts support Frost light and dark, Onyx and the earlier palettes.
+
+| Home card | State and ownership in the app | Action and empty state |
+|---|---|---|
+| What do you want to do? | Reuse the seven capability predicates and localized reasons in §2. Join a downloading capability to its job ID in the §9 snapshot. Each row shows its promise, status and action. | Open uses the existing capability destination. Hover for 200 ms or focus for the three steps and explainer. Tap the row name to focus the guide. Close guide or Escape restores This computer. |
+| This computer | Use the resolved setup tier from the accepted plan. Read microphone capture state and the current level only from an already active capture owner. Read percent and ETA from the same job revision as the affected row. Read phone connection from the current relay session. | Show the tier name, mic state with a level arc, model progress with a percentage ring, and paired/unpaired state. Hide the arc when idle and the ring when there is no job. Show estimating until rate and total are known. A missing relay snapshot displays an unknown state. |
+| Continue | Add a small per-profile recent-script record on explicit script use, containing a display title and stable reference to the current script. The prompter owns the script today (`apps/web/app/api/script/route.ts`). Check that it still exists before offering resume. | Open the prompter with that script loaded and recording idle. For a fresh profile show “No recent script” and the Talking points action. |
+| Today | Return a read-only count from the desktop daily store, scoped to the local calendar date, where `due` matches today and `done` is false. Refresh on task change, focus and local midnight. The task page already reads these fields through `DailyView`. | View tasks opens the existing Day-by-day page. Zero shows “All done for today”. An unavailable store shows an unavailable state. Opening Home must not create a daily capture session. |
+| Tip | Use the localized Talking points guide, its three steps and its existing player state. No model call or activity history is needed. | Play guide opens the same preview and starts its clip. Keep subtitles and keyboard controls available. |
+
+The greeting uses the device's local hour, with morning before noon, afternoon before 18:00 and evening thereafter. The prototype labels the illustrative script, count, device readings and row states as sample data. Destination dialogs illustrate where actions lead. Prompter, Whiteboard, Day-by-day and Settings in the top bar use the destinations in §2. Help remains available beside the layout controls.
+
+| Decision factor | List | Dashboard |
+|---|---|---|
+| First-run clarity | The first capability already has an illustrated guide in view. | All seven promises and readiness states are visible together. The first guide requires hover, focus or tap. |
+| Clicks from Home to start a ready take | Two with Talking points selected. Open the prompter, then choose Start. Selecting another row first adds one. | Two via the row's Open or the Prompter tab, then Start. Resume also opens the prompter idle. |
+| Density | Two main panels and a component demonstration strip. One capability's status and steps at a time. | Five cards, seven row states and five navigation destinations. Below 900 CSS pixels the cards stack and reaching Today or Tip requires more scrolling. |
+
+Frost uses a cool grey-blue backdrop (#EDF1F6 to #D3DFE8), near-white cards and #375FBF for the active navigation pill. Frost dark runs from #202C40 to #12151C with #222B39 surfaces and #A8C2FF active ink or fill. Onyx inherits its graphite surfaces and selected accent. Dashboard card surfaces use 84% opacity and an 8 px blur. The guide uses 94%. Reduced transparency flattens these surfaces. The mic arc and job ring carry textual readings. Sample status, device and task labels are localized in the prototype.
+
 ### Palette candidates
 
 **Palette choice: owner decision pending.** The prototype opens in Glass light with Tactile components. The Flat setting retains the earlier palette comparison. Onyx adds a graphite dark option. Glass and Royal share the two-panel layout and have matching dark themes. Club, Estate and Library remain available in the selector.
@@ -205,6 +227,19 @@ Headless Chromium 156.0.8078.4, Windows, 1280 × 720. Sample consecutive `reques
 | Onyx dark | press | 181 | 16.7 | 16.8 | 17.0 |
 
 The slowest sampled interval was 166.7 ms in the Glass light hover run. These figures describe browser frame cadence on this host. Native input-to-display latency and the packaged two-core budget still require measurement.
+
+### Dashboard measurements
+
+At 1280 × 720 in headless Chromium, Playwright moved the mouse through all seven rows twice, dwelling 265 ms per row to trigger the 200 ms preview. All five cards used their translucent surfaces, including the guide replacing This computer. A continuous requestAnimationFrame sampler recorded these presentation intervals in milliseconds.
+
+| Tactile scheme | Intervals | Median | 95th percentile | Longest |
+|---|---:|---:|---:|---:|
+| Frost light | 238 | 16.7 | 16.8 | 34.2 |
+| Frost dark | 238 | 16.7 | 16.8 | 16.9 |
+| Onyx | 239 | 16.7 | 16.8 | 17.2 |
+| Glass light | 238 | 16.7 | 16.8 | 34.0 |
+
+A computed-color sweep composited Dashboard surfaces over both gradient endpoints, with the device card and the guide visible in turn. Across 64 combinations of scheme, theme, accent, component style and guide visibility, the lowest text ratio was 4.89:1 (Royal light subtitle) and the lowest control boundary was 3.81:1 (Royal light Help against the gradient). Every visible button and selector measured at least 40 × 40 CSS pixels. The Frost, Glass and Onyx guide views passed automated axe A/AA checks in both component styles. At 320 CSS pixels all seven guide triggers responded to touch in EN and IT. Browser checks also exercised Escape, keyboard focus, zoom at 125% and 150%, forced colors, reduced motion and solid cards with reduced transparency. Packaged compositor timing, screen readers and live device readings still require product integration.
 
 ### Desktop measurement
 
