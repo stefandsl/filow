@@ -1,4 +1,5 @@
 import { isSmallScreenHelper } from "./local-target-prompt";
+import { isLoopback } from "./media";
 import { SCREEN_NOTE } from "./prompt";
 
 export const LOCAL_CONTEXT = { num_ctx: 8192 };
@@ -12,7 +13,7 @@ type Turn = {
 
 // Next can bundle warm-up and chat in different route modules in the same server process.
 // Keep the selected batch for the lifetime requested from Ollama, including across panel reopens.
-type Runner = { batch: number; expires: number };
+type Runner = { batch: number; expires: number; prefix?: { system: string; until: number; used: boolean } };
 const server = globalThis as typeof globalThis & { filowScreenBatches?: Map<string, Runner> };
 const batches = server.filowScreenBatches ??= new Map<string, Runner>();
 
@@ -32,36 +33,56 @@ function batchForTurn({ question, history, imageCount, screens }: Turn): number 
   return budget < 512 ? 512 : 1024;
 }
 
-function runnerBatch(base: string, preferred: number) {
+function runnerFor(base: string, preferred: number): Runner {
   const now = Date.now();
   const previous = batches.get(base);
-  const batch = previous && previous.expires > now ? previous.batch : preferred;
-  batches.set(base, { batch, expires: now + 30 * 60_000 });
-  return { ...LOCAL_CONTEXT, num_batch: batch };
+  const runner = previous && previous.expires > now ? previous : { batch: preferred, expires: 0 };
+  runner.expires = now + 30 * 60_000;
+  batches.set(base, runner);
+  return runner;
 }
 
-export function localRunnerOptions(model: string, base: string) {
-  return isSmallScreenHelper(model) ? runnerBatch(base, 512) : LOCAL_CONTEXT;
+export function localRunnerOptions(model: string, base: string, preferred = 512, other: { num_ctx?: number } = LOCAL_CONTEXT) {
+  return isSmallScreenHelper(model) ? { ...LOCAL_CONTEXT, num_batch: runnerFor(base, preferred).batch } : other;
 }
 
-export async function prepareLocalChat(model: string, base: string, turn: Turn, system: string,
+// A system-only request leaves a checkpoint shared by questions of either size. Keep the
+// loaded batch on class changes. An ineligible chat invalidates the checkpoint without
+// retaining its prompt (which can contain personal facts or a caller's instructions).
+export async function prepareLocalChat(model: string, base: string, turn: Turn | undefined, fixedSystem: string | undefined,
   headers: HeadersInit, signal: AbortSignal, otherOptions: { num_ctx?: number } = LOCAL_CONTEXT) {
-  if (!isSmallScreenHelper(model)) return otherOptions;
-  const preferred = batchForTurn(turn);
-  const options = runnerBatch(base, preferred);
-  if (options.num_batch !== preferred) {
-    // A batch change unloads the runner and discards all checkpoints. A system-only chat leaves a
-    // checkpoint just inside the shared prefix. The following chat can reuse it even for a long
-    // tail. An empty user message moves that checkpoint past the prefix shared with a screenshot.
-    const prefix = await fetch(`${base}/api/chat`, {
-      method: "POST", headers, signal,
+  const preferred = turn && isSmallScreenHelper(model) ? batchForTurn(turn) : 512;
+  const options = localRunnerOptions(model, base, preferred, otherOptions);
+  if (!isSmallScreenHelper(model)) return options;
+  const runner = batches.get(base)!;
+  if (!fixedSystem || !isLoopback(new URL(base).hostname)) {
+    delete runner.prefix;
+    return options;
+  }
+  const now = Date.now();
+  // After a mismatched turn the tail can displace the shared checkpoint. Refresh it
+  // before another mismatched turn, but reuse an unused panel warm-up for the first.
+  if (runner.prefix?.system === fixedSystem && runner.prefix.until > now
+    && (!turn || preferred === runner.batch || !runner.prefix.used)) {
+    if (turn) runner.prefix.used = true;
+    runner.prefix.until = now + 25 * 60_000;
+    return options;
+  }
+  // Publish before sending so a question arriving during warm-up queues behind it in Ollama.
+  const prefix = runner.prefix = { system: fixedSystem, until: now + 25 * 60_000, used: !!turn };
+  try {
+    const response = await fetch(`${base}/api/chat`, {
+      method: "POST", headers, signal, redirect: "error",
       body: JSON.stringify({
         model, stream: false, think: false, keep_alive: "30m",
         options: { ...options, num_predict: 1 },
-        messages: [{ role: "system", content: system }],
+        messages: [{ role: "system", content: fixedSystem }],
       }),
     });
-    await prefix.arrayBuffer();
+    if (!response.ok) throw new Error(String(response.status));
+    await response.arrayBuffer();
+  } catch {
+    if (runner.prefix === prefix) delete runner.prefix;
   }
   return options;
 }

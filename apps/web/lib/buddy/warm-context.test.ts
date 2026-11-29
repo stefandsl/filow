@@ -58,12 +58,12 @@ it.each([
     for await (const _ of askOllama({ question, screens, images }, undefined, { model: small, pictures: true })) { /* drain retry too */ }
   };
   const sizes = () => calls.splice(0).map(c => [c.model, c.options.num_ctx, c.options.num_batch]);
-  const expectedWarm = (batch: number) => [pointer, answer].map(model => [model, 8192, model === small ? batch : undefined]);
+  const expectedWarm = (batch: number, read: boolean) => [pointer, answer, ...(read ? [answer] : [])].map(model => [model, 8192, model === small ? batch : undefined]);
   try {
     await warmLocalModel("standard");
-    expect(sizes()).toEqual(expectedWarm(512));
+    expect(sizes()).toEqual(expectedWarm(512, answer === small));
     await ask("Where is Save?", ["image"]);
-    expect(sizes()).toEqual([[small, 8192, 512], [small, 8192, 512]]);
+    expect(sizes()).toEqual(Array(3).fill([small, 8192, 512]));
     for (const [question, images] of [
       ["Where is Save?" + " red".repeat(600), ["image"]],
       ["where " + "表".repeat(180), []],
@@ -73,8 +73,6 @@ it.each([
       expect(calls[0].messages).toEqual([calls[1].messages![0]]);
       expect(calls[0].options.num_predict).toBe(1);
       expect(sizes()).toEqual([[small, 8192, 512], [small, 8192, 512]]);
-      await warmLocalModel("standard");
-      expect(sizes()).toEqual(expectedWarm(512));
     }
     const response = await learn(new Request("http://unit.invalid/api/buddy/memory", {
       method: "POST", body: JSON.stringify({ question: "I teach", provider: "local" }),
@@ -91,7 +89,7 @@ it.each([
 });
 
 it("starts a cold long turn at 1024 and reuses that runner for its next warm-up and short turn", async () => {
-  const base = "http://long.invalid";
+  const base = "http://127.0.0.1:11436";
   const fetch = vi.fn().mockResolvedValue(Response.json({ done: true }));
   vi.stubGlobal("fetch", fetch);
   const system = "The shared prefix";
@@ -99,13 +97,54 @@ it("starts a cold long turn at 1024 and reuses that runner for its next warm-up 
   const signal = new AbortController().signal;
   const long = await prepareLocalChat("lfm3-vl", base, { question: " row".repeat(600), imageCount: 0 }, system, headers, signal);
   expect(long).toEqual({ num_ctx: 8192, num_batch: 1024 });
-  expect(fetch).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(localRunnerOptions("lfm3-vl:latest", base)).toEqual(long);
   expect(await prepareLocalChat("lfm3-vl", base, { question: "where?", imageCount: 0 }, system, headers, signal)).toEqual(long);
+  expect(fetch).toHaveBeenCalledTimes(2);
   const [url, request] = fetch.mock.calls[0];
   expect(url).toBe(base + "/api/chat");
   expect(request).toMatchObject({ headers, signal });
   expect(JSON.parse(request.body)).toMatchObject({
     options: { ...long, num_predict: 1 }, messages: [{ role: "system", content: system }],
   });
+});
+
+it("skips private, compact, and caller prompts even on long turns and invalidates the old prefix", async () => {
+  const calls: { messages: { role: string; content: string }[] }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+    if (String(url).endsWith("/api/version")) return Response.json({ version: "0.40.19" });
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    return Response.json({ message: { content: body.stream ? "ok" : "{}" }, done: true });
+  }));
+  const model = { model: "lfm3-vl", pictures: true };
+  const request = { question: "which" + " row".repeat(600), screens: [{ index: 1, width: 512, height: 288 }], images: ["image"], language: "it" };
+  const ask = async (extra = {}, shape?: { system: string }) => {
+    calls.length = 0;
+    for await (const _ of askOllama({ ...request, ...extra }, undefined, model, shape)) { /* drain */ }
+    return calls.map(c => c.messages.length);
+  };
+  const excluded: [{ memory?: string[]; knownTarget?: boolean }, { system: string }?][] = [
+    [{ memory: ["private"] }], [{ knownTarget: true }], [{}, { system: "caller" }],
+  ];
+  for (const [extra, shape] of excluded) {
+    expect(await ask(extra, shape)).toEqual([2]);
+    expect(await ask()).toEqual([1, 2]);
+    expect(await ask({ question: "short" })).toEqual([2]);
+  }
+  await localJson(model.model, "whiteboard", "edit", {}, { timeoutMs: 1000 });
+  expect(await ask()).toEqual([1, 2]);
+});
+
+it("retries a failed local prefix and never pre-reads on a remote Ollama endpoint", async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(new Response("busy", { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ done: true }));
+  vi.stubGlobal("fetch", fetch);
+  const prepare = (base: string) => prepareLocalChat("lfm3-vl", base, undefined, "fixed", {}, AbortSignal.timeout(1000));
+  await prepare("http://remote.invalid");
+  expect(fetch).not.toHaveBeenCalled();
+  await prepare("http://localhost:1234");
+  await prepare("http://localhost:1234");
+  await prepare("http://localhost:1234");
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

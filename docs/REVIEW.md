@@ -466,3 +466,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R511 (2026-11-29, X-19-8): Allocate appended review rule numbers on the rebased ticket. Check the added IDs against the target branch before committing.
 
 - R512 (2026-11-29, X-19-1): Derive warm-up and request sizing for each model and turn class in one place. Check: record outgoing options for both model roles during warm-up, ordinary and retried answers, grounding, pointing and memory, including long turns.
+
+- R513 (2026-11-29, X-19-1): Check startup prompt reuse separately from later turn-class changes. Check: compare the system-only message with the first screen question in all five languages, exercise the excluded prompts on a long turn, and measure first and later questions including every on-demand prefix read.

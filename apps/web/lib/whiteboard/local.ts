@@ -36,7 +36,7 @@ export async function localJson(model: string, system: string, user: string, sch
   const signal = AbortSignal.timeout(opts.timeoutMs);
   const dated = withLocalDate(system, new Date());
   const sizing = await prepareLocalChat(model, base, { question: user, imageCount: opts.images?.length ?? 0 },
-    dated, headers, signal, {});
+    undefined, headers, signal, {});
   const res = await fetch(`${base}/api/chat`, {
     method: "POST", headers, signal,
     body: JSON.stringify({

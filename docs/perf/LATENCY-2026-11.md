@@ -122,3 +122,50 @@ Cleanup verified no listeners on task ports 11435, 11436, 4811, 4812, 9361,
 4871, 4872, 4873, 9371, and no process from the task's QA package or microphone
 profile remained. No owner Ollama request, installed-app operation, paid API,
 merge, push or tag was performed.
+
+## X-19-1 local screen prompt read-ahead (2026-11-29)
+
+When the desktop starts, it mounts the OK Filow panel. If the helper is enabled
+and local or offline, the panel warms its selected model. The existing small-card
+eviction guard still applies. For a local `lfm3-vl` answer model, warm-up
+loads the runner, then sends one system-only chat to loopback Ollama, capped at
+one generated token. It predicts one screen with the cursor, using the interface
+language, screen setting and local date. No screenshot, history or user text
+goes into that request. A silent talk-key press adds no model work. The startup
+read still costs CPU time even if the user never asks anything. Ollama is asked
+to keep the runner in memory for 30 minutes.
+
+A question reuses the startup checkpoint once even if its turn class differs.
+After that, a turn whose preferred batch differs from the loaded batch refreshes
+the prefix before asking. The runner keeps its original size. A changed or
+expired fixed prompt is also read before asking. Personal facts, known-target
+prompts, pointing requests, whiteboard prompts and caller-supplied prompts go
+straight to the question and invalidate the recorded prefix. A failed read
+leaves the question free to proceed with its own prompt.
+
+Host measurements use Ollama 0.40.18 with `num_gpu=0`, six CPU threads and
+changing 512 x 288 JPEGs. Each run unloads the model, completes the arm's
+warm-up, then asks six questions. The table gives median prompt-evaluation
+seconds for two first questions and ten later questions per arm and size.
+On-demand prefix reads count toward the question. Startup warm-up is timed
+separately. Both arms use the same dated English system message and screen
+reminder. The 600- and 900-token tails were checked against Ollama's counts.
+
+| Turn | First at 9364da81 | First integrated | Later at 9364da81 | Later integrated |
+|---|---:|---:|---:|---:|
+| Short | 9.61 s | 1.77 s | 3.02 s | 1.69 s |
+| 600 tokens | 10.00 s | 2.98 s | 3.34 s | 2.92 s |
+| 900 tokens | 10.92 s | 5.29 s | 5.34 s | 5.33 s |
+
+The startup read took 6.4 to 7.7 s after loading. The 900-token steady-state
+difference is within run-to-run variation. A separate replay of the previous
+undated benchmark fixture gave later medians of 2.89 to 1.30 s (short), 3.38
+to 3.36 s (600) and 4.19 to 4.53 s (900). Both versions send the same sequence
+of prefix and question requests on those repeated long turns.
+
+**2-vCPU VM, measured by the VM session, not rerun here.** With batch 512,
+Ollama prompt evaluation went from 22.2 to 4.4 s on the first screen question
+and from 7.7 s to 4.3 to 4.5 s on later questions. The VM's bundled provider
+took 20.4 s to warm, 4.7 s to the first answer token and 4.6 s on the second
+question. Its remembered-fact question went from about 7.9 to 10.9 s.
+These timings exclude packaged voice input and playback.

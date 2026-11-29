@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MachineInfo } from "@filow/core";
 import * as sysinfo from "@/lib/sysinfo";
 import { NO_LOCAL_HELPER, OLLAMA_TOO_SLOW } from "@/lib/buddy/providers";
+import { panelQuestion } from "@/lib/buddy/phoneAsk";
+import { BUDDY_LANG_NAMES } from "@/lib/buddy/lang";
 import { POST as ask } from "./route";
 import { POST as warm } from "../warm/route";
 
@@ -33,7 +35,7 @@ beforeEach(() => {
     }
     if (String(url).endsWith("/api/chat")) {
       const chat = JSON.parse(String(init?.body));
-      // the small helper first reads its system prompt alone (providers.ts readSystemAhead): no question, no picture
+      // the small helper first reads its system prompt alone (local-runner.ts): no question, no picture
       if (chat.messages.length === 1) { expect(chat.messages[0]).toEqual({ role: "system", content: expect.any(String) }); aheads.push(chat); }
       else chats.push(chat);
       return new Response('{"message":{"content":"It saves the file."},"done":true}\n');
@@ -115,14 +117,18 @@ describe("OK Filow asks the screen helper of the setup", () => {
     expect(text).not.toMatch(/not running/);
   });
 
-  it("warm-up loads the setup's screen helper", async () => {
+  it.each(["en", "it", "ru", "ro", "ja"] as const)("warms the exact first screen question in %s", async language => {
     machine(8, 4);
-    await warm(new Request("http://unit.invalid/api/buddy/warm", { method: "POST", body: JSON.stringify({ setup: "auto" }) }));
+    await warm(new Request("http://unit.invalid/api/buddy/warm", { method: "POST", body: JSON.stringify({ setup: "auto", language, sees: true }) }));
     expect(loads).toEqual(["lfm3-vl"]);
     // then the system prompt the first question is expected to have, alone: nothing of the user's leaves the panel
     expect(aheads).toHaveLength(1);
     expect(aheads[0].messages[0].content).toMatch(/^You are OK Filow/);
     expect(chats).toHaveLength(0);
+    await (await ask(request({ ...panelQuestion("presenter", "?", "", language), ...shot, sees: true, provider: "local" }))).text();
+    expect(chats).toHaveLength(1);
+    expect(chats[0].messages[0].content).toContain(`Answer in ${BUDDY_LANG_NAMES[language]}.`);
+    expect(aheads.map(c => c.messages)).toEqual([[chats[0].messages[0]]]);
   });
 });
 // Version rejection is covered with real HTTP fakes in ollama-runtime.test.ts.
