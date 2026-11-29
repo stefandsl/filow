@@ -1,6 +1,7 @@
 import type { Dictionary } from "./en";
 
 export const ru: Dictionary = {
+  "menu.prompterTimeout": "Суфлёр не успел загрузиться. Повторите команду.",
   "home.points.name": "Тезисы",
   "home.points.action": "Открыть суфлёр",
   "home.points.step1": "Добавьте тезисы выступления.",

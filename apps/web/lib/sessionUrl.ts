@@ -68,6 +68,8 @@ export type DesktopBridge = {
   setLang?: (lang: import("@filow/core").UiLanguage) => void;
   setTheme?: (theme: import("@filow/core").UiTheme) => void;
   glass?: boolean;
+  getOffline?: () => Promise<boolean>;
+  onOffline?: (fn: (value: boolean) => void) => () => void;
   mode: "lan" | "hosted";
   sessionUrl: string;
   mirrorOrigin: string;

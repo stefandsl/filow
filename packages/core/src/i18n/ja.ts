@@ -1,6 +1,7 @@
 import type { Dictionary } from "./en";
 
 export const ja: Dictionary = {
+  "menu.prompterTimeout": "プロンプターの準備が間に合いませんでした。もう一度操作してください。",
   "home.points.name": "要点",
   "home.points.action": "プロンプターを開く",
   "home.points.step1": "話したい要点を追加します。",

@@ -1,6 +1,7 @@
 // English: the reference dictionary. Every other language has exactly these keys
 // (packages/core/src/i18n/i18n.test.ts and tools/autoloop/checks/i18n-parity.mjs).
 export const en = {
+  "menu.prompterTimeout": "The prompter did not become ready in time. Try the command again.",
   "home.points.name": "Talking points",
   "home.points.action": "Open the prompter",
   "home.points.step1": "Add the points you want to cover.",

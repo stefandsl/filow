@@ -2628,7 +2628,9 @@ async function main() {
       additionalArguments: qaScreenKey ? ["--filow-qa-screen-key"] : [] },
   });
   mainWin = win;
-  prompterActions = require("./prompter-actions").createPrompterActions(win, APP_URL, () => takeLive);
+  prompterActions = require("./prompter-actions").createPrompterActions(win, APP_URL, () => takeLive, () => {
+    if (!win.isDestroyed()) void dialog.showMessageBox(win, { type: "info", title: "Filow", message: mt("prompterTimeout") });
+  });
   appOn("prompter:ready", (event, state) => {
     if (event.sender === win.webContents) prompterActions.ready(event.senderFrame, state);
   });
@@ -2658,6 +2660,7 @@ async function main() {
   // §6.2: the window is already filtered out of Screen Sense's own chooser; hiding it from every
   // capture is opt-in (menu) because it also blanks the user's own screenshots.
   win.setContentProtection(Boolean(settings.contentProtection));
+  appHandle("offline:get", () => offline);
   applyOffline(win);
   buildMenu(win);
   wireScreenSense();

@@ -142,7 +142,7 @@ contextBridge.exposeInMainWorld("filow", {
   accessPassword: process.env.ACCESS_PASSWORD || "",
   /** The per-launch key the app's own floating windows pair with (the session server accepts it from this computer only, never through a proxy). */
   appPairKey: process.env.FILOW_APP_PAIR_KEY || "",
-  offline: process.env.FILOW_OFFLINE === "1",
+  getOffline: () => ipcRenderer.invoke("offline:get"),
   /** Subscribe to the Offline menu toggle; returns the unsubscribe function (never the ipcRenderer object). */
   onOffline: (fn) => {
     const h = (_e, v) => fn(Boolean(v));

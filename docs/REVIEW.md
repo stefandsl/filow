@@ -408,3 +408,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R454 (2026-11-29, X-20b): Wait for Home hydration before timing an interactive row. Check: run the Settings probe from a fresh profile and require the destination landmark.
 - R455 (2026-11-29, X-20b): Mount an empty error status before a native action fails. Check: inspect the guide before and after an unavailable desktop action.
 - R456 (2026-11-29, X-20b): Keep optional QA arguments from interrupting normal preload initialization. Check: run the real preload with the LAN pairing fixture and verify the isolated capture shortcut in the QA package.
+
+- R457 (2026-11-29, X-20b): Read mutable desktop settings from main when their consumer mounts and honor them when starting a take. Check: toggle Offline on Home, open the prompter with Cloud remembered, and verify the Offline chip, local speech choices and disabled cloud start.

@@ -45,6 +45,40 @@ with sync_playwright() as pw:
     rail = p.locator("[data-home-entry]")
     rail.first.wait_for()
     print("launch", mode, p.url, flush=True)
+    if mode == "offline":
+        # Select the packaged window's own Offline menu command by label.
+        import subprocess
+        p.evaluate("localStorage.setItem('prefs:startMode', 'cloud')")
+        subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                        str(Path(__file__).with_name("home-offline.ps1")), sys.argv[3]], check=True, timeout=20)
+        assert p.evaluate("async () => (await (await fetch('/api/local/status')).json()).offline")
+        p.route("**/api/stt/status", lambda r: r.fulfill(json={"openai": True, "elevenlabs": False}))
+        p.locator("[data-home-entry=points]").click()
+        p.locator(".home-open").click()
+        p.locator(".prompter").wait_for()
+        p.locator(".backend-choice option[value=whisper]").wait_for(state="attached")
+        routes = p.locator(".backend-choice option").evaluate_all("opts=>opts.map(o=>o.value)")
+        chip = p.locator(".chip.err").filter(has_text="Offline").count()
+        print("Home Offline enabled; prompter speech choices", routes, "Offline chips", chip, flush=True)
+        p.locator(".action-start .btn.primary").click()
+        p.get_by_role("dialog").locator(".startmode").wait_for()
+        assert p.locator(".startmode .mode").first.get_by_role("button").is_disabled()
+        print("Remembered Cloud blocked; no outbound consent requested", flush=True)
+        assert routes == ["auto", "whisper"] and chip == 1
+        assert not p.locator(".okf-notice-send").is_visible()
+        p.keyboard.press("Escape")
+        # Exercise Auto with a cached-model marker; this checks routing without model inference.
+        p.evaluate("""async () => {
+          localStorage.setItem('prefs:startMode', 'auto');
+          const cache = await caches.open('home-route-test');
+          await cache.put('/onnx-community/whisper-base/config.json', new Response('{}'));
+        }""")
+        with p.expect_response(lambda response: response.url == origin + "/api/local/plan") as planned:
+            p.locator(".action-start .btn.primary").click()
+        plan = planned.value.json()
+        assert plan["offline"] and plan["stt"]["backend"] == "whisper"
+        print("Auto selected Whisper with a cached-model fixture", flush=True)
+        sys.exit(0)
     if mode == "slideshow":
         (shots.parent / "slideshow" / "start-show").touch()
         target = until(lambda: pagewith("/mirror?compact=1&overlay=1"))

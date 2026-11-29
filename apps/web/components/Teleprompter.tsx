@@ -186,11 +186,16 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
   const fileRef = useRef<HTMLInputElement | null>(null);
   // Offline mode is owned by the desktop shell (menu toggle); the web deploy reads FILOW_OFFLINE.
   useEffect(() => {
-    const bridge = (globalThis as { filow?: { offline?: boolean; onOffline?: (fn: (v: boolean) => void) => (() => void) | void } }).filow;
-    if (bridge?.offline !== undefined) setOffline(bridge.offline);
-    const off = bridge?.onOffline?.(setOffline);
-    if (!bridge) void fetch("/api/local/status").then((r) => r.json()).then((s: { offline?: boolean }) => setOffline(Boolean(s.offline))).catch(() => undefined);
-    return typeof off === "function" ? off : undefined;
+    const bridge = desktopBridge();
+    let acceptSnapshot = true;
+    const unsubscribe = bridge?.onOffline?.(value => {
+      acceptSnapshot = false;
+      setOffline(value);
+    });
+    const snapshot = bridge?.getOffline?.() ?? fetch("/api/local/status")
+      .then(response => response.json()).then(status => Boolean(status.offline));
+    void snapshot.then(value => { if (acceptSnapshot) setOffline(value); }).catch(() => undefined);
+    return () => { acceptSnapshot = false; unsubscribe?.(); };
   }, []);
 
   const { script, sectionIdx, points, stats, engine: eng } = state;
@@ -371,7 +376,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
   const loadReadiness = async (): Promise<Readiness> => {
     const [stt, local, whisper, sherpa] = await Promise.all([
       fetch("/api/stt/status").then((r) => r.json()).catch(() => ({ elevenlabs: false, openai: false })) as Promise<SttStatus>,
-      fetch("/api/local/status", { cache: "no-store" }).then((r) => r.json()).catch(() => null) as Promise<{ openrouterKey?: boolean; freellmReady?: boolean; ollama?: { ok: boolean }; models?: Array<{ name: string; installed: boolean }>; hardware?: MachineInfo } | null>,
+      fetch("/api/local/status", { cache: "no-store" }).then((r) => r.json()).catch(() => null) as Promise<{ offline?: boolean; openrouterKey?: boolean; freellmReady?: boolean; ollama?: { ok: boolean }; models?: Array<{ name: string; installed: boolean }>; hardware?: MachineInfo } | null>,
       whisperCached(selectedWhisperModel()).catch(() => false),
       // The shell picks its model by the spoken language it holds; this also refreshes the page's copy.
       (async () => {
@@ -381,6 +386,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
       })().catch(() => false),
     ]);
     return {
+      offline: local?.offline ?? offline,
       openrouterKey: Boolean(local?.openrouterKey),
       freellmReady: Boolean(local?.freellmReady),
       cloudDecision: getCloudDecision(),
@@ -871,7 +877,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
       )}
       {startDialog && readiness && (
         <StartModeDialog
-          readiness={readiness}
+          readiness={{ ...readiness, offline }}
           returnFocusRef={startButtonRef}
           onCancel={() => { startAttempts.current.cancel(); setStartDialog(false); }}
           onPick={(mode, remember, auto) => {
@@ -903,7 +909,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
 type Readiness = {
   openrouterKey: boolean; sttKey: boolean; whisper: boolean; sherpa: boolean; clef: boolean; stt: SttStatus; setup: ResolvedSetup | null;
   /** FreeLLMAPI has an address and a key; and whether the user chose it to track cloud takes (Settings > FreeLLMAPI). */
-  freellmReady?: boolean; cloudDecision?: "openrouter" | "freellm";
+  offline?: boolean; freellmReady?: boolean; cloudDecision?: "openrouter" | "freellm";
 };
 
 /** Who decides in a cloud take: OpenRouter, or the user's FreeLLMAPI router when they chose it. Never one for the other. */
@@ -912,8 +918,8 @@ export function cloudProvider(r: Pick<Readiness, "cloudDecision">): "openrouter"
 }
 
 /** A cloud take can start: the chosen decider is set up, and a cloud speech key is there. */
-export function cloudReady(r: Pick<Readiness, "cloudDecision" | "freellmReady" | "openrouterKey" | "sttKey">): boolean {
-  return (cloudProvider(r) === "freellm" ? r.freellmReady === true : r.openrouterKey) && r.sttKey;
+export function cloudReady(r: Pick<Readiness, "offline" | "cloudDecision" | "freellmReady" | "openrouterKey" | "sttKey">): boolean {
+  return !r.offline && (cloudProvider(r) === "freellm" ? r.freellmReady === true : r.openrouterKey) && r.sttKey;
 }
 
 /**
@@ -993,7 +999,7 @@ export function StartModeDialog({ readiness, onPick, onCancel, returnFocusRef }:
             {viaFree ? <Line ok={readiness.freellmReady === true} label={t("start.keyFreeLlm")} /> : <Line ok={readiness.openrouterKey} label={t("start.keyOpenRouter")} />}
             <Line ok={readiness.sttKey} label={t("start.keyStt")} />
             {viaFree && <p className="hint">{t("start.freeLlmHint")}</p>}
-            {!cloudOk && <p className="hint">{t(viaFree ? "start.notReadyFreeLlm" : "start.notReadyCloud")}</p>}
+            {!cloudOk && <p className="hint">{t(readiness.offline ? "app.offline" : viaFree ? "start.notReadyFreeLlm" : "start.notReadyCloud")}</p>}
             <button className="btn primary" disabled={!cloudOk} onClick={() => onPick("cloud", remember)}>
               {t("ctl.start")} · {t("start.cloud")}
             </button>

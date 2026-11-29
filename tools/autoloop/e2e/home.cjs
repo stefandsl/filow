@@ -45,6 +45,7 @@ async function launch(mode) {
     await new Promise(resolve => server.close(resolve));
   }
   const launchEnv = { ...env };
+  if (mode === "offline" || mode === "take") Object.assign(launchEnv, { FILOW_OFFLINE: "", OPENROUTER_API_KEY: "fixture" });
   if (mode === "take") launchEnv.FILOW_OKF_FAKE_MIC = silentMicrophone();
   if (mode === "screen") launchEnv.FILOW_OKF_QA_KEYS = "1";
   if (mode === "slideshow") {
@@ -63,7 +64,7 @@ async function launch(mode) {
   fs.closeSync(err);
   await once(child, "spawn");
   try {
-    const check = execFile("python", [path.join(__dirname, "home-check.py"), mode, shots], { env, timeout: 300000 });
+    const check = execFile("python", [path.join(__dirname, "home-check.py"), mode, shots, String(child.pid)], { env, timeout: 300000 });
     check.stdout.pipe(process.stdout);
     check.stderr.pipe(process.stderr);
     const [status] = await once(check, "exit");
@@ -82,7 +83,7 @@ async function launch(mode) {
     const { seedProfile, NO_PUBLIC_LINK } = await import("./profile.mjs");
     seedProfile(process.cwd(), { ...NO_PUBLIC_LINK, lang: "en" }, env.FILOW_USER_DATA_DIR);
   }
-  const modes = ["first", "exercise", "pair", "prepared", "screen", "slideshow", "media", "actionfocus", "take"];
+  const modes = ["first", "exercise", "pair", "prepared", "screen", "slideshow", "media", "actionfocus", "take", "offline"];
   for (const mode of requested.length ? requested : modes) {
     if (!modes.includes(mode)) throw Error("Unknown Home check " + mode);
     await launch(mode);

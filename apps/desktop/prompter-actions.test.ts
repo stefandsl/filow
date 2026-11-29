@@ -37,14 +37,45 @@ it("preserves a take and rejects readiness from a different frame", async () => 
   expect(wc.send).toHaveBeenCalledWith("okfilow:phoneAskOff", "phone");
 });
 
+it("times out a shared navigation, permits a retry and reports a missed readiness signal", async () => {
+  vi.useFakeTimers();
+  try {
+    let url = origin + "/home";
+    const wc = Object.assign(new EventEmitter(), { getURL: () => url, send: vi.fn(), mainFrame: {} });
+    const loadURL = vi.fn().mockImplementationOnce(() => new Promise(() => {}))
+      .mockImplementationOnce(async (next: string) => { url = next; });
+    const notice = vi.fn();
+    const actions = createPrompterActions({ webContents: wc, loadURL, isDestroyed: () => false }, origin, () => false, notice);
+    const first = actions.send("screen:hotkey");
+    const second = actions.send("lesson:board");
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(await Promise.all([first, second])).toEqual([false, false]);
+    expect(notice).toHaveBeenCalledTimes(1);
+
+    const retry = actions.send("lesson:board");
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(await retry).toBe(false);
+    expect(loadURL).toHaveBeenCalledTimes(2);
+    expect(notice).toHaveBeenCalledTimes(2);
+    actions.ready(wc.mainFrame, "page");
+    expect(wc.send).not.toHaveBeenCalled();
+    expect(await actions.send("lesson:board")).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("inventories main-window sends, broadcasts and routed prompter commands", () => {
   const main = readFileSync(new URL("./main.js", import.meta.url), "utf8");
   const preload = readFileSync(new URL("./preload.js", import.meta.url), "utf8");
-  // Commands need a mounted consumer. State notifications are read on mount.
+  // Commands need a mounted consumer. Each state notification has a current-state getter.
   // Draft/stop, audio and daily speech belong to a specific ongoing operation.
   const commands = ["lesson:board", "okfilow:phoneAskOff", "screen:hotkey", "session:needCode"];
   const snapshots = ["localai:status", "offline", "points:changed", "remote:status", "screen:settings",
     "slideshow", "stt:status", "ui:preferencesChanged", "update:status", "window:fullScreen"];
+  const getters = ["localai:status", "offline:get", "points:status", "remote:status", "screen:settings",
+    "slideshow:state", "stt:status", "ui:getPreferences", "update:status", "window:isFullScreen"];
+  for (const getter of getters) expect(preload).toContain(`ipcRenderer.invoke("${getter}")`);
   const owned = ["daily:speech", "lesson:draft", "lesson:stopped", "stt:result"];
   const inventory = [...commands, ...snapshots, ...owned].sort();
   const subscriptions = [...preload.matchAll(/ipcRenderer\.on\(([^,]+)/g)].map(m => JSON.parse(m[1]));

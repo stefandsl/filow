@@ -1,7 +1,7 @@
 // A Home shortcut may arrive before React mounts or before the session relay connects.
 const { EventEmitter } = require("node:events");
 
-function createPrompterActions(win, origin, takeLive) {
+function createPrompterActions(win, origin, takeLive, notifyTimeout) {
   const wc = win.webContents;
   const changes = new EventEmitter();
   const root = origin + "/";
@@ -31,9 +31,17 @@ function createPrompterActions(win, origin, takeLive) {
   async function send(channel, args = [], beforeSend) {
     try {
       if (path() === origin + "/home" && !takeLive()) {
-        loading ??= win.loadURL(root).finally(() => { loading = undefined; });
+        if (!loading) {
+          const navigation = win.loadURL(root);
+          let timer;
+          const timeout = new Promise(resolve => {
+            timer = setTimeout(() => { notifyTimeout?.(); resolve(false); }, 10000);
+          });
+          loading = Promise.race([navigation.then(() => true), timeout])
+            .finally(() => { clearTimeout(timer); loading = undefined; });
+        }
       }
-      if (loading) await loading;
+      if (loading && !await loading) return false;
       if (path() !== root) return false;
       const needsSession = channel === "session:needCode" || channel === "okfilow:phoneAskOff";
       const canSend = () => path() === root && frame && frame === wc.mainFrame && (!needsSession || sessionReady);
@@ -45,7 +53,7 @@ function createPrompterActions(win, origin, takeLive) {
             resolve();
           };
           const check = () => { if (canSend() || path() !== root) done(); };
-          const timer = setTimeout(done, 10000);
+          const timer = setTimeout(() => { done(); notifyTimeout?.(); }, 10000);
           changes.on("change", check);
         });
       }

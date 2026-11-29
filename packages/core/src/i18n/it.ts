@@ -1,6 +1,7 @@
 import type { Dictionary } from "./en";
 
 export const it: Dictionary = {
+  "menu.prompterTimeout": "Il suggeritore non è pronto. Riprova il comando.",
   "home.points.name": "Punti chiave",
   "home.points.action": "Apri il gobbo",
   "home.points.step1": "Aggiungi i punti da trattare.",

@@ -1,6 +1,7 @@
 import type { Dictionary } from "./en";
 
 export const ro: Dictionary = {
+  "menu.prompterTimeout": "Prompterul nu a fost gata la timp. Încearcă din nou comanda.",
   "home.points.name": "Idei principale",
   "home.points.action": "Deschide prompterul",
   "home.points.step1": "Adaugă ideile pe care vrei să le prezinți.",
