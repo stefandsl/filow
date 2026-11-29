@@ -47,7 +47,7 @@ export const ja: Dictionary = {
   "home.help.action": "練習を開く",
   "home.help.step1": "ガイド付き練習を開きます。",
   "home.help.step2": "強調表示された操作を試します。",
-  "home.help.step3": "準備ができたらホームに戻ります。",
+  "home.help.step3": "準備ができたらプロンプターに進みます。",
   "home.title": "ホーム",
   "home.how": "使い方",
   "home.unavailable": "現在利用できません",

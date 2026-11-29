@@ -70,7 +70,7 @@ async function probe() {
       })()`);
       clickAt(point);
     };
-    const selector = arm === "--baseline" ? 'a.settings-link' : '[data-home-entry="settings"]';
+    const selector = arm === "--baseline" ? 'a.settings-link' : '[data-hydrated] [data-home-entry="settings"]';
     if (mode === "--launch") {
       await click(selector);
       if (arm === "--home") await click('[href="/settings"]');

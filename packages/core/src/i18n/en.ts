@@ -47,7 +47,7 @@ export const en = {
   "home.help.action": "Open practice",
   "home.help.step1": "Open the guided practice.",
   "home.help.step2": "Follow the highlighted control.",
-  "home.help.step3": "Return Home when you are ready.",
+  "home.help.step3": "Continue to the prompter when you are ready.",
   "home.title": "Home",
   "home.how": "How it works",
   "home.unavailable": "Currently unavailable",

@@ -34,6 +34,7 @@ import { fetchPlan, type PlanResponse } from "@/lib/plan";
 import { LOCAL_STT, takeModeOf } from "@/lib/router";
 import { engineHeaders, ensureEngineToken, useSession } from "./useSession";
 import { PairPanel } from "./PairPanel";
+import { HomeLink } from "./prompter/HomeLink";
 import { useScreenSense, type ScreenSource } from "./useScreenSense";
 import { LangSwitch, ThemeSwitch, useUiLang, useUiTheme } from "./LangSwitch";
 import { ResourcesPanel } from "./ResourcesPanel";
@@ -622,6 +623,10 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
     }
   }, [eng.recording, endOutbound]);
 
+  useEffect(() => {
+    if (placeReady) desktopBridge()?.prompterReady?.(sessionInfo.status === "open" ? "session" : "page");
+  }, [placeReady, sessionInfo.status]);
+
   const tail = state.transcriptTail;
   const availability = availableBackends(sttStatus, { webSpeech: hasWebSpeech, whisper: mounted, sherpa: readiness?.sherpa ?? false, offline });
   const costLabel = stats.costUsd === null ? "n/a" : `$${stats.costUsd.toFixed(6)}`;
@@ -631,7 +636,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
     <div className="app prompter" {...displayAttributes(display)} data-take={eng.recording ? "live" : undefined}>
       <header className="topbar">
         <div className="logo"><Wordmark height={28} /></div>
-        {!eng.recording && !editing && !pendingImport && !starting && !startDialog && <a className="chip" href="/home">{t("home.title")}</a>}
+        <HomeLink recording={eng.recording} editing={editing} pendingImport={!!pendingImport} starting={starting} startDialog={startDialog}>{t("home.title")}</HomeLink>
         {okfHere && !eng.recording && <a className="chip" href="/tour">{t("tour.practice")}</a>}
         {dailyHere && !eng.recording && <a className="btn" href="/day-by-day">{lessonText("daily.title", lang)}</a>}
         <span className="subtitle">{t("app.tagline")}</span><span className="spacer" />

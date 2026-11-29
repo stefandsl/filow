@@ -47,7 +47,7 @@ export const ro: Dictionary = {
   "home.help.action": "Deschide exercițiul",
   "home.help.step1": "Deschide exercițiul ghidat.",
   "home.help.step2": "Urmează indicațiile de la comanda evidențiată.",
-  "home.help.step3": "Revino la pagina principală când ești gata.",
+  "home.help.step3": "Când ești gata, continuă la prompter.",
   "home.title": "Pagina principală",
   "home.how": "Cum funcționează",
   "home.unavailable": "Indisponibil momentan",

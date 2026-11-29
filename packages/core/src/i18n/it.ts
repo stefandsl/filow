@@ -47,7 +47,7 @@ export const it: Dictionary = {
   "home.help.action": "Apri la guida pratica",
   "home.help.step1": "Apri la guida pratica.",
   "home.help.step2": "Segui il comando evidenziato.",
-  "home.help.step3": "Torna alla Home quando vuoi.",
+  "home.help.step3": "Quando vuoi, prosegui al suggeritore.",
   "home.title": "Home",
   "home.how": "Come funziona",
   "home.unavailable": "Al momento non disponibile",

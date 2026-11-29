@@ -12,6 +12,7 @@ import { entries, type HomeEntry } from "./entries";
 import "./home.css";
 
 export default function Home() {
+  const [hydrated, setHydrated] = useState(false);
   const [lang] = useUiLang();
   const [pinned, setPinned] = useState<HomeEntry>(entries[0]);
   const [preview, setPreview] = useState<HomeEntry | null>(null);
@@ -22,9 +23,11 @@ export default function Home() {
   const name = t(`home.${current.id}.name`, lang);
   const action = t(`home.${current.id}.action`, lang);
   const promise = t(current.promise, lang);
+  const steps = (["step1", "step2", "step3"] as const).map(step => t(`home.${current.id}.${step}`, lang));
   const command = current.destination === "openOkFilow" || current.destination === "openWhiteboard";
 
   useEffect(() => {
+    setHydrated(true);
     const dismiss = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         clearTimeout(timer.current);
@@ -47,7 +50,7 @@ export default function Home() {
 
   function row(entry: HomeEntry) {
     const selected = entry === current;
-    return <button key={entry.id} type="button" data-home-entry={entry.id} aria-pressed={selected}
+    return <button key={entry.id} type="button" data-home-entry={entry.id} aria-current={entry === pinned ? "true" : undefined} data-preview={selected}
       aria-controls="home-guide" aria-describedby={selected ? "home-steps" : undefined}
       onPointerEnter={event => {
         clearTimeout(timer.current);
@@ -77,8 +80,7 @@ export default function Home() {
     if (result === "unavailable") setFailed(current);
   }
 
-  return <main className="home-hub">
-    <header className="home-header"><span aria-current="page">{t("home.title", lang)}</span></header>
+  return <main className="home-hub" data-hydrated={hydrated || undefined}>
     <div className="home-columns" onPointerLeave={event => {
       clearTimeout(timer.current);
       if (!event.currentTarget.contains(document.activeElement)) setPreview(null);
@@ -96,14 +98,13 @@ export default function Home() {
       <article id="home-guide" aria-labelledby="home-name">
         <div className="home-art" aria-hidden="true"><div className="home-sheet">
           <div className="home-sheet-title"><Icon name={current.icon} />{name}</div>
-          <div className="home-lines"><i /><i /><i /></div>
+          <div className="home-lines">{steps.map((step, index) => <i key={index}>{step}</i>)}</div>
         </div></div>
         <div className="home-detail">
           <h2 id="home-name" tabIndex={-1} ref={heading}>{name}</h2>
           <p>{promise}</p>
           <strong>{t("home.how", lang)}</strong>
-          <ol id="home-steps">{(["step1", "step2", "step3"] as const).map(step =>
-            <li key={step}>{t(`home.${current.id}.${step}`, lang)}</li>)}</ol>
+          <ol id="home-steps">{steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
           {/* Keep the focused node when Escape changes a desktop command back to a route link. */}
           <a className="home-open" href={command ? undefined : current.destination}
             role={command ? "button" : undefined} tabIndex={0}
@@ -121,7 +122,7 @@ export default function Home() {
             onClick={event => { if (command) void openNative(event.currentTarget); else remember(); }}>
             {action}
           </a>
-          {failed === current && <p role="status">{t("home.unavailable", lang)}</p>}
+          <p role="status">{failed === current ? t("home.unavailable", lang) : ""}</p>
         </div>
       </article>
     </div>

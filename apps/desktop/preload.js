@@ -3,8 +3,19 @@
 // against other devices on the Wi-Fi, and the page is the engine.
 const { contextBridge, ipcRenderer } = require("electron");
 
+// In isolated QA, CDP key events target this document. Main verifies the build and window.
+if (process.argv?.includes("--filow-qa-screen-key")) {
+  window.addEventListener("keydown", event => {
+    if (event.isTrusted && !event.repeat && event.code === "Space" && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      ipcRenderer.send("qa:screenHotkey");
+    }
+  });
+}
+
 contextBridge.exposeInMainWorld("filow", {
   desktop: true,
+  prompterReady: state => ipcRenderer.send("prompter:ready", state),
   daily: {
     control: (action, payload) => {
       if (["grantModel", "withdrawModel", "clear", "delete", "arm", "create", "confirm", "edit", "undo", "reopen", "complete"].includes(action) && !navigator.userActivation.isActive)

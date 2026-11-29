@@ -110,7 +110,7 @@ function createPointsWindow(deps) {
   async function open() {
     // Pairing codes are single use: the window joins with one nobody has spent (main.js freshSessionCode).
     const code = deps.freshCode ? await deps.freshCode() : deps.sessionCode();
-    if (cancelled || isOpen()) return;
+    if (!code || cancelled || isOpen()) return;
     const screens = deps.screen.getAllDisplays().map((d) => d.workArea);
     const bounds = usableBounds(deps.bounds(), screens) || defaultPointsBounds(deps.screen.getPrimaryDisplay().workArea);
     win = createFloatingWindow(deps, {
@@ -147,7 +147,7 @@ function createPointsWindow(deps) {
     reload: async () => {
       if (!isOpen()) return;
       const code = deps.freshCode ? await deps.freshCode() : deps.sessionCode();
-      if (isOpen()) win.loadURL(url(code));
+      if (code && isOpen()) win.loadURL(url(code));
     },
   };
 }

@@ -95,6 +95,12 @@ describe("points window for calls", () => {
     expect(pw.usableBounds({ x: "a" }, [AREA])).toBeNull();
   });
 
+  it("does not show an unpaired window when the prompter cannot supply a code", async () => {
+    const { w } = make("win32", undefined, async () => "");
+    await w.show();
+    expect(w.isOpen()).toBe(false);
+  });
+
   it("reloads into a new session only while open", async () => {
     let n = 0;
     const { w } = make("win32", undefined, async () => `00000${++n}`);

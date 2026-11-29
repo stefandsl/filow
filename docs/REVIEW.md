@@ -398,3 +398,13 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R444 (2026-11-29, X-20b): Preserve the focused Home action when Escape changes its destination between a desktop command and a route. Check: pin Talking points, hover Whiteboard, focus Open the board and press Escape. Verify the same DOM node now opens the prompter with Enter.
 - R445 (2026-11-29, X-20b): Switch Home control fills and text together when the theme changes. Check: select Help and scan Italian Home with axe immediately after switching from light to dark at 125% zoom.
 - R446 (2026-11-29, X-20b): The reduced-transparency override must win on the selected guide as well as the rail. Check: emulate reduced transparency and inspect the computed panel backgrounds in light and dark for an opaque fill.
+- R447 (2026-11-29, X-20b): Route desktop commands from Home after the prompter has loaded its script and, for pairing and permission changes, connected to the relay. Check: compare main-window sends with preload subscriptions, then exercise capture, pairing and the prepared board on a fresh launch.
+- R448 (2026-11-29, X-20b): Expose only the pinned Home row as current. Check: focus another row, press Escape and verify the selection and the focused element.
+- R449 (2026-11-29, X-20b): Populate the illustrated preview from the same translated steps as the guide. Check: select another guide and compare all three lines.
+- R450 (2026-11-29, X-20b): Allow localized headings and the utility row enough space at desktop window sizes. Check: measure tagline height and utility bounds in all five languages at 1280 by 720 and 1024 by 700.
+- R451 (2026-11-29, X-20b): Exercise every condition that hides navigation from a take or unsaved edit. Check: render each condition separately and use a synthetic packaged take to verify the link returns only after Stop.
+- R452 (2026-11-29, X-20b): Allocate rule numbers against fetched upstream history and update citations when rebasing. Check: compare appended IDs and resolve each Home spec reference.
+- R453 (2026-11-29, X-20b): Keep Home preview tint on pointer hover. Check: hover a row and compare its computed background with the selection token.
+- R454 (2026-11-29, X-20b): Wait for Home hydration before timing an interactive row. Check: run the Settings probe from a fresh profile and require the destination landmark.
+- R455 (2026-11-29, X-20b): Mount an empty error status before a native action fails. Check: inspect the guide before and after an unavailable desktop action.
+- R456 (2026-11-29, X-20b): Keep optional QA arguments from interrupting normal preload initialization. Check: run the real preload with the LAN pairing fixture and verify the isolated capture shortcut in the QA package.

@@ -51,6 +51,7 @@
       "updater-policy.js",
       "account.js",
       "tour.js",
+      "prompter-actions.js",
       "media/**",
       "slideshow.js",
       "points-window.js",

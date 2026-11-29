@@ -259,6 +259,7 @@ function saveSettings(candidate = settings) {
 }
 
 let mainWin = null;
+let prompterActions;
 let mainWasShown = false;
 
 const { createUiPreferences, trustedUiSender, createWelcomeController } = require("./ui-preferences");
@@ -589,6 +590,9 @@ async function captureRegion(display, rect, image) {
 
 // Only Screen Sense's own key: OK Filow's eye/pause keys and its Escape share the process-wide globalShortcut.
 let screenHotkeyBound = null;
+function onScreenHotkey() {
+  if (settings.screenSense) void prompterActions?.send("screen:hotkey");
+}
 function registerHotkey() {
   if (screenHotkeyBound) { try { globalShortcut.unregister(screenHotkeyBound); } catch { /* was not registered */ } screenHotkeyBound = null; }
   if (!settings.screenSense || !settings.screenHotkey) return { ok: true };
@@ -596,7 +600,7 @@ function registerHotkey() {
   // refuse it, and the start log would then blame another app for a key that was never asked for.
   if (INPUT_OFF) return { ok: true, inputOff: true };
   try {
-    const ok = globalShortcut.register(settings.screenHotkey, () => mainWin && !mainWin.isDestroyed() && mainWin.webContents.send("screen:hotkey"));
+    const ok = globalShortcut.register(settings.screenHotkey, onScreenHotkey);
     if (ok) screenHotkeyBound = settings.screenHotkey;
     return ok ? { ok: true } : { ok: false, error: `hotkey ${settings.screenHotkey} is taken by another app` };
   } catch (err) {
@@ -1763,14 +1767,13 @@ function startOkFilow() {
       // Phone questions wait in OK Filow's inbox; during a slide show nothing of them shows (okfilow-phone.js).
       slideShowRunning: () => slideShow.running,
       takeRunning: () => takeLive,
-      openPreparedBoard: () => {
-        if (!mainWin || mainWin.isDestroyed() || mainWin.webContents.getURL().split(/[?#]/)[0] !== APP_URL + "/") return false;
-        mainWin.webContents.send("lesson:board");
+      openPreparedBoard: async () => {
+        if (!await prompterActions?.send("lesson:board")) return false;
         if (showWindow(mainWin, "main window")) mainWin.focus();
         return true;
       },
       // A phone ignored three times in a row: the main window (it holds the session) switches its right to ask off.
-      phoneAskOff: (id) => { if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("okfilow:phoneAskOff", id); },
+      phoneAskOff: (id) => { void prompterActions?.send("okfilow:phoneAskOff", [id]); },
     // macOS: the plain-words prompt that opens the right System Settings pane (mac-permissions.js).
     askKeyboardPermission: require("./mac-permissions").createKeyboardPermissionPrompt({ dialog, systemPreferences, openSystemSettings, menuText: (k) => mt(k), logLine }),
       isOffline: () => offline,
@@ -2072,8 +2075,7 @@ function overlayUrl(code = currentSession ? currentSession.code : "") {
 /**
  * A pairing code nobody has used yet. Codes are single use and a floating window spends one when it
  * joins, while the page renews its code only after a pairing it has to approve: so before a floating
- * window (re)joins, the page is asked for a new code (preload onNeedCode). Falls back to the current
- * code when the page does not answer in time.
+ * window (re)joins, the page is asked for a new code (preload onNeedCode).
  */
 let codeQueue = Promise.resolve();
 function freshSessionCode() {
@@ -2094,29 +2096,37 @@ function waitInternal(event, timeoutMs) {
     internalEvents.on(event, done);
   });
 }
-function requestSessionCode(timeoutMs = 2500) {
-  const before = currentSession ? currentSession.code : "";
-  if (!mainWin || mainWin.isDestroyed()) return Promise.resolve(before);
-  return new Promise((resolve) => {
-    const done = (code) => {
-      clearTimeout(timer);
-      internalEvents.off("session:code", onCode);
-      resolve(code);
-    };
-    const onCode = (code) => { if (code && code !== before) done(code); };
-    const timer = setTimeout(() => done(currentSession ? currentSession.code : ""), timeoutMs);
-    internalEvents.on("session:code", onCode);
-    mainWin.webContents.send("session:needCode");
+async function requestSessionCode(timeoutMs = 2500) {
+  const page = mainWin && !mainWin.isDestroyed() && mainWin.webContents.getURL().split(/[?#]/)[0];
+  // Other workspaces keep their current page and the last reported session code.
+  if (page !== APP_URL + "/" && page !== APP_URL + "/home") return currentSession?.code || "";
+  let reply;
+  const sent = await prompterActions?.send("session:needCode", [], () => {
+    const before = currentSession?.code;
+    reply = new Promise(resolve => {
+      const done = code => {
+        clearTimeout(timer);
+        internalEvents.off("session:code", onCode);
+        resolve(code);
+      };
+      const onCode = code => { if (code && code !== before) done(code); };
+      const timer = setTimeout(() => done(""), timeoutMs);
+      internalEvents.on("session:code", onCode);
+    });
   });
+  return sent ? reply : "";
 }
 
 let overlayOpening = null;
+let overlayWanted = false;
 function showOverlay() {
+  overlayWanted = true;
   overlayOpening = overlayOpening || openOverlay().finally(() => (overlayOpening = null));
   return overlayOpening;
 }
 async function openOverlay() {
   const code = await freshSessionCode();
+  if (!code || !overlayWanted) return;
   if (overlayWin && !overlayWin.isDestroyed()) {
     showWindow(overlayWin, "presenter overlay");
     overlayWin.loadURL(overlayUrl(code));
@@ -2167,6 +2177,7 @@ const pointsWindow = createPointsWindow({
 });
 
 function hideOverlay() {
+  overlayWanted = false;
   if (overlayWin && !overlayWin.isDestroyed()) overlayWin.close();
   overlayWin = null;
   buildMenu(mainWin);
@@ -2605,6 +2616,7 @@ async function main() {
   if (INPUT_OFF) logLine(OFF_LINE);
   if (HEADLESS) logLine(qaHeadless.HEADLESS_LINE);
 
+  const qaScreenKey = INPUT_OFF && require("./qa.js").isQaBuild(app) && process.env.FILOW_OKF_QA_KEYS === "1";
   const win = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -2612,9 +2624,14 @@ async function main() {
     title: "Filow",
     show: false,
     icon: appIcon(),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js") },
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.js"),
+      additionalArguments: qaScreenKey ? ["--filow-qa-screen-key"] : [] },
   });
   mainWin = win;
+  prompterActions = require("./prompter-actions").createPrompterActions(win, APP_URL, () => takeLive);
+  appOn("prompter:ready", (event, state) => {
+    if (event.sender === win.webContents) prompterActions.ready(event.senderFrame, state);
+  });
   mainWasShown = false;
   const watchdog = setTimeout(() => {
     if (win.isDestroyed() || win.isVisible()) return;
@@ -2651,7 +2668,7 @@ async function main() {
     // a floating window paired with the code on screen: the page shows a fresh one for the next device
     if (!mainWin || mainWin.isDestroyed() || e.sender === mainWin.webContents) return;
     internalEvents.emit("codeSpent");
-    mainWin.webContents.send("session:needCode");
+    if (mainWin.webContents.getURL().split(/[?#]/)[0] === APP_URL + "/") void prompterActions?.send("session:needCode");
   });
   // A floating window whose code was spent (a crash reload loads the same URL) asks to join again; at
   // most once in 10 s per window, so a session that refuses every code cannot make it spin.
@@ -2772,6 +2789,12 @@ async function main() {
   for (const gone of ["move", "resize", "hide", "minimize"]) win.on(gone, () => okFilow.clearPractice());
   win.webContents.on("did-navigate", () => okFilow.clearPractice());
   win.on("closed", () => okFilow?.dispose());
+  // Replay the default shortcut inside the isolated QA window without registering a system shortcut.
+  if (qaScreenKey) {
+    appOn("qa:screenHotkey", event => {
+      if (event.sender === win.webContents && settings.screenHotkey === DEFAULT_HOTKEY) onScreenHotkey();
+    });
+  }
   const hk = registerHotkey();
   if (!hk.ok) console.warn("Screen Sense hotkey:", hk.error);
   if (settings.profileMigrated) {
