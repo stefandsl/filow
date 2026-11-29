@@ -33,10 +33,11 @@ describe("SetupPicker", () => {
     const html = renderToStaticMarkup(
       <LangProvider lang="it">
         <SetupPicker hardware={oldLaptop} gpuName="" preference="auto" installed={{ ollama: [], sherpa: false }}
-          onChange={() => {}} onGet={() => {}} busy speechError={error} onRetrySpeech={() => {}} />
+          onChange={() => {}} onGet={() => {}} speechError={error} onRetrySpeech={() => {}} />
       </LangProvider>,
     );
     expect(plain(html)).toContain(error);
+    expect(html).toContain(`>${t("setup.get", "it")}</button>`);
     expect(html).toContain(`>${t("easy.retry", "it")}</button>`);
   });
 

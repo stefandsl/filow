@@ -154,6 +154,7 @@ select.freellm-input { cursor: pointer; }
 .roles-url { display: block; overflow-wrap: anywhere; margin: 2px 0 4px; }
 .roles-server .chip { white-space: nowrap; display: inline-block; }
 .roles-warn.hint { margin: 4px 0 0; }
+.setup-error { flex-basis: 100%; margin: 0; color: var(--warn); }
 .roles-error:empty { display: none; }
 .roles-error { color: var(--warn); margin: 4px 0 0; }
 @media (max-width: 560px) { .roles-list { grid-template-columns: minmax(0, 1fr); gap: 4px; } .roles-pick { margin-bottom: 8px; } }

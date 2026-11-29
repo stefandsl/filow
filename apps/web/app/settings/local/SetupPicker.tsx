@@ -115,11 +115,12 @@ export function SetupPicker({ hardware, gpuName, preference, onChange, installed
           </label>
         ))}
         {installError && (
-          <span className="chip err" role="alert">{installError}</span>
+          <p className="setup-error" role="alert">{installError}</p>
         )}
-        {installError && onRetrySpeech ? (
-          <button type="button" className="btn primary" onClick={onRetrySpeech}>{t("easy.retry")}</button>
-        ) : toGet.length > 0 && onGet && (
+        {installError && onRetrySpeech && (
+          <button type="button" className="btn" onClick={onRetrySpeech}>{t("easy.retry")}</button>
+        )}
+        {toGet.length > 0 && onGet && (
           <button type="button" className="btn primary" disabled={busy} onClick={() => onGet(toGet)}>
             {busy ? t("setup.getting") : t("setup.get")}
           </button>

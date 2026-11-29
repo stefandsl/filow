@@ -155,7 +155,10 @@ take apply at the next start. Web Speech always uses the system default.
 Four seconds of digital silence or an ended input track shows an inline warning with a
 microphone chooser, without stopping the take. Audio recovery clears the warning. Slow audio
 context opening (over five seconds) is also reported with its measured time.
-Speech model downloads resume after a connection loss. Filow checks and unpacks the archive on this computer. If installation fails, open Settings and select **Try again**.
+Speech model downloads stop after 30 seconds without data and retry after 5, 15 and 45 seconds,
+resuming the partial download when possible. Filow checks and unpacks the archive on this computer.
+If verification or installation fails, Settings shows an error and **Try again** starts a new attempt.
+The technical details are in `startup.log`.
 
 1. **Download** the installer for your OS from the [latest release](https://github.com/stefandsl/filow/releases/latest) (`-win-x64.exe`, `-mac-arm64.dmg` / `-mac-x64.dmg`, `-linux-x86_64.AppImage` / `.deb`). Windows shows a SmartScreen warning because the build is not code-signed yet; see [Code signing](#code-signing-and-the-smartscreen-warning).
 2. **Add your key**: menu → *Edit API keys (.env)* → paste an [OpenRouter](https://openrouter.ai/keys) key (a few cents per talk) → restart.

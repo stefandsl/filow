@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { Worker } from "node:worker_threads";
 import { afterEach, expect, it, vi } from "vitest";
 import { tmpRoot } from "./test-tmp";
 
@@ -49,3 +50,16 @@ it("reports a malformed pinned archive once within five seconds and leaves no ha
   expect(status).toHaveBeenLastCalledWith(expect.objectContaining({ state: "error", errorKey: "speech.installFailed" }));
   expect(fs.readdirSync(models, { withFileTypes: true }).filter(e => e.isDirectory())).toEqual([]);
 }, 5000);
+
+it("exits with failure even when the runtime only warns on unhandled rejections", async () => {
+  const { models, spec, part } = prepare(Buffer.from("broken archive"));
+  const worker = new Worker(path.join(__dirname, "stt-unpack.js"), {
+    workerData: { archive: part, into: models, spec },
+    execArgv: ["--unhandled-rejections=warn"],
+  });
+  const exit = await new Promise<number>((resolve, reject) => {
+    worker.once("error", reject);
+    worker.once("exit", resolve);
+  });
+  expect(exit).toBe(1);
+});

@@ -167,7 +167,16 @@
       {
         "from": "../../node_modules",
         "to": "licenses/stt-unpack",
-        "filter": ["unbzip2-stream/LICENSE", "tar/LICENSE*", "through/LICENSE*"]
+        "filter": [
+          "unbzip2-stream/LICENSE", "through/LICENSE*", "tar/LICENSE*",
+          "minipass/LICENSE*", "minizlib/LICENSE*", "chownr/LICENSE*",
+          "@isaacs/fs-minipass/LICENSE*"
+        ]
+      },
+      {
+        "from": "../../node_modules/tar/node_modules/yallist",
+        "to": "licenses/stt-unpack/yallist",
+        "filter": ["LICENSE*"]
       },
       {
         "from": "../web/.next/standalone",

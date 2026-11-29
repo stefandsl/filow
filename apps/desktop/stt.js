@@ -266,6 +266,7 @@ function extract(archive, into, spec, signal) {
     const worker = new Worker(script, { workerData: { archive, into, spec } });
     const stop = () => { void worker.terminate(); };
     let failure;
+    worker.once("message", message => { failure = new Error(message); });
     worker.once("error", err => { failure = err; });
     worker.once("exit", code => {
       signal?.removeEventListener("abort", stop);
