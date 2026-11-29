@@ -53,7 +53,8 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
   max-width: min(var(--point-room-width), 100vw) !important;
   max-height: var(--point-room-height);
   overflow: auto;
-  transition-property: opacity !important;
+  /* Moving between opposite sides must clear the target immediately. Size may ease inside the room. */
+  transition-property: opacity, width, height !important;
 }
 .okf-bubble[data-pointing] .okf-bubble-content { max-width: calc(var(--point-room-width) - 28px) !important; }
 .okf-bubble.okf-hidden { pointer-events: none; }

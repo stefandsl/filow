@@ -252,6 +252,12 @@ describe("packaging", () => {
   });
 });
 
+it("keeps Windows DataItem controls in the worksheet capture", () => {
+  const source = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
+  const allowed = source.match(/TYPES = new HashSet<string>\(new string\[\] \{([^}]+)\}/)?.[1];
+  expect(allowed?.match(/"[^"]+"/g)).toContain('"DataItem"');
+});
+
 // The real program, built here with the compiler that ships with Windows (into the repository's own tmp
 // folder) and asked about a rectangle far off every display: it starts, answers in the protocol, reads
 // nothing, and ends when asked. Windows only.

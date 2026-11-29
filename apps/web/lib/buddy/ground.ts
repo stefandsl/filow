@@ -138,8 +138,8 @@ export function namedInQuestion(question: string, elements: ScreenElement[]): Sc
     .slice(0, MAX_NAMED);
 }
 
-/** Resolve a plain answer against the captured names. A complete name beats a shared
- * phrase; equally plausible elements at different positions need the grounding pass. */
+/** Resolve a plain answer against the captured names. Use complete names only;
+ * equally plausible elements at different positions need the grounding pass. */
 export function answerTarget(question: string, answer: string, elements: ScreenElement[]): ScreenElement | null {
   const said = ` ${words(answer).join(" ")} `;
   const asked = ` ${words(question).join(" ")} `;
@@ -149,17 +149,8 @@ export function answerTarget(question: string, answer: string, elements: ScreenE
     const name = words(plainName(element.name));
     if (!name.length || area(element) > SNAP_MAX_AREA) continue;
     const key = name.join(" ");
-    let score = 0;
-    if (key.length >= 3 && /\p{L}/u.test(key) && said.includes(` ${key} `)) {
-      score = 100 + name.length + (asked.includes(` ${key} `) ? 1 : 0);
-    } else {
-      // A short multi-part control name may include a value or column identifier.
-      if (name.length <= 3 && name.some(w => w.length >= 4 && said.includes(` ${w} `) && asked.includes(` ${w} `))) score = 1;
-      // Sentence-length accessible names (for example validation errors) can be paraphrased.
-      for (let i = 0; i + 3 <= name.length; i++) {
-        if (said.includes(` ${name.slice(i, i + 3).join(" ")} `)) score++;
-      }
-    }
+    if (key.length < 3 || !/\p{L}/u.test(key) || !said.includes(` ${key} `)) continue;
+    const score = name.length + (asked.includes(` ${key} `) ? 1 : 0);
     if (score > high) { high = score; best = element; }
     else if (score === high && best) {
       const sameBounds = element.screen === best.screen && element.x1 === best.x1 && element.y1 === best.y1

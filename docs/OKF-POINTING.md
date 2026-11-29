@@ -98,3 +98,19 @@ column that shows how big each file is" pointed into the column instead of its h
 window is a small sample; the 98% above is the larger, held-out measure. Machine load during the runs:
 CPU 3 to 51% (another agent was running probes). 125% and 150% scaling: not verified (the owner's display
 settings were not changed).
+
+## X-19-3 worksheet replay (29 November 2026)
+
+The ten English requests were replayed against local LFM3-VL with the corresponding 640 by 360 tiles from the VM arrival contact sheet. A hit required the centre of the rendered target box to fall within the expected worksheet element and at least 75% of the box area to lie inside it. The grader used the worksheet layout at 1280 by 720. The model received the archived image for each request.
+
+| Accessibility input | Correct targets | Missed requests |
+|---|---:|---|
+| Image alone | 5/10 | Bold, highest-order month, file-name error, revenue column, centre alignment |
+| Windows accessibility inventory from a recreated worksheet, filtered to the previous control types | 8/10 | Highest-order month, revenue column |
+| Windows helper scan of the recreated worksheet, including DataItem | 8/10 | Highest-order month, file-name error |
+
+The helper returned 12 table cells as DataItem controls. The revenue request reached its column header. In the final replay the model chose February for the highest-order month and put the error annotation on a table cell. None of the ten rendered cards intersected its target box. Model output varied between runs.
+
+The same ten point payloads went through the packaged panel's IPC bridge and Electron main process to a native overlay on a 1360 by 768 secondary display. Beginning in the panel's normal thinking state, all ten boxes appeared, eight landed on the expected element and none intersected the answer card. Injecting the first point before overlay startup finished in a separate probe lost that first mark.
+
+A separate live desktop capture scored 2/10 while a Windows shell dialog obscured the worksheet. The capture inventory contained only four of the ten expected names. That run cannot establish accuracy on an unobscured worksheet. The original trial capture inputs and contemporaneous UI Automation trees were unavailable locally. The previous 10/10 result used a common clean screenshot and names derived from the worksheet DOM. The 9/10 native Windows pass bar remains open.

@@ -19,7 +19,7 @@ it("animates both dimensions for 160 ms, with a reduced-motion opt-out", () => {
 
 it("releases trailing marks only for the live answer after the voice completes", () => {
  const page=fs.readFileSync(new URL("../../app/okfilow/panel/page.tsx",import.meta.url),"utf8");
- expect(page).toMatch(/await voice.finish\(text\);\s*if \(run.current === id && answerCtx.current\?\.gate\) \{\s*answerCtx.current.gate.spoken = Infinity;\s*releaseMarks\(\);/);
+ expect(page).toMatch(/await Promise\.all\(\[voice\.finish\(text\), grounding\]\);\s*if \(run.current === id && answerCtx.current\?\.gate\) \{\s*answerCtx.current.gate.spoken = Infinity;\s*releaseMarks\(\);/);
 });
 it("keeps model margins click-through and limits the hover IPC to the model renderer", () => {
  const main=fs.readFileSync(new URL("../../../desktop/okfilow.js",import.meta.url),"utf8");

@@ -36,7 +36,7 @@ export const ru: Record<OkfKey, string> = {
   wakeCount: "Срабатывания",
   wakeCancel: "Отмена",
   wakeWorking: "Подготовка локальной ключевой фразы",
-  pointTarget: "Цель",
+  pointTarget: "Элемент",
   targetMissing: "Не удалось найти это на экране.",
   desktopOnly: "OK Filow работает в настольном приложении Filow.",
   close: "Закрыть",

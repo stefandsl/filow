@@ -17,7 +17,7 @@ import { boundsOfRects, cleanShow, TILE, type MediaShow } from "@/lib/buddy/medi
 import { bubbleBeside, bubbleClear, clampBox, LIMITS, readLayout, rememberBox, resetLayout, type Box, type MovableKind } from "@/lib/buddy/layout-move";
 import { MoveGrips } from "@/components/okfilow/move-grips";
 import { itemHitRects, watchHitRectChanges } from "@/components/okfilow/hit-rects";
-import type { Rect } from "@/lib/buddy/marks";
+import { markShape, type Rect } from "@/lib/buddy/marks";
 import { keyLabel, PILL_IDLE, pillView, statusRoom, talkHeld, type PillAction, type PillState } from "@/lib/buddy/pill";
 import { AnswerBubble, answerInBubble, markMore } from "@/components/okfilow/bubble";
 import { AnswerControls, EyeButton, Slot } from "@/components/okfilow/controls";
@@ -92,6 +92,8 @@ export default function OkFilowOverlay() {
   const labelEl = useRef<HTMLSpanElement>(null);
   const ringEl = useRef<HTMLElement>(null);
   const targetEl = useRef<HTMLDivElement>(null);
+  const keptTarget = useRef<Rect | null>(null);
+  const keptMarks = useRef<Rect | null>(null);
   const pointAvoid = useRef<Rect[]>([]);
   const [here, setHere] = useState(false);
   // `done`: drawn before a stop (Resume after Stop): shown as it was, not drawn again.
@@ -163,10 +165,9 @@ export default function OkFilowOverlay() {
           queue.current = [];
           flight.current = null;
           setLabel("");
-          const now = clock.current.at(performance.now());
-          setMarks((m) => {
-            return { ...m, list: m.list.slice(0, marksBegun(markStarts.current, now)) };
-          });
+          const count = marksBegun(markStarts.current, clock.current.at(performance.now()));
+          keptMarks.current = boundsOfRects(marksNow.current.list.slice(0, count).map(mark => markShape(mark).bounds));
+          setMarks(m => ({ ...m, list: m.list.slice(0, count) }));
         }
         if (s.mode !== "listening" && s.mode !== "opening" && live.current) {
           const l = live.current;
@@ -179,11 +180,15 @@ export default function OkFilowOverlay() {
       b.onText((next) => {
         setText(next);
         if (next) reopen();
-        else setSpoken(-1);
+        else { keptTarget.current = null; setSpoken(-1); }
       }),
       // Main sends the bubble away: it fades with its words still in it, then is emptied.
       b.onBubbleClose?.(() => {
         setClosed(true);
+        keptTarget.current = null;
+        queue.current = [];
+        flight.current = null;
+        setLabel("");
         if (wipe.current) clearTimeout(wipe.current);
         wipe.current = setTimeout(() => { wipe.current = null; setText(""); setStopped(false); setSpoken(-1); }, 300);
       }) ?? (() => {}),
@@ -204,6 +209,7 @@ export default function OkFilowOverlay() {
       b.onDraw((list, texts = []) => {
         // Kept until main wipes them: an empty list when the answer's bubble goes, or okfilow:clear (Escape, the panel's Clear, the next question).
         const next = Array.isArray(list) ? list : [];
+        keptMarks.current = boundsOfRects(next.map(mark => markShape(mark).bounds));
         if (!next.length) leave();
         const now = clock.current.at(performance.now());
         const m = marksNow.current;
@@ -225,12 +231,15 @@ export default function OkFilowOverlay() {
         setCards([]);
         leave();
         setMedia(null);
+        keptTarget.current = null;
+        keptMarks.current = null;
         setMarks((m) => (m.list.length ? { id: m.id + 1, list: [] } : m));
         queue.current = [];
         flight.current = null;
         setLabel("");
       }),
       b.onPoint((points, avoid = []) => {
+        keptTarget.current = null;
         pointAvoid.current = avoid;
         queue.current = [...points];
         flight.current = null;
@@ -254,8 +263,9 @@ export default function OkFilowOverlay() {
       }
       const g = flight.current;
       if (targetEl.current) {
-        const r = g?.to.media ? undefined : g?.plan.targetRect;
-        targetEl.current.style.display = r && g && now >= g.start + g.dur ? "block" : "none";
+        if (g && !g.to.media && now >= g.start + g.dur) keptTarget.current = g.plan.targetRect ?? null;
+        const r = keptTarget.current;
+        targetEl.current.style.display = r ? "block" : "none";
         if (r) Object.assign(targetEl.current.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.right - r.left}px`, height: `${r.bottom-r.top}px` });
       }
       if (!g && ringEl.current) ringEl.current.style.opacity = "0";
@@ -316,8 +326,11 @@ export default function OkFilowOverlay() {
           const dotBox = c ? [{ left: c.x + OFFSET.x - 4, top: c.y + OFFSET.y - 4, right: c.x + OFFSET.x + 40, bottom: c.y + OFFSET.y + 40 }] : [];
           const beside = item ? bubbleBeside(item, size, view, [...off, ...dotBox], pillRect) : null;
           const preferred = placed ? { x: placed.x, y: placed.y } : detached ?? beside ?? bubbleClear(bubblePlacement(h.answer && c ? { x: c.x + OFFSET.x, y: c.y + OFFSET.y } : next, size, view, 18, pillRect), size, view, [...off, ...dotBox]);
-          const reserved = !g?.to.media && g?.plan.targetRect && boundsOfRects([
-            g.plan.targetRect, ...pointerBoxes(g.plan.to, g.plan.dock, g.plan.width),
+          const target = g && !g.to.media ? g.plan.targetRect : keptTarget.current;
+          const reserved = boundsOfRects([
+            ...(target ? [target] : []),
+            ...(g && !g.to.media ? pointerBoxes(g.plan.to, g.plan.dock, g.plan.width) : []),
+            ...(keptMarks.current ? [keptMarks.current] : []),
           ]);
           const room = reserved && targetCardRoom(reserved, view);
           // Constrain both the measured content and its animated container before it paints.
@@ -327,7 +340,11 @@ export default function OkFilowOverlay() {
             el.style.setProperty("--point-room-height", `${room.bottom - room.top}px`);
           }
           const at = room ? fitTargetCard(room, preferred, el.getBoundingClientRect()) : preferred;
-          const want = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
+          // ResizeObserver can grow the card after this frame's measurement. The
+          // percentages resolve against its painted size, keeping its far edges in the room.
+          const want = room
+            ? `translate(min(${Math.round(at.x)}px, calc(${room.right}px - 100%)), min(${Math.round(at.y)}px, calc(${room.bottom}px - 100%)))`
+            : `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
           if (el.style.transform !== want) {
             // An answer's bubble glides when it catches up with the pointer; a first placement does not glide in from where the last bubble was.
             el.style.transitionProperty = h.placed && h.answer && !h.detached && !room ? "" : "opacity, width, height";

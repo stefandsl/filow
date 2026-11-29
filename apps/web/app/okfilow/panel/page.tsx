@@ -14,7 +14,7 @@ import { createSpeaker } from "@/lib/buddy/voice";
 import { cloudVoiceAudio } from "@/lib/buddy/cloudVoice";
 import { createProblemReporter, plainError, practiceFailure, problemText, type ProviderProblem } from "@/lib/buddy/providerError";
 import { t as coreText } from "@filow/core";
-import { answerTarget } from "@/lib/buddy/ground";
+import { answerTarget, asksWhere } from "@/lib/buddy/ground";
 import { markToDisplay, parseBuddyAnswer, pointToDisplay, type BuddyTurn } from "@/lib/buddy/prompt";
 import { missingVoiceNotice, okfText, OLLAMA_STOPPED_ANSWER, type OkfKey } from "@/lib/buddy/text";
 import { dictationText, pasteKeys, type DictationKey } from "@/lib/dictation/text";
@@ -449,13 +449,14 @@ export default function OkFilowPanel() {
    * Second, narrow request: just the point for what the answer described. Null when there is none.
    * `to` is who the question itself went to (null: it stayed on this PC, and so does this one).
    */
-  const groundAnswer = useCallback(async (question: string, answer: string, images: string[], shot: OkFilowCapture, signal: AbortSignal, to: Recipient | null, id: number) => {
+  const groundAnswer = useCallback(async (question: string, answer: string, expectsPoint: boolean, images: string[], shot: OkFilowCapture, signal: AbortSignal, to: Recipient | null, id: number) => {
     const element = answerTarget(question, answer, shot.elements ?? []);
     const display = element && shot.displays.find((d) => d.index === element.screen);
     if (element && display) {
       const p = { x: (element.x1 + element.x2) / 2, y: (element.y1 + element.y2) / 2, label: element.name, screen: element.screen };
       return { ...pointToDisplay(p, display.bounds), label: element.name };
     }
+    if (!expectsPoint) return undefined;
     const send = async (consent: Record<string, string>) => {
       const res = await fetch("/api/buddy/ask", {
         method: "POST",
@@ -474,10 +475,17 @@ export default function OkFilowPanel() {
           setup: getSetupPreference(),
         }),
       });
-      return res.ok ? res.text() : null;
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${res.status}`);
+      }
+      return res.text();
     };
+    // Consent can be withdrawn between the answer and this second send.
+    if (to && out.standing("ask", to) !== "granted") return undefined;
     const raw = to ? await out.sending("ask", to, send) : await send({});
-    if (raw === null) return null;
+    const error = raw.split("\n[ERROR] ")[1];
+    if (error) throw new Error(error.trim());
     const p = parseBuddyAnswer(raw, shot.screens, shot.screens.find((x) => x.cursor)?.index ?? 1).points[0];
     const d = p && shot.displays.find((x) => x.index === p.screen);
     return p && d ? { ...pointToDisplay(p, d.bounds), label: p.label } : null;
@@ -1004,32 +1012,34 @@ export default function OkFilowPanel() {
       // once more, narrowly, for the point, while the answer is already being spoken.
       // (not when the setup answered from text: the model saw no picture to point at)
       // (and not once the eye is closed: the grounding pass would send the screenshot again)
+      const expectsPoint = asksWhere(question) || /\[POINT:[^\]]+\]/i.test(answered);
+      let bubbleText = text;
       const grounding = plan.visuals && !mapped.length && !drawn.length && !cards.length && !model && !gallery.length && !slide && text && !seesText && stillSees(seeing, statusRef.current?.seeScreen)
-        ? groundAnswer(question, text, images, shot, abort.signal, to, id).catch(() => null).then((p) => {
+        ? groundAnswer(question, text, expectsPoint, images, shot, abort.signal, to, id).then(async (p) => {
             if (run.current !== id || abort.signal.aborted) return;
             if (p) {
               b.point([p], avoid);
               if (lastShown.current) lastShown.current.points = [p];
               noteVisual(id);
-            } else {
-              const message = text + "\n\n" + t("targetMissing");
-              setAnswer(message);
-              b.text(message);
+            } else if (p === null) {
+              bubbleText = text + "\n\n" + t("targetMissing");
+              setAnswer(bubbleText);
+              b.text(bubbleText);
+              await voice.finish(bubbleText);
             }
           })
         : Promise.resolve();
       setMode("speaking");
       // The sentences not said while the text arrived (the queue says each one once).
-      await voice.finish(text);
+      await Promise.all([voice.finish(text), grounding]);
       if (run.current === id && answerCtx.current?.gate) {
         answerCtx.current.gate.spoken = Infinity;
         releaseMarks();
       }
       const ctx = answerCtx.current;
       if (run.current === id && ctx?.id === id && ctx.voiceNotice) {
-        b.text(text + "\n\n" + ctx.voiceNotice);
+        b.text(bubbleText + "\n\n" + ctx.voiceNotice);
       }
-      await grounding;
       turn.current.end(id);
       sendTimings(tm, run.current === id ? "done" : "superseded", b);
       if (run.current === id) setMode("idle");

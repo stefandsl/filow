@@ -430,3 +430,9 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R475 (2026-11-29, X-19-6): Start the selected models when the tier changes after a failure. Check both a repeated selection and a changed selection against a saved failed queue.
 - R476 (2026-11-29, X-19-6): Include the global setup progress subscription and its snapshot getter in the Home preload inventory. Check the real preload subscriptions against main-process sends after rebase.
 - R477 (2026-11-29, X-19-3): Keep a grounded pointer visible across text and fit the answer beside its target. Check a point without a Windows rectangle, reduced motion and 200 seeded screen layouts.
+- R478 (2026-11-29, X-19-3): Report a missing target only after a location request or pointing tag and a completed grounding attempt. Check explanatory questions, declined consent, provider failure and a NONE reply.
+- R479 (2026-11-29, X-19-3): Keep the answer clear of the grounded target and kept pen marks throughout its reading time. Check the rendered rectangles after the flight hold and clear them on dismissal.
+- R480 (2026-11-29, X-19-3): Exercise card placement with real overlay events, CSS and layout measurement. Check the largest free side and the visible rectangles across 200 seeded layouts.
+- R481 (2026-11-29, X-19-3): Grade native pointing with independent element bounds and identify the capture, accessibility and window paths exercised. Check each recorded request and report synthetic and native results separately.
+- R482 (2026-11-29, X-19-3): Require a complete accessible name for the local answer-text shortcut. Check that a column header sharing one word with a total goes to the grounding model.
+- R483 (2026-11-29, X-19-3): Include Windows UI Automation DataItem controls in the pointing inventory. Check a worksheet month cell and column header with the Windows helper, then replay their requests.
