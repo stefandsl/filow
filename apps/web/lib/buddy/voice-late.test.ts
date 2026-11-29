@@ -8,7 +8,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 it("a natural voice that never replied before the deadline (nothing heard) falls back to the system voice and says why", async () => {
   // The voice built into the PC: records what it is asked to say.
   const spoken: string[] = [];
-  const synth = { speaking: false, pending: false, cancel() {}, getVoices: () => [], speak(u: { text: string }) { spoken.push(u.text); } };
+  const synth = { speaking: false, pending: false, cancel() {}, getVoices: () => [{ lang: "en-US", localService: true }], speak(u: { text: string }) { spoken.push(u.text); } };
   vi.stubGlobal("window", { speechSynthesis: synth });
   vi.stubGlobal("SpeechSynthesisUtterance", class { voice = null; lang = ""; rate = 1; constructor(public text: string) {} });
 

@@ -219,9 +219,9 @@ describe("spoken language", () => {
     use({ "prefs:speechLang": "ja" });
     expect(speechLangFor("it", false)).toBe("ja");
   });
-  it("sends OK Filow's questions with the spoken language, never a fixed auto", () => {
+  it("resolves the answer language from the question before adding captured context", () => {
     const panel = readFileSync(new URL("../app/okfilow/panel/page.tsx", import.meta.url), "utf8");
-    expect(panel.match(/language: getSpeechLang\(\)/g)).toHaveLength(2);
+    expect(panel.match(/requestLanguage: requestLanguage\(question, undefined, langRef.current\)/g)).toHaveLength(2);
     expect(panel).not.toMatch(/language: "auto"/);
   });
 });

@@ -31,10 +31,21 @@ describe("/api/buddy/ask answers in the question's language and says which", () 
     expect(asked[0].language).toBe("ru");
   });
 
-  it("lets the spoken language the user set win", async () => {
-    const res = await ask("Where is the save button?", "ja");
-    await res.text();
-    expect(res.headers.get("X-Buddy-Lang")).toBe("ja");
+  it.each([
+    ["Dove si trova il pulsante Salva?", "it"],
+    ["Где кнопка сохранения?", "ru"],
+    ["Unde este butonul de salvare?", "ro"],
+    ["保存ボタンはどこですか？", "ja"],
+    ["Where is the Save button?", "en"],
+    ["42", "ro"],
+  ])("uses the request language, then the panel language, for %s", async (question, lang) => {
+    const response = await POST(new Request("http://localhost/api/buddy/ask", {
+      method: "POST", headers: { "Accept-Language": "en-US" },
+      body: JSON.stringify({ question, sees: false, language: "ja", uiLanguage: "ro" }),
+    }));
+    await response.text();
+    expect(asked[0].language).toBe(lang);
+    expect(response.headers.get("X-Buddy-Lang")).toBe(lang);
   });
 
   it("carries UI language for app words separately from the model language", async () => {

@@ -72,19 +72,10 @@ describe("the bubble's text in the desktop shell", () => {
 });
 
 describe("reading time", () => {
-  it("grows with the length, between five seconds and a minute and a half", () => {
-    expect(readingMs("Yes.")).toBe(BUBBLE.readMinMs);
-    expect(readingMs("a".repeat(200))).toBe(200 * BUBBLE.msPerChar);
-    expect(readingMs("a ".repeat(200))).toBe(200 * BUBBLE.msPerChar); // spaces are not read
-    expect(readingMs(LONG)).toBe(BUBBLE.readMaxMs);
-    expect(BUBBLE.readMinMs).toBe(5000);
-    expect(BUBBLE.readMaxMs).toBe(90000);
-  });
-  it("a Japanese letter takes twice the time of a Latin or Cyrillic one", () => {
-    const ja = "ファイルを整理するにはフォルダーを作ります。".repeat(6);
-    const ru = "Чтобы навести порядок, создайте папки.".repeat(6);
-    expect(readingMs(ja)).toBe([...ja].length * 2 * BUBBLE.msPerChar);
-    expect(readingMs(ru)).toBe([...ru.replace(/\s/g, "")].length * BUBBLE.msPerChar);
+  it("allows 400 ms per word with a six-second minimum", () => {
+    expect(readingMs("Sì.")).toBe(6000);
+    expect(readingMs("go ".repeat(300))).toBe(120000);
+    expect(readingMs("保存します。".repeat(20))).toBeGreaterThan(6000);
   });
 });
 
@@ -99,10 +90,10 @@ describe("when the bubble goes away by itself (the rule)", () => {
   });
   it("every state in which nothing runs gets a time", () => {
     // finished and spoken: the reading time has passed while the voice read
-    expect(bubbleHold({ mode: "idle", answer: true, text: LONG, shownMs: 200000 })).toBe(BUBBLE.lingerMs);
+    expect(bubbleHold({ mode: "idle", answer: true, text: LONG, shownMs: readingMs(LONG) })).toBe(BUBBLE.lingerMs);
     // voice off, or a voice that failed or does not exist: nothing was heard, so the reading time counts from when it was shown
-    expect(bubbleHold({ mode: "idle", answer: true, text: "a".repeat(400), shownMs: 50 })).toBe(400 * BUBBLE.msPerChar - 50);
-    expect(bubbleHold({ mode: "idle", answer: true, text: LONG, shownMs: 0 })).toBe(BUBBLE.readMaxMs);
+    expect(bubbleHold({ mode: "idle", answer: true, text: "go ".repeat(40), shownMs: 50 })).toBe(40 * 400 - 50);
+    expect(bubbleHold({ mode: "idle", answer: true, text: LONG, shownMs: 0 })).toBe(readingMs(LONG));
     // an error
     expect(bubbleHold({ mode: "error", text: "The model did not answer.", shownMs: 0 })).toBe(noticeMs("The model did not answer."));
     // stopped, with or without words on screen
@@ -125,7 +116,7 @@ describe("when the bubble goes away by itself (the rule)", () => {
 describe("the bubble's life: every end state schedules the dismissal", () => {
   it("finished and spoken: gone four seconds after the voice ends", () => {
     const h = harness();
-    answered(h, LONG, 240000);
+    answered(h, LONG, readingMs(LONG));
     expect(h.bubble.open()).toBe(true);
     expect(h.pending()).toBe(1);
     expect(h.due()).toBe(BUBBLE.lingerMs);
@@ -138,18 +129,18 @@ describe("the bubble's life: every end state schedules the dismissal", () => {
   });
   it("voice off: the answer goes idle at once and stays for its reading time", () => {
     const h = harness();
-    const text = "a".repeat(300);
+    const text = "go ".repeat(45);
     answered(h, text, 0);
-    expect(h.due()).toBe(300 * BUBBLE.msPerChar);
-    h.pass(300 * BUBBLE.msPerChar);
+    expect(h.due()).toBe(45 * 400);
+    h.pass(45 * 400);
     expect(h.closed).toEqual(["timer"]);
   });
   it("the voice failed after a moment: the rest of the reading time, never less than four seconds", () => {
     const h = harness();
-    answered(h, "a".repeat(300), 2000);
-    expect(h.due()).toBe(300 * BUBBLE.msPerChar - 2000);
+    answered(h, "go ".repeat(45), 2000);
+    expect(h.due()).toBe(45 * 400 - 2000);
     const g = harness();
-    answered(g, "a".repeat(300), 17000);
+    answered(g, "go ".repeat(45), 17000);
     expect(g.due()).toBe(BUBBLE.lingerMs);
   });
   it("the reading time starts when the whole text is there, not when its first words appeared", () => {
@@ -157,14 +148,14 @@ describe("the bubble's life: every end state schedules the dismissal", () => {
     h.bubble.setMode("thinking");
     h.bubble.setText("a".repeat(100));
     h.pass(30000); // the model writes for half a minute
-    h.bubble.setText("a".repeat(300));
+    h.bubble.setText("go ".repeat(45));
     h.bubble.setMode("speaking");
     h.bubble.setMode("idle"); // voice off
-    expect(h.due()).toBe(300 * BUBBLE.msPerChar);
+    expect(h.due()).toBe(45 * 400);
   });
   it("a pause is told to the bubble whatever the mode says: it stays", () => {
     const h = harness();
-    answered(h, "a".repeat(300), 0);
+    answered(h, "go ".repeat(45), 0);
     expect(h.pending()).toBe(1);
     h.bubble.setPaused(true);
     expect(h.pending()).toBe(0);
@@ -236,7 +227,7 @@ describe("the bubble's life: every end state schedules the dismissal", () => {
   });
   it("a new question or a dictation takes the timer away, and its own end plans a new one", () => {
     const h = harness();
-    answered(h, LONG, 240000);
+    answered(h, LONG, readingMs(LONG));
     expect(h.pending()).toBe(1);
     h.bubble.setMode("listening", { purpose: "talk" });
     expect(h.pending()).toBe(0);

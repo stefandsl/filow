@@ -136,7 +136,7 @@ function setup(over: Partial<OkFilowStatus> = {}, opts: { tts?: boolean; cloudAu
 }
 
 /** The voice built into the PC, as the panel sees it. */
-function fakeSynth(voices: Array<{ lang: string; localService: boolean; name: string }> = []) {
+function fakeSynth(voices: Array<{ lang: string; localService: boolean; name: string }> = ["en", "it"].map(lang => ({ lang, localService: true, name: lang }))) {
   const spoken: Array<{ text: string; lang: string; rate: number; voice: { name: string } | null; onend?: () => void }> = [];
   const synth = {
     speaking: false,
@@ -415,7 +415,7 @@ describe("this PC's voice", () => {
   it("speaks the interface language with its own voice when this PC has one (the preview's fallback)", async () => {
     const { spoken, synth } = fakeSynth([...VOICES, { lang: "ru-RU", localService: true, name: "Irina" }, { lang: "ja-JP", localService: true, name: "Haruka" }, { lang: "ro-RO", localService: true, name: "Andrei" }]);
     const s = setup({ voice: "system" });
-    for (const [lang, name, text] of [["ru", "Irina", "Привет, я OK Filow."], ["ja", "Haruka", "こんにちは、OK Filowです。"], ["ro", "Andrei", "Buna, sunt OK Filow."]] as const) {
+    for (const [lang, name, text] of [["en", "David", "Hello."], ["it", "Elsa", "Ciao."], ["ru", "Irina", "Привет, я OK Filow."], ["ja", "Haruka", "こんにちは、OK Filowです。"], ["ro", "Andrei", "Buna, sunt OK Filow."]] as const) {
       spoken.length = 0;
       const done = s.speaker.speak(text, 1, { lang });
       expect(spoken[0]).toMatchObject({ voice: { name } });
@@ -427,14 +427,29 @@ describe("this PC's voice", () => {
     expect(s.noVoice).toEqual([]);
   });
 
-  it("lets the system choose while the list of voices is not known yet", async () => {
-    const { spoken, synth } = fakeSynth([]);
+  it("uses a matching installed voice when discovery finishes during the first answer", async () => {
+    const voices = VOICES.slice(0, 0);
+    const { spoken } = fakeSynth(voices);
     const s = setup({ voice: "system" });
-    const done = s.speaker.speak("Привет.", 1);
-    expect(spoken[0]).toMatchObject({ lang: "ru-RU", voice: null });
-    synth.speaking = false;
-    await tick(150);
+    const done = s.speaker.speak("Salva.", 1, { lang: "it" });
+    await tick(100);
+    voices.push(...VOICES);
+    await tick(250);
     await done;
+    expect(spoken[0]).toMatchObject({ voice: { name: "Elsa" } });
+    expect(s.noVoice).toEqual([]);
+  });
+
+  it("reports an empty voice inventory once, without using the default voice", async () => {
+    const { spoken } = fakeSynth([]);
+    const s = setup({ voice: "system" });
+    for (const text of ["Apri il menu.", "Scegli Salva."]) {
+      const done = s.speaker.speak(text, 1, { lang: "it" });
+      await tick(1200);
+      await done;
+    }
+    expect(spoken).toEqual([]);
+    expect(s.noVoice).toEqual(["it"]);
   });
   it("stops at once when interrupted", async () => {
     const { synth } = fakeSynth(VOICES);

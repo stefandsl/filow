@@ -7,7 +7,7 @@ import { sanitizeMemory } from "@/lib/buddy/memory";
 import { DRAW_MAX_TOKENS, drawTaskOf } from "@/lib/buddy/drawModels";
 import { askBuddy, buddyCloudRecipient, drawCloudModel, resolveBuddyProvider, resolveLocalHelper, type BuddyAskRequest, type LocalHelper } from "@/lib/buddy/providers";
 import { serverAllowed } from "@/lib/modelRoles/helper";
-import { answerLanguage } from "@/lib/buddy/lang";
+import { answerLanguage, buddyLang } from "@/lib/buddy/lang";
 import { drawnAnswer } from "@/lib/buddy/draw";
 import { wantsDrawing } from "@/lib/buddy/visuals";
 import { photoAnswer, photoOnly } from "@/lib/buddy/photo";
@@ -51,8 +51,11 @@ export async function POST(req: Request) {
   // A phone's question (quoted, lib/buddy/phoneAsk.ts) is answered in words only: never a card, a drawing or a 3D model.
   const quoted = isPhoneQuestionForModel(question);
   const photo = quoted ? null : photoOnly(question, { drawing: wantsDrawing(question) !== null, resume: body.resume === true });
+  // The panel resolves the plain question before adding selected text or phone framing.
+  const uiLang = buddyLang(body.uiLanguage) ?? buddyLang(req.headers.get("accept-language"));
+  const known = buddyLang(body.requestLanguage) ?? answerLanguage(question, undefined, uiLang) ?? buddyLang(body.language);
   if (photo) {
-    const photoLang = answerLanguage(question, body.language, req.headers.get("accept-language")) ?? "en";
+    const photoLang = known ?? "en";
     const said = process.env.FILOW_OFFLINE === "1" ? okfText(photoLang)("photoOffline") : photoAnswer(photo, okfText(photoLang)("photoHere"));
     return new Response(said, {
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Buddy-Provider": "local", "X-Buddy-Lang": photoLang, "X-Buddy-Sees": "text" },
@@ -93,11 +96,6 @@ export async function POST(req: Request) {
   }
   // Only the header counts: a consent field in the body is never trusted.
   const consent = req.headers.get(CONSENT_HEADER) ?? undefined;
-  // The answer is in the spoken language the user set, else the question's own, else the
-  // interface's; it travels as `lang` so the voice can match it.
-  // The prompt names a language only when one is known; otherwise it says "the language the user
-  // speaks". The `lang` header is always one of the five (English when nothing tells).
-  const known = answerLanguage(question, body.language, req.headers.get("accept-language"));
   const lang = known ?? "en";
   // Local: the screen helper of the setup for this computer, and whether it reads the picture or only text
   let helper: LocalHelper | undefined;

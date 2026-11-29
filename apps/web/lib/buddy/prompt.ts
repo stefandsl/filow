@@ -46,8 +46,12 @@ export const ANSWER_RULES = [
  * measurement). Not added to a request that already says what to reply (the narrow "where is it" one).
  */
 export const SCREEN_NOTE = "\n(Answer this question itself, from what you know. Use the screenshot only if the question is about something on the screen, and then point at it with a tag.)";
-export const withScreenNote = (question: string, pictures: boolean): string =>
-  pictures && !question.includes("[POINT:x,y:label:screenN]") ? question + SCREEN_NOTE : question;
+export function withScreenNote(question: string, pictures: boolean, language?: string): string {
+  if (!pictures || question.includes("[POINT:x,y:label:screenN]")) return question;
+  const lang = buddyLang(language);
+  const reminder = lang && lang !== "en" ? `\nAnswer in ${BUDDY_LANG_NAMES[lang]}.` : "";
+  return question + SCREEN_NOTE + reminder;
+}
 
 /**
  * Resume after Stop: the last message of the request, after the conversation, whose last turn is the

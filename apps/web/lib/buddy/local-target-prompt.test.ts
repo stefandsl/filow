@@ -47,6 +47,17 @@ it.each([
   expect(body.messages[0].content).toBe(withLocalDate(SYSTEM(name, example), new Date()));
   expect(body.messages[1].content).toBe(USER(name, example));
 });
+it.each([
+  ["Dove posso salvare il documento?", "it", "Italian"],
+  ["Quale mese ha avuto il maggior numero di ordini?", "it", "Italian"],
+  ["Какой месяц?", "ru", "Russian"],
+  ["În ce lună?", "ro", "Romanian"],
+  ["何月ですか？", "ja", "Japanese"],
+])("keeps the spoken language after the screen hint for %s", async (question, language, name) => {
+  const body = await request("local", { question, language, knownTarget: false });
+  expect(body.messages[0].content).toContain(`Answer in ${name}.`);
+  expect(String(body.messages[1].content).endsWith(`Answer in ${name}.`)).toBe(true);
+});
 it.each(["cloud", "freellm"] as const)("leaves %s prompts unchanged even with a forged target flag", async provider => {
   const body = await request(provider);
   expect(body.messages[0].content).toBe(withLocalDate(buddySystemPrompt(screens,"en",{pictures:true}),new Date()));

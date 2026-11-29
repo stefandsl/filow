@@ -511,13 +511,15 @@ export function createSpeaker(deps: SpeakerDeps) {
 
   async function system(text: string, lang: VoiceLang, live: () => boolean, run = 0) {
     const synth = window.speechSynthesis;
-    if (!synth) return;
-    synth.cancel();
-    const voices = synth.getVoices();
-    const pick = (want: string) => voices.find((v) => v.lang.toLowerCase().startsWith(want) && v.localService) ?? voices.find((v) => v.lang.toLowerCase().startsWith(want));
-    // A voice of another language would read this text as noise (Russian or Japanese in an English
-    // voice): when the list is known and has none for the language, stay silent and say why.
-    if (voices.length && !pick(lang)) {
+    synth?.cancel();
+    // Chromium can populate its installed voices asynchronously on the first call.
+    if (synth && !synth.getVoices().length && !mute.has(lang)) {
+      await wait(live, 1000, 50, () => synth.getVoices().length > 0);
+      if (!live()) return;
+    }
+    const voices = synth?.getVoices().filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang) ?? [];
+    const voice = voices.find(v => v.localService) ?? voices[0];
+    if (!synth || !voice) {
       if (!mute.has(lang)) {
         mute.add(lang);
         deps.onNoVoice?.(lang);
@@ -535,7 +537,7 @@ export function createSpeaker(deps: SpeakerDeps) {
       if (held && !(await resumed(live))) break;
       if (!live()) break;
       const u = new SpeechSynthesisUtterance(list[i]);
-      u.voice = pick(lang) ?? null;
+      u.voice = voice;
       u.lang = BCP47[lang];
       u.rate = 1.05 * (deps.status()?.speed ?? 1);
       let ended = false;

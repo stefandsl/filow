@@ -388,3 +388,4 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R434 (2026-11-29, X-19-2): Ship licence notices for every package inlined in an archive worker, including dependencies embedded in a prebuilt distribution. Check the Windows package resources against the notices from the installed dependency tree.
 - R435 (2026-11-29, X-19-2): Keep the group download action available when an individual model offers Retry. Check the setup picker with a speech error and other missing models and exercise both actions.
 - R436 (2026-11-29, X-19-2): Signal an archive worker failure explicitly. Check the worker exit code with an invalid archive under warning-only promise rejection handling.
+- R437 (2026-11-29, X-19-4): Resolve the answer language before adding screen context and carry it through speech selection. Check five request languages, an ambiguous request, empty voice discovery and the reading time of short and long answers.

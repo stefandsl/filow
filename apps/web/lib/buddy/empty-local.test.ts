@@ -49,12 +49,12 @@ it.each(["POINT:50,60", "BOX:50,60", "BOX:40,50,60,70", "CIRCLE:50,60,20", "ARRO
   expect(result.text).toBe("Button: here.");
   expect(result.points.length + result.marks.length).toBe(1);
 });
-it.each(LANGS)("builds labelled and unlabelled words in UI language %s", async lang => {
+it.each(LANGS)("builds labelled and unlabelled words in request language %s", async lang => {
   const { bodies, run } = await fixture([chunk("[POINT:50,60:Button:screen1]"), chunk("[POINT:50,60]")]);
-  const labelled = await run("en", undefined, lang);
+  const labelled = await run(lang, undefined, "en");
   expect(labelled.text).toBe(t("local.pointerLabel", lang, {label:"Button"}));
   expect(labelled.appWordsLanguage).toBe(lang);
-  expect((await run("en", undefined, lang)).text).toBe(t("local.pointerHere", lang));
+  expect((await run(lang, undefined, "en")).text).toBe(t("local.pointerHere", lang));
   expect(bodies).toHaveLength(2);
 });
 it("logs app provenance without the label, and never for model words", async () => {

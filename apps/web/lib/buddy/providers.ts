@@ -36,6 +36,8 @@ export type BuddyAskRequest = {
   language?: string;
   /** Interface language for app-built text, independent of the model's spoken-language setting. */
   uiLanguage?: string;
+  /** Language resolved from the original question before screen context is appended. */
+  requestLanguage?: string;
   /** Server-only: a simple locator with a named UIA target. HTTP callers cannot set this. */
   knownTarget?: boolean;
   provider?: string;
@@ -302,7 +304,7 @@ export async function* askOllama(req: BuddyAskRequest, signal?: AbortSignal, hel
     const marks = [...parsed.points, ...parsed.marks];
     if (marks.length) {
       const label = marks.find(mark => mark.label.trim())?.label;
-      const language = answerLang("", req.uiLanguage ?? req.language);
+      const language = answerLang(req.question, req.language, req.uiLanguage);
       logAppBuiltWords(timing);
       yield `\n[POINT:]\n[APP_WORDS:${language}]` + (label ? t("local.pointerLabel", language, { label }) : t("local.pointerHere", language));
       return;
@@ -345,7 +347,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
           { role: "system", content: withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + memoryBlock(req.memory), requestDate) },
           ...history,
           // Gemma reads images placed on the message before the text. Text mode sends no picture at all.
-          { role: "user", content: shape ? req.question : targetPrompt?.question ?? withScreenNote(req.question, pictures), images: pictures ? req.images.map(base64Of) : [] },
+          { role: "user", content: shape ? req.question : targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language), images: pictures ? req.images.map(base64Of) : [] },
           ...(process.env.BUDDY_LOCAL_THINK === "1" ? [] : noThinkPrefill(model)),
         ],
       }),
@@ -411,7 +413,7 @@ async function* askOpenRouter(req: BuddyAskRequest, signal?: AbortSignal, shape?
         ...history,
         {
           role: "user",
-          content: [{ type: "text", text: shape ? req.question : withScreenNote(req.question, pictures) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))],
+          content: [{ type: "text", text: shape ? req.question : withScreenNote(req.question, pictures, req.language) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))],
         },
       ],
       // Only the company the notice named runs the model (lib/openrouter.ts, openRouterProvider).
@@ -451,7 +453,7 @@ async function* askFreeLlm(req: BuddyAskRequest, signal?: AbortSignal, shape?: A
     messages: [
       { role: "system", content: withLocalDate(shape?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) }) + memoryBlock(req.memory), new Date()) },
       ...history,
-      { role: "user", content: [{ type: "text", text: shape ? req.question : withScreenNote(req.question, pictures) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))] },
+      { role: "user", content: [{ type: "text", text: shape ? req.question : withScreenNote(req.question, pictures, req.language) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))] },
     ],
   }, signal);
 }

@@ -30,7 +30,7 @@ process. Cards, media and Resume keep their answer available. The always-visible
 | --- | --- |
 | Listening, thinking, speaking, paused | as long as that lasts |
 | Hovered | the reading timer resumes with its remaining time once the pointer leaves (replaces the old 2.5 s after hover) |
-| Finished or stopped answer with text | 60 ms per unit, bounded to 5-90 s, less time already shown with a minimum 4 s linger |
+| Finished or stopped answer with text | 400 ms per word, at least 6 s, less time already shown with a minimum 4 s linger |
 | Stopped before text arrived | 8 s |
 | Answer with cards, media or Resume | until dismissed or replaced |
 | Dictation note | the panel requests 2.5, 4.5, 5 or 6 seconds, bounded to 1-6 s |

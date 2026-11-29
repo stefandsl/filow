@@ -45,10 +45,7 @@ const BUBBLE = {
   lingerMs: 4000,
   /** The stopped indicator when there is no text to read. */
   stoppedMs: 8000,
-  /** Reading time: per letter, twice that for Japanese, Chinese and Korean letters, between these bounds. */
-  msPerChar: 60,
-  readMinMs: 5000,
-  readMaxMs: 90000,
+  msPerChar: 60, // Information and error notices.
   /** A short note with its own time (a dictation's result): kept between these bounds. */
   noteMinMs: 1000,
   noteMaxMs: 6000,
@@ -63,8 +60,11 @@ function readingUnits(text) {
   for (const ch of text || "") units += /\s/.test(ch) ? 0 : wideChar(ch) ? 2 : 1;
   return units;
 }
+const wordSegments = new Intl.Segmenter(undefined, { granularity: "word" });
 function readingMs(text) {
-  return Math.min(BUBBLE.readMaxMs, Math.max(BUBBLE.readMinMs, readingUnits(text) * BUBBLE.msPerChar));
+  let words = 0;
+  for (const part of wordSegments.segment(text)) if (part.isWordLike) words++;
+  return Math.max(6000, words * 400);
 }
 function noticeMs(text) {
   return Math.min(20000, 6000 + readingUnits(text) * BUBBLE.msPerChar);

@@ -28,7 +28,8 @@ import { FreeLlmPanelNotes } from "./freellm-notes";
 import { createOutboundController, type OutboundController } from "@/lib/buddy/outboundClient";
 import { ConsentList, OutboundNotice, OutboundPill } from "../outbound-ui";
 import { VoiceSettings } from "./voice-settings";
-import { getSetupPreference, getSpeechLang } from "@/lib/prefs";
+import { answerLang as requestLanguage } from "@/lib/buddy/lang";
+import { getSetupPreference } from "@/lib/prefs";
 import { createAnswerTurn, joinContinuation, resumePlan, sentenceParts, splitSentences } from "@/lib/buddy/turn";
 import { createProgressiveSpeech, moreFollows, type ProgressiveSpeech } from "@/lib/buddy/progressive";
 import { reopenAfterSpeech } from "@/lib/buddy/reopen";
@@ -188,7 +189,7 @@ export default function OkFilowPanel() {
   // `marks`: the marks sent to the overlay, `starts`: when each began on the drawing clock (lib/buddy/marks-sync.ts).
   // `gate` (an answer read aloud): all its marks, the sentence each belongs to, and the sentence the voice is on;
   // a mark is sent when the voice starts its sentence.
-  const answerCtx = useRef<{ id: number; typed: boolean; lang?: string; speaking: boolean; marks: Parameters<OkFilowBridge["draw"]>[0]; starts: number[]; spoken?: number; avoid?: PlainRect[]; voice?: ProgressiveSpeech; gate?: { list: Parameters<OkFilowBridge["draw"]>[0]; at: number[]; spoken: number; avoid: PlainRect[] } } | null>(null);
+  const answerCtx = useRef<{ id: number; typed: boolean; lang?: string; speaking: boolean; voiceNotice?: string; marks: Parameters<OkFilowBridge["draw"]>[0]; starts: number[]; spoken?: number; avoid?: PlainRect[]; voice?: ProgressiveSpeech; gate?: { list: Parameters<OkFilowBridge["draw"]>[0]; at: number[]; spoken: number; avoid: PlainRect[] } } | null>(null);
   /** Sends marks to the overlays for the answer in progress, keeping when each began (a Stop keeps those). */
   const sendMarks = useCallback((list: Parameters<OkFilowBridge["draw"]>[0], from = 0, avoid?: PlainRect[]) => {
     okFilowBridge()?.draw(list, from, avoid);
@@ -394,7 +395,12 @@ export default function OkFilowPanel() {
     // A refused key or a used-up quota: said once in plain words, and this PC's voices read from then on.
     onCloudError: (error) => reportProblem.current(error) !== null,
     onFallback: (reason) => setNote(tRef.current(`voiceWhy_${reason}`)),
-    onNoVoice: () => setNote(tRef.current("voiceNoSystem")),
+    onNoVoice: () => {
+      const notice = tRef.current("voiceNoSystem");
+      setNote(notice);
+      const ctx = answerCtx.current;
+      if (ctx?.id === run.current) ctx.voiceNotice = notice;
+    },
     // The bubble next to the pointer keeps the sentence being spoken in view.
     // The marks of that sentence start drawing now (HeyClicky: a line's drawing starts with its audio).
     onSentence: (index) => {
@@ -455,7 +461,7 @@ export default function OkFilowPanel() {
           screens: shot.screens,
           elements: shot.elements,
           history: [],
-          language: getSpeechLang(), uiLanguage: langRef.current,
+          requestLanguage: requestLanguage(question, undefined, langRef.current), uiLanguage: langRef.current,
           // the same door as the answer: never another cloud than the one the user said yes to
           provider: to ? (to.id === FREELLM_ID ? "freellm" : "cloud") : "local",
           setup: getSetupPreference(),
@@ -810,7 +816,7 @@ export default function OkFilowPanel() {
           headers,
           // sees: false when this question goes without the screen; else the user's own choice, or nothing so the setup decides
           // resume: the conversation ends with the part of the answer already shown, and the model carries on from it
-          body: JSON.stringify({ question: markedNote ? questionForModel(source, question) + "\n" + markedNote : questionForModel(source, question), images: withScreen ? images : [], screens: shot.screens, elements: withScreen ? shot.elements : undefined, history: plan.history ? presenterHistory(history.current) : [], language: getSpeechLang(), uiLanguage: langRef.current, provider: route, setup: getSetupPreference(), sees: withScreen ? askSees(statusRef.current?.seeScreen) : false, ...(resume ? { resume: true } : {}), ...(remembered.length ? { memory: remembered } : {}) }),
+          body: JSON.stringify({ question: markedNote ? questionForModel(source, question) + "\n" + markedNote : questionForModel(source, question), images: withScreen ? images : [], screens: shot.screens, elements: withScreen ? shot.elements : undefined, history: plan.history ? presenterHistory(history.current) : [], requestLanguage: requestLanguage(question, undefined, langRef.current), uiLanguage: langRef.current, provider: route, setup: getSetupPreference(), sees: withScreen ? askSees(statusRef.current?.seeScreen) : false, ...(resume ? { resume: true } : {}), ...(remembered.length ? { memory: remembered } : {}) }),
         });
         if (!res.ok || !res.body) {
           // Refused before anything was forwarded (no yes on record, Offline mode, FreeLLMAPI without a key): nothing went outside.
@@ -982,6 +988,10 @@ export default function OkFilowPanel() {
       if (run.current === id && answerCtx.current?.gate) {
         answerCtx.current.gate.spoken = Infinity;
         releaseMarks();
+      }
+      const ctx = answerCtx.current;
+      if (run.current === id && ctx?.id === id && ctx.voiceNotice) {
+        b.text(text + "\n\n" + ctx.voiceNotice);
       }
       await grounding;
       turn.current.end(id);
