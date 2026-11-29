@@ -78,20 +78,24 @@ it("has the small helper read a system prompt alone once, and again only when it
     const asked = calls.filter(c => (c.messages?.length ?? 0) > 1);
     expect(asked).toHaveLength(2);
     for (const call of asked) expect(call.messages![0].content).toBe(alone()[0].messages![0].content);
-    // a remembered fact changes the prompt for that question only: it is not read ahead, and the next plain question is
+    // a remembered fact goes with the question: the system prompt stays the text that was read ahead
     await ask({ memory: ["I am a teacher."] });
-    expect(alone()).toHaveLength(1);
+    const remembered = calls.at(-1)!.messages!;
+    expect(remembered[0].content).toBe(alone()[0].messages![0].content);
+    expect(remembered[0].content).not.toContain("teacher");
+    expect(remembered.at(-1)!.content).toMatch(/^The user asked you to remember[^]*\n- I am a teacher\.\n\nq/);
     await ask();
-    expect(alone()).toHaveLength(2);
+    expect(alone()).toHaveLength(1);
     await ask({ language: "en" });
-    expect(alone()).toHaveLength(3);
+    expect(alone()).toHaveLength(2);
     // the whiteboard asked this model something of its own in between
     forgetSystemAhead(undefined, "lfm3-vl:latest");
     await ask({ language: "en" });
-    expect(alone()).toHaveLength(4);
-    // the short known-target prompt is not read ahead
-    await ask({ language: "en", knownTarget: true });
-    expect(alone()).toHaveLength(4);
+    expect(alone()).toHaveLength(3);
+    // the short known-target prompt is not read ahead, and keeps the fact in its system prompt
+    await ask({ language: "en", knownTarget: true, memory: ["I am a teacher."] });
+    expect(alone()).toHaveLength(3);
+    expect(calls.at(-1)!.messages![0].content).toContain("I am a teacher.");
   } finally { helper.model = "answer"; }
 });
 it("still answers when the small helper cannot read the system prompt ahead", async () => {

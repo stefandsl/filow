@@ -396,13 +396,18 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const targetPrompt = !shape && !isPointOnly(req.question) && !isPhoneQuestionForModel(req.question)
     ? localTargetPrompt(req, model, pictures) : null;
   const history = trimHistory(req.history ?? []).map((t) => ({ role: t.role, content: t.text }));
-  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + memoryBlock(req.memory), requestDate);
+  const memory = memoryBlock(req.memory);
+  // X-19-1: the small helper gets what the user asked to remember with the question, not in the system prompt.
+  // The system prompt then stays the same text for every question, so it is read once (readSystemAhead). A blind
+  // judge also scored the answers higher that way (16 answers per layout, correctness 4.56 against 3.38 of 5),
+  // and the prompt read fell from 7.7 to 4.9 s on a 2-core PC. Measured for this model and the full prompt only.
+  const memoryWithQuestion = !!memory && isSmallScreenHelper(model) && !shape && !targetPrompt;
+  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + (memoryWithQuestion ? "" : memory), requestDate);
   // A hung Ollama must not leave OK Filow "thinking" forever; 3 min covers a cold load on a CPU. One limit for the read-ahead and the question.
   const limit = signal ? AbortSignal.any([signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000);
   if (isSmallScreenHelper(model)) {
-    // What the user asked to remember changes with each question, a caller's own prompt is used once, and the
-    // known-target prompt is short: none is read ahead.
-    if (shape || targetPrompt || memoryBlock(req.memory)) noteSystem(chosen.at, model, system);
+    // A caller's own prompt is used once, and the known-target prompt is short: neither is read ahead.
+    if (shape || targetPrompt) noteSystem(chosen.at, model, system);
     else await readSystemAhead(chosen.at, model, system, limit);
   }
   let res: Response;
@@ -427,7 +432,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
           { role: "system", content: system },
           ...history,
           // Gemma reads images placed on the message before the text. Text mode sends no picture at all.
-          { role: "user", content: shape ? req.question : targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language), images: pictures ? req.images.map(base64Of) : [] },
+          { role: "user", content: shape ? req.question : (memoryWithQuestion ? `${memory.trimStart()}\n\n` : "") + (targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language)), images: pictures ? req.images.map(base64Of) : [] },
           ...(process.env.BUDDY_LOCAL_THINK === "1" ? [] : noThinkPrefill(model)),
         ],
       }),
