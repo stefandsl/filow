@@ -23,6 +23,27 @@ describe("accepted desktop setup", () => {
     expect(offerGb(offer, false)).toBe(Math.round((bytes - sizes.cleanupBytes) / 1e8) / 10);
   });
 
+  it("quotes a packaged tier before consent without fetching any metadata", async () => {
+    const items = await quoteSetup(["gemma4:e2b"], {
+      catalog: { "gemma4:e2b": { ollama: true } }, platform: "win32", installerUrl: "installer",
+      hasBlob: () => false,
+    });
+    expect(items.map((item: {name: string}) => item.name)).toEqual(["ollama-installer", "gemma4:e2b"]);
+    expect(totalBytes(items)).toBeGreaterThan(5e9);
+  });
+
+  it("withholds an ETA after a tiny second chunk", async () => {
+    const progress = vi.fn();
+    let time = 0;
+    await runQueue({ items: [{ name: "test", bytes: 7e9 }], next: 0 },
+      async (_item: unknown, report: (bytes: number) => void) => {
+        report(8192);
+        time += 1500;
+        report(16384);
+      }, vi.fn(), progress, () => time);
+    expect(progress).toHaveBeenCalledWith(expect.objectContaining({ loaded: 16384, seconds: null }));
+  });
+
   it("one acceptance starts sequential transfers, checkpointing only completed items", async () => {
     const items = await quoteSetup(["nemotron-streaming", "helper", "s1-mini"], hardware);
     const queue = { items, next: 0 };
@@ -33,7 +54,7 @@ describe("accepted desktop setup", () => {
       started.push(item.name);
       await Promise.resolve();
       report(1000);
-      clock += 2000;
+      clock += 6000;
       report(8000);
       active--;
       if (item.name === "helper" && fail) throw Error("interrupted");
@@ -47,6 +68,14 @@ describe("accepted desktop setup", () => {
     await runQueue(structuredClone(queue), transfer, saved, progress);
     expect(started).toEqual(["ollama-installer", "nemotron-streaming", "helper", "helper", "s1-mini"]);
     expect(progress).toHaveBeenLastCalledWith(null);
+  });
+
+  it("waits for a concurrent Settings pull and then finishes the queued pull", async () => {
+    const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 409 })).mockResolvedValueOnce(new Response("ok"));
+    const wait = vi.fn();
+    const response = await createRequire(import.meta.url)("./setup-downloads.js").waitForPull(request, wait);
+    expect(await response.text()).toBe("ok");
+    expect(wait).toHaveBeenCalledOnce();
   });
 
   it("uses received layer counts and requires the final success record", async () => {

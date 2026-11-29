@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { advancedDiskNeedGb, CLEANUP_MODEL, missingModels, resolveSetup, SCRIPT_MODEL_MIN_RAM_GB, scriptModel, SETUP_PREFERENCES, type I18nKey, type MachineInfo, type SetupModel, type SetupPreference, type SetupProfileId } from "@filow/core";
-import { useT } from "@filow/ui";
+import { desktopBridge } from "@/lib/sessionUrl";
+import { useLang, useT } from "@filow/ui";
 import { StopButton } from "@/components/ModelControls";
 
 export type SetupPickerProps = {
@@ -14,6 +15,7 @@ export type SetupPickerProps = {
   /** starts the one-time downloads; undefined while one runs */
   onGet?: (models: SetupModel[]) => void;
   busy?: boolean;
+  activeBytes?: number;
   speechError?: string;
   onRetrySpeech?: () => void;
   /**
@@ -25,20 +27,19 @@ export type SetupPickerProps = {
   onStopCleanup?: () => void;
 };
 
-const round = (n: number) => Math.round(n * 10) / 10;
-
 /**
  * "Setup for this computer": one choice that sets speech, point checking and OK Filow's local
  * answers together (packages/core/src/profile.ts). Native radio buttons in a fieldset, so arrow keys
  * move between the options and a screen reader reads the group name, each option and its text.
  */
-export function SetupPicker({ hardware, gpuName, preference, onChange, installed, onGet, busy, speechError, onRetrySpeech, cleanup, onStopCleanup }: SetupPickerProps) {
+export function SetupPicker({ hardware, gpuName, preference, onChange, installed, onGet, busy, activeBytes, speechError, onRetrySpeech, cleanup, onStopCleanup }: SetupPickerProps) {
   const t = useT();
   const id = useId();
   // The cleanup model's line is ticked unless the user unticks it: every setup gets it, whatever the tier.
   const [cleanupTicked, setCleanupTicked] = useState(true);
   const cleanupMissing = Boolean(cleanup && cleanup.runtime && !cleanup.model);
-  const cleanupSize = `${Math.round(CLEANUP_MODEL.bytes / 1024 / 1024)} MB`;
+  const lang = useLang();
+  const cleanupSize = new Intl.NumberFormat(lang, { style: "unit", unit: "megabyte" }).format(Math.round(CLEANUP_MODEL.bytes / 1e6));
   const setup = resolveSetup(preference, hardware);
   const name = (p: SetupProfileId) => t(`setup.${p}`);
   const desc = (p: SetupProfileId) => {
@@ -58,12 +59,26 @@ export function SetupPicker({ hardware, gpuName, preference, onChange, installed
   const missing = [...missingModels(setup.choices, installed), ...scriptMissing];
   const installError = missing.some(m => m.runtime === "sherpa") ? speechError : undefined;
   const list = (ms: SetupModel[]) => ms.map((m) => t(`setup.model.${m.name}` as I18nKey)).join(", ");
-  const gb = (ms: SetupModel[]) => round(ms.reduce((s, m) => s + m.downloadGb, 0));
   const forTake = missing.filter((m) => m.use === "take");
   const forScreen = missing.filter((m) => m.use === "screen");
   // one button fetches everything still missing, the ticked cleanup model included (the app downloads that one itself)
   const toGet = cleanupMissing && cleanupTicked && !cleanup?.downloading ? [...missing, CLEANUP_MODEL] : missing;
 
+  const selection = toGet.map(m => m.name).join(",");
+  const browserBytes = Math.round(toGet.reduce((sum, model) => sum + model.downloadGb * 1e9, 0));
+  const [quote, setQuote] = useState<{ selection: string; bytes: number }>();
+  useEffect(() => {
+    const queue = desktopBridge()?.setupDownloads;
+    if (!selection) return;
+    if (!queue) { setQuote({ selection, bytes: browserBytes }); return; }
+    let current = true;
+    void queue.quote(selection.split(",")).then(bytes => {
+      if (current) setQuote({ selection, bytes });
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [selection, browserBytes]);
+
+  const bytes = activeBytes ?? (quote?.selection === selection ? quote?.bytes : undefined);
   return (
     <section className="strip setup" id="setup" aria-labelledby={`${id}-title`}>
       <div className="label" id={`${id}-title`}>
@@ -100,9 +115,9 @@ export function SetupPicker({ hardware, gpuName, preference, onChange, installed
       )}
       <div className="row" aria-live="polite">
         {forTake.length === 0 && <span className="chip live">{t("setup.ready")}</span>}
-        {forTake.length > 0 && <span className="hint">{t("setup.needs", { list: list(forTake), gb: gb(forTake) })}</span>}
-        {forScreen.length > 0 && <span className="hint">{t("setup.screenNeeds", { list: list(forScreen), gb: gb(forScreen) })}</span>}
-        {scriptMissing.length > 0 && <span className="hint" data-script-model={scriptMissing[0].name}>{t("setup.scriptNeeds", { list: list(scriptMissing), gb: gb(scriptMissing) })}</span>}
+        {forTake.length > 0 && <span className="hint">{t("setup.needs", { list: list(forTake) })}</span>}
+        {forScreen.length > 0 && <span className="hint">{t("setup.screenNeeds", { list: list(forScreen) })}</span>}
+        {scriptMissing.length > 0 && <span className="hint" data-script-model={scriptMissing[0].name}>{t("setup.scriptNeeds", { list: list(scriptMissing) })}</span>}
         {!script && <span className="hint" data-script-model="none">{t(hardware.ramGb < SCRIPT_MODEL_MIN_RAM_GB ? "setup.scriptNoMemory" : "setup.scriptNoDisk", { ram: SCRIPT_MODEL_MIN_RAM_GB })}</span>}
         {cleanupMissing && (cleanup?.downloading ? (
           <>
@@ -120,6 +135,8 @@ export function SetupPicker({ hardware, gpuName, preference, onChange, installed
         {installError && onRetrySpeech && (
           <button type="button" className="btn" onClick={onRetrySpeech}>{t("easy.retry")}</button>
         )}
+        {bytes !== undefined && bytes > 0 &&
+          <span className="hint" data-setup-bytes={bytes}>{t("setup.total", { size: new Intl.NumberFormat(lang, { style: "unit", unit: "gigabyte", maximumFractionDigits: 1 }).format(bytes / 1e9) })}</span>}
         {toGet.length > 0 && onGet && (
           <button type="button" className="btn primary" disabled={busy} onClick={() => onGet(toGet)}>
             {busy ? t("setup.getting") : t("setup.get")}

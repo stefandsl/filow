@@ -241,7 +241,9 @@ contextBridge.exposeInMainWorld("filow", {
     useInterface: (address) => ipcRenderer.invoke("net:useInterface", address),
   },
   /** Local AI setup: hardware scan + recommendation, unattended Ollama install with progress. */
+  editKeys: () => ipcRenderer.invoke("setup:editKeys"),
   setupDownloads: {
+    quote: names => ipcRenderer.invoke("setup:quote", names),
     status: () => ipcRenderer.invoke("setup:status"),
     retry: () => ipcRenderer.invoke("setup:retry"),
     start: names => ipcRenderer.invoke("setup:start", names),

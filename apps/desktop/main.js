@@ -646,11 +646,18 @@ function wireScreenSense() {
   wireModels();
   appHandle("setup:status", event => event.sender === mainWin?.webContents ? setupProgress : null);
   appHandle("setup:retry", event => {
-    if (event.sender === mainWin?.webContents && settings.setupQueue) void resumeSetup();
+    if (event.sender === mainWin?.webContents && settings.setupQueue) void resumeSetup(true);
+  });
+  appHandle("setup:quote", async (event, names) => {
+    if (event.sender !== mainWin?.webContents || !validSetupNames(names)) throw Error("Denied");
+    return setupDownloads.totalBytes(await setupItems(names));
+  });
+  appHandle("setup:editKeys", event => {
+    if (event.sender !== mainWin?.webContents) throw Error("Denied");
+    shell.showItemInFolder(envFile);
   });
   appHandle("setup:start", async (event, names) => {
-    if (event.sender !== mainWin?.webContents || offline || !Array.isArray(names) || !names.length ||
-        !names.every(n => n === CLEANUP_MODEL || n === "nemotron-streaming" || Object.hasOwn(localAi.CATALOG, n) && localAi.CATALOG[n].ollama)) throw Error("Denied");
+    if (event.sender !== mainWin?.webContents || !validSetupNames(names)) throw Error("Denied");
     if (settings.setupQueue || preparingSetup) return false;
     preparingSetup = true;
     try {
@@ -1839,7 +1846,12 @@ function showSetupProgress(state) {
 }
 let setupProgress = null, setupRunning = false, preparingSetup = false;
 
-async function setupItems(names, running) {
+function validSetupNames(names) {
+  return Array.isArray(names) && names.length > 0 && names.every(n => typeof n === "string" &&
+    (n === CLEANUP_MODEL || n === "nemotron-streaming" || Object.hasOwn(localAi.CATALOG, n) && localAi.CATALOG[n].ollama));
+}
+
+async function setupItems(names, running, live = false) {
   const catalog = localAi.CATALOG;
   const needsRuntime = names.some(n => catalog[n]?.ollama);
   const modelsDir = process.env.OLLAMA_MODELS || path.join(os.homedir(), ".ollama", "models");
@@ -1847,7 +1859,8 @@ async function setupItems(names, running) {
   return setupDownloads.quoteSetup(names, {
     catalog, speechBytes: sttStatus().downloadBytes, cleanupBytes: require("./s1-runtime").MODEL.bytes,
     installerUrl: needsInstaller && localAi.OLLAMA_DOWNLOADS[process.platform],
-    request: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(12000) }),
+    platform: process.platform,
+    request: live ? (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(12000) }) : null,
     hasBlob: (digest, size) => {
       try { return fs.statSync(path.join(modelsDir, "blobs", digest.replace(":", "-"))).size === size; }
       catch { return false; }
@@ -1856,40 +1869,66 @@ async function setupItems(names, running) {
 }
 
 async function transferSetupItem(item, progress) {
-  if (offline) throw Error("offline");
+  if (offline) throw Object.assign(Error("offline"), { key: "offline.downloadDisabled" });
   activeTransfer = { name: item.name, progress };
   if (item.name === "nemotron-streaming") {
     if (sttStatus().model === "ready") return;
-    await sttDownload();
-    if (sttStatus().model !== "ready") throw Error("speech download interrupted");
+    await sttDownload().catch(error => { throw Object.assign(error, { key: sttJob?.errorKey || "speech.downloadFailed" }); });
+    if (sttStatus().model !== "ready") throw Object.assign(Error("speech download interrupted"), { key: sttJob?.errorKey || "speech.downloadFailed" });
   } else if (item.name === CLEANUP_MODEL) {
     if (!await s1Runtime().fetchModel()) throw Error("cleanup download interrupted");
     delete settings.cleanupModelWanted;
   } else {
     if (item.name !== "ollama-installer" && !(Object.hasOwn(localAi.CATALOG, item.name) && localAi.CATALOG[item.name].ollama)) throw Error("Invalid setup item");
     await startOllamaInstall({ resume: true });
-    if (localAiState.state !== "ready") throw Error("Ollama unavailable");
+    if (localAiState.state !== "ready") {
+      const { state, code, command } = localAiState;
+      throw Object.assign(Error("Ollama unavailable"), { runtime: { state, code, command } });
+    }
     if (item.name === "ollama-installer") return;
-    const secret = process.env.ACCESS_PASSWORD;
-    const token = secret && require("./vendor/setup-auth").mintEngineToken(secret, "desktop-setup", 60000);
-    const response = await fetch(APP_URL + "/api/local/pull", {
-      method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
-      body: JSON.stringify({ name: item.name }), redirect: "error",
+    const response = await setupDownloads.waitForPull(async () => {
+      if (offline) throw Object.assign(Error("offline"), { key: "offline.downloadDisabled" });
+      const secret = process.env.ACCESS_PASSWORD;
+      const token = secret && require("./vendor/setup-auth").mintEngineToken(secret, "desktop-setup", 60000);
+      return fetch(APP_URL + "/api/local/pull", {
+        method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+        body: JSON.stringify({ name: item.name }), redirect: "error",
+      });
     });
     await setupDownloads.pullModel(response, progress, item.missing);
   }
 }
 
-async function resumeSetup() {
+async function resumeSetup(retry = false) {
   const queue = settings.setupQueue;
   if (setupRunning || !queue) return;
+  if (queue.failure && !retry) { showSetupProgress(queue.failure); return; }
+  delete queue.failure;
   setupRunning = true;
   try {
+    if (!queue.items) {
+      queue.items = await setupItems(queue.names);
+      delete queue.names;
+      saveSettings();
+    }
+    if (!queue.next && !queue.checked && !offline) {
+      // Use current registry sizes if tags or installer assets have changed since this build.
+      // The packaged quote stays usable behind a proxy that refuses metadata requests.
+      showSetupProgress({ name: queue.items[0]?.name, percent: 0, loaded: 0, total: setupDownloads.totalBytes(queue.items), seconds: null });
+      try {
+        const names = queue.items.map(item => item.name).filter(name => name !== "ollama-installer");
+        queue.items = await setupItems(names, !queue.items.some(item => item.name === "ollama-installer"), true);
+        queue.checked = true;
+      } catch { /* The transfer reports its own result. */ }
+    }
     await setupDownloads.runQueue(queue, transferSetupItem, () => saveSettings(), showSetupProgress);
     delete settings.setupQueue;
     saveSettings();
   } catch (error) {
-    showSetupProgress({ ...setupProgress, failed: true });
+    queue.failure = { name: queue.names?.[0] || queue.items?.[queue.next]?.name, loaded: 0, percent: 0, total: 0, seconds: null, ...setupProgress,
+      failed: true, errorKey: error.key || "setup.itemFailed", runtime: error.runtime };
+    showSetupProgress(queue.failure);
+    saveSettings();
     logLine(`setup download stopped: ${error.message}`);
   } finally { activeTransfer = null; setupRunning = false; }
 }
@@ -1935,7 +1974,7 @@ function sttDownload(use = "tracking") {
         sttStops += 1;
         logLine(`stt model ${s.model || key}: download stopped by the user, nothing kept on disk`);
       } else {
-        sttJob = { key, state: s.state, pct: s.pct, error: s.state === "error" ? sharedText(s.errorKey, menuLang()) : "" };
+        sttJob = { key, state: s.state, pct: s.pct, errorKey: s.errorKey, error: s.state === "error" ? sharedText(s.errorKey, menuLang()) : "" };
         logLine(`stt model ${s.model || key}: ${s.state}${s.pct ? ` ${s.pct}%` : ""}${s.message ? ` ${s.message}` : ""}${s.error ? ` ${s.error}` : ""}`);
       }
       sttBroadcast("stt:status", sttStatus());
@@ -2122,6 +2161,7 @@ async function offerLocalAi() {
   const info = await localAiInfo();
   const rec = withCleanup(info.recommended, s1Runtime().status(), localAi.CATALOG);
   if (!rec.models.length) return null;
+  const bytes = setupDownloads.totalBytes(await setupItems(rec.models));
   const tx = (key, vars) => sharedText(`shell.localAi.${key}`, menuLang(), vars);
   const machine = [tx("machine", { ram: info.ramGb }), info.gpu, info.freeGb >= 0 ? tx("free", { gb: info.freeGb }) : ""].filter(Boolean).join(" · ");
   const recommended = [tx("recommended", { models: rec.models.map((n) => sharedText(`catalog.${n}`, menuLang())).join(", ") }), rec.ollama ? tx("ollama") : ""].filter(Boolean).join("\n");
@@ -2130,7 +2170,7 @@ async function offerLocalAi() {
   const options = {
     type: "question",
     title: tx("title"),
-    message: tx("message", { device: tx(info.platform === "darwin" ? "mac" : "pc"), gb: rec.downloadGb }),
+    message: tx("message", { device: tx(info.platform === "darwin" ? "mac" : "pc"), gb: Math.round(bytes / 1e8) / 10 }),
     detail: [machine, recommended, tx("after")].join("\n\n"),
     buttons: [tx("install"), tx("later")],
     defaultId: 0,
@@ -2556,6 +2596,7 @@ function buildMenu(win) {
             { label: mt("customHost"), enabled: false },
           ],
         },
+        ...(process.platform === "win32" && !privateLaunch ? [{ label: mt("firewall"), click: () => void allowFirewall() }] : []),
         ...(!privateLaunch ? [settings.pptInstalled
           ? { label: mt("pptRemove"), click: () => void uninstallPowerPointAddin(win) }
           : { label: mt("pptInstall"), click: () => void installPowerPointAddin(win) }] : []),
@@ -2648,8 +2689,6 @@ async function main() {
   const pagePermissions = require("./page-permissions").createPagePermissions({ isAppPage, filePages: [welcomeUrl], permitted: permissionFor });
   session.defaultSession.setPermissionRequestHandler(pagePermissions.request);
   session.defaultSession.setPermissionCheckHandler(pagePermissions.check);
-  /** What the user accepted in the first-run setup (the welcome's step, or the dialog after it): models to fetch. */
-  let choices = null;
   let dailyRetention;
   try {
     seed(scriptFile, "script.md");
@@ -2886,21 +2925,24 @@ async function main() {
   }
   guardNavigation(win);
 
+  await loadFirstPage(win);
+}
+
+async function loadFirstPage(win) {
   try {
     stage("waiting for servers");
     await waitFor(APP_URL + "/api/stt/status");
     if (!process.env.FILOW_SESSION_URL) await waitFor(`http://127.0.0.1:${SESSION_PORT}/health`);
     stage("servers answering");
-    if (!choices && !settings.localAiOffered) choices = await offerLocalAi();
-    if (!settings.localAiOffered) settings.localAiOffered = true;
+    const choices = settings.localAiOffered ? null : await offerLocalAi();
+    settings.localAiOffered = true;
     if (choices && !settings.setupQueue) {
-      const items = await setupItems(choices.models);
-      settings.setupQueue = { items, next: 0 };
+      settings.setupQueue = { names: choices.models, next: 0 };
     }
     saveSettings();
     if (settings.setupQueue) void resumeSetup();
     else startOllamaIfWanted("Filow opened");
-    if (settings.cleanupModelWanted && !settings.setupQueue?.items.some(i => i.name === CLEANUP_MODEL)) wantCleanupModel("still pending");
+    if (settings.cleanupModelWanted && !settings.setupQueue?.items?.some(i => i.name === CLEANUP_MODEL) && !settings.setupQueue?.names?.includes(CLEANUP_MODEL)) wantCleanupModel("still pending");
     if (settings.punctuationModelWanted) wantPunctuationModel("still pending");
     const browserModels = choices?.models.filter(n => n === "whisper-base" || n === "whisper-small");
     const { page, saveNext } = require("./tour").launchPage({ models: browserModels }, settings.practicePending, settings.practiceNext);

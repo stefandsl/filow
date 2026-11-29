@@ -26,10 +26,12 @@ export type DailyBridge = {
   onSpeech(fn: (message: DailySpeech) => void): () => void;
   control(action: string, payload?: Record<string, unknown>): Promise<DailyView>;
 };
-export type SetupDownloadStatus = { name: string; percent: number; loaded: number; total: number; seconds: number | null; failed?: boolean };
+export type SetupDownloadStatus = { name: string; percent: number; loaded: number; total: number; seconds: number | null; failed?: boolean; errorKey?: import("@filow/core").I18nKey; runtime?: Pick<LocalAiStatus, "state" | "code" | "command"> };
 
 export type DesktopBridge = {
+  editKeys?: () => Promise<void>;
   setupDownloads?: {
+    quote(names: string[]): Promise<number>;
     status(): Promise<SetupDownloadStatus | null>;
     retry(): Promise<void>;
     start(names: string[]): Promise<boolean>;

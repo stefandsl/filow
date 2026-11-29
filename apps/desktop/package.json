@@ -111,6 +111,7 @@
       "welcome-preload.js",
       "welcome-setup.js",
       "setup-downloads.js",
+      "setup-sizes.json",
       "ui-preferences.js",
       "vendor/*.css",
       "okfilow.js",

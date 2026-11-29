@@ -9,7 +9,7 @@ size and licence notice; listening makes no network requests. After detection,
 the ordinary question retains its existing provider and outbound consent rules.
 See [wake-word evidence](okfilow/WAKE-WORD.md).
 
-Last updated: 22 November 2026. This text describes what the Filow app really does, checked against
+Last updated: 29 November 2026. This text describes what the Filow app really does, checked against
 its code (the full technical list is docs/okfilow/OUTBOUND.md in Filow's source code). It is also
 available in Italian: set Filow's language to Italian.
 
@@ -109,7 +109,7 @@ OK Filow's settings. Cloud features use your own account with that company.
 | Script from slides (PowerPoint add-in, browser extension) | slide text and pictures | OpenRouter, then the model's maker. These two do not show the notice yet, so their cloud requests are refused and only their local mode works |
 | Model check in Settings (no notice: nothing of yours is in it) | a fixed sample request, to see which cloud model answers | OpenRouter, then the model's maker |
 | Report a problem, "Open an issue on GitHub" (the notice is next to the button, every time; nothing is sent before your click) | what you wrote, the Filow version, your system and the end of the last take's log and of the start-up log, masked as described above | GitHub, in your own browser; once you post the issue, anyone (issues are public) |
-| Online setup size check when Filow prepares the welcome offer or a requested setup | model names and requests for installer size | registry.ollama.ai for model manifests, ollama.com and its GitHub download host for the installer |
+| Online setup size check after you accept a setup download | model names and requests for installer size | registry.ollama.ai for model manifests, ollama.com and its GitHub download host for the installer |
 | Downloads (speech models, Ollama, the link tool, updates) | no content of yours, only the request | github.com, ollama.com and the model hosts named in the download window |
 | Spelling check in text boxes, on Linux only | no content of yours: the window's built-in spelling checker may download its dictionary | Google, which hosts the dictionaries for Chromium (not yet checked on a Linux desktop) |
 | FreeLLMAPI, when you chose it (OK Filow answers, take tracking, script writing and translation) | the same content as the cloud feature it replaces: your question and pictures of your screens, the words you spoke (masked as above), your script or slides | your own FreeLLMAPI router, then a free AI provider the router picks for each request |

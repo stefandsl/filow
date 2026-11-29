@@ -323,6 +323,10 @@ try {
   if (flag("check-setup")) {
     let state = await main.evaluate("window.filow.setupDownloads.status()");
     const queue = () => JSON.parse(fs.readFileSync(path.join(profile, "settings.json"), "utf8")).setupQueue;
+    for (const until = Date.now() + 60000; !state?.loaded && !state?.failed && queue() && Date.now() < until;) {
+      await sleep(250);
+      state = await main.evaluate("window.filow.setupDownloads.status()");
+    }
     const plan = queue();
 
     const accepted = log().split("\n").filter(line => line.includes("welcome: speech setup accepted"));
@@ -340,6 +344,26 @@ try {
       await main.evaluate(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}`);
       await sleep(200);
       await main.shot(`setup-progress-${theme}`);
+    }
+    await main.evaluate('location.assign("/settings/local"); true');
+    const controls = `(() => {
+      const picker = document.querySelector("#setup");
+      const router = [...document.querySelectorAll('input[name="provider"]')].find(el => el.parentElement.textContent.includes("OpenRouter"));
+      const total = picker?.querySelector("[data-setup-bytes]");
+      if (!picker || !router || !total) return null;
+      router.closest("details").open = true;
+      router.click();
+      return { bytes: Number(total.dataset.setupBytes), disabled: picker.querySelector("button.primary")?.disabled };
+    })()`;
+    let settings;
+    for (let i = 0; i < 60 && !settings; i++) {
+      await sleep(300);
+      settings = await main.evaluate(controls).catch(() => null);
+    }
+    const keyAction = await main.evaluate('!!document.querySelector("[data-key-help] button")');
+    report.setup.settings = { ...settings, keyAction };
+    if (!settings?.disabled || !keyAction || settings.bytes !== state?.total) {
+      report.problems.push("Settings group progress, byte quote or key setup action missing");
     }
     while (!report.problems.length && queue()) {
       await sleep(2000);

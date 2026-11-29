@@ -166,7 +166,7 @@ describe("S1-mini: one name and one size everywhere", () => {
     expect(/return \{\s*firstRun,\s*askSetup: firstRun && !settings\.localAiOffered\b/.test(main)).toBe(true);
     expect(/function dropInstallerChoices\(\) \{\s*try \{\s*fs\.rmSync\(path\.join\(userData, "install-choices\.json"\), \{ force: true \}\);/.test(main)).toBe(true);
     expect(/loadSettings\(\);[\s\S]{0,300}dropInstallerChoices\(\);/.test(main)).toBe(true);
-    expect(main.includes("if (!choices && !settings.localAiOffered) choices = await offerLocalAi();")).toBe(true);
+    expect(main.includes("const choices = settings.localAiOffered ? null : await offerLocalAi();")).toBe(true);
   });
   it("five languages name it exactly and state the size where it is offered", () => {
     for (const lang of LANGS) {

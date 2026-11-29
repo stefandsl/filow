@@ -29,14 +29,18 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     static getAllWindows() { return []; }
     webContents = Object.assign(new EventEmitter(), { send: vi.fn(), setWindowOpenHandler: vi.fn() });
     loaded: unknown[] = [];
+    show = vi.fn();
+    loadURL = vi.fn();
+    setContentProtection() {}
     constructor(public options: unknown) { super(); windows.push(this); }
     loadFile(file: string, options: unknown) { this.loaded.push([file, options]); return Promise.resolve(); }
-    setMenuBarVisibility() {} isDestroyed() { return false; } isMinimized() { return false; } show() {} focus() {} restore() {} close() {}
+    setMenuBarVisibility() {} isDestroyed() { return false; } isMinimized() { return false; } focus() {} restore() {} close() {}
   }
   let requestFilter!: (details: { url: string }, cb: (r: unknown) => void) => void;
   const outbound = vi.fn(() => { throw new Error("fake network boundary: no bytes sent"); });
   const menu = vi.fn();
   const quitAndInstall = vi.fn(), updaterLoad = vi.fn(), clearDownloadedCache = vi.fn(async () => {});
+  const showItemInFolder = vi.fn();
   const openExternal = vi.fn(async () => {}), checkForUpdates = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
   const registerShortcut = vi.fn(() => true);
   const writeText = vi.fn(), showMessageBox = vi.fn(async () => ({ response: 0 }));
@@ -45,7 +49,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
   const modules: Record<string, any> = {
     electron: {
       crashReporter: { start() {} },
-      app: { isPackaged: true, getPath: (name: string) => {
+      app: { isPackaged: true, once() {}, getPath: (name: string) => {
           if (name === "appData" && env.FILOW_USER_DATA_DIR) throw Error("unexpected roaming lookup");
           return "G:/fake";
         }, setPath: (name: string, value: string) => { calls.push(`setPath ${name} ${value}`); },
@@ -53,8 +57,8 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
         requestSingleInstanceLock: () => { calls.push("lock"); return !lockHeld; }, exit: appExit, quit: appQuit,
         whenReady, getLocale: () => "en", getVersion: () => "test", getGPUInfo: async () => ({}), commandLine: { appendSwitch: (...a: string[]) => { calls.push(`switch ${a.join(" ")}`); } } },
       ipcMain: { on: (channel: string, fn: (event: unknown, ...args: unknown[]) => void) => { ipcListeners[channel] = fn; }, handle: (channel: string, fn: (event: unknown, ...args: unknown[]) => unknown) => { ipcHandlers[channel] = fn; } }, BrowserWindow: FakeBrowserWindow,
-      session: { defaultSession: { setDisplayMediaRequestHandler() {}, webRequest: { onBeforeRequest: (_filter: unknown, cb: typeof requestFilter) => { requestFilter = cb; } } } },
-      shell: { openExternal }, dialog: { showMessageBox }, clipboard: { writeText }, globalShortcut: { register: registerShortcut, unregisterAll() {} },
+      session: { defaultSession: { setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, setDisplayMediaRequestHandler() {}, webRequest: { onBeforeRequest: (_filter: unknown, cb: typeof requestFilter) => { requestFilter = cb; } } } },
+      shell: { openExternal, showItemInFolder }, dialog: { showMessageBox }, clipboard: { writeText }, globalShortcut: { register: registerShortcut, unregisterAll() {} },
       Menu: { buildFromTemplate: (template: unknown) => template, setApplicationMenu: menu },
       Notification: class { static isSupported() { return true; } on() {} show() { notificationShow(); } },
       net: { isOnline: () => true }, nativeTheme: { shouldUseDarkColors: true },
@@ -65,6 +69,11 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     "node:http": { get: () => { const req = new EventEmitter(); queueMicrotask(() => req.emit("error", new Error("Ollama absent"))); return req; } },
     "node:https": { get: outbound }, "node:crypto": {}, "node:net": {}, "node:child_process": childProcess,
     "node:worker_threads": {}, "node:events": EventEmitter,
+    "./day-by-day-store": { startDailyRetention: () => ({ stop() {} }) },
+    "./day-by-day": { wireDaily() {} },
+    "./page-permissions": { createPagePermissions: () => ({}) },
+    "./ports": { takenPorts: async () => [] },
+    "./account": { createAccount: () => ({}), buildAccountOrigin: () => "", signalledFetch: () => outbound },
     "./setup-downloads": createRequire(import.meta.url)("./setup-downloads.js"),
     "./stt-download": { idleTimeout: () => ({ stop() {} }), retryDownload: (operation: () => unknown) => operation() },
     "./integrity": { sha256File: async () => "" },
@@ -99,7 +108,16 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
   modules["./env-defaults.js"] = createRequire(import.meta.url)("./env-defaults.js");
   modules["./dictation-core"] = createRequire(import.meta.url)("./dictation-core.js");
   const api = runInNewContext(readFileSync(new URL("./main.js", import.meta.url), "utf8") + `
-    ;({ registerPptManifest, migrateLegacyProfile, serverHost, firewallStatus, applyOffline, loadSettings, wireScreenSense, loadEnv, aliasLegacyEnv, sttDownload, sttDownloadForTalk, sttStatus, startOllamaInstall, localAiStatus: () => localAiState, reportProblem, openAbout: view => about().open(view), checkForUpdates,
+    ;({ launchFirstRun: async fail => {
+        // Keep main(), its dialogs and the setup choice live. Stub OS, server and profile effects.
+        settings.welcomeCompleted = true; freeLlmSettings = { apply() {} };
+        killStaleTunnels = installCsp = seed = loadEnv = loadSecrets = loadSettings = startServers = () => {};
+        showSplash = async () => {}; closeSplash = splashStatus = startSlideShowWatch = startOkFilow = () => {};
+        waitFor = async () => {}; failStartup = fail;
+        setTimeout = (fn, delay) => { if (delay !== STARTUP_WATCHDOG_MS) fn(); };
+        await main();
+      },
+       resumeSetup, registerPptManifest, migrateLegacyProfile, serverHost, firewallStatus, applyOffline, loadSettings, wireScreenSense, loadEnv, aliasLegacyEnv, sttDownload, sttDownloadForTalk, sttStatus, startOllamaInstall, localAiStatus: () => localAiState, reportProblem, openAbout: view => about().open(view), checkForUpdates,
        startupOffline: () => applyOffline(null), tunnels, stopTunnels, setRemoteShare, linkForPairing, dropInstallerChoices, setLog: text => { lastTakeLog = text; },
        setTakeLive, loadUpdater, installUpdate, setUpdateState, setMainWin: (win, shown = false) => { mainWin = win; mainWasShown = shown; }, setLang: lang => { settings.lang = lang; },
        guardNavigation, endTakeWithPage, APP_URL, publicSession: () => currentSession, setSlideShowRunning: running => { slideShow = { ...slideShow, running }; },
@@ -113,9 +131,9 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
       return modules[id];
     },
     __dirname: "G:/fake", process: { env, platform, execPath: "D:/private/Filow.exe", arch: "x64", resourcesPath: "G:/fake", versions: {}, on() {}, exit: processExit },
-    URL, URLSearchParams, console, setTimeout, clearTimeout, setInterval: () => ({ unref() {} }), clearInterval, AbortController,
+    URL, URLSearchParams, performance, fetch: outbound, AbortSignal, console, setTimeout, clearTimeout, setInterval: () => ({ unref() {} }), clearInterval, AbortController,
   });
-  return { api, env, menu, quitAndInstall, updaterLoad, clearDownloadedCache, registerShortcut, outbound, openExternal, checkForUpdates, writeText, showMessageBox, updaterHandlers, notificationShow, writeFileSync, renameSync, appendFileSync, rmSync, fsReads: fsRead,
+  return { api, env, menu, showItemInFolder, quitAndInstall, updaterLoad, clearDownloadedCache, registerShortcut, outbound, openExternal, checkForUpdates, writeText, showMessageBox, updaterHandlers, notificationShow, writeFileSync, renameSync, appendFileSync, rmSync, fsReads: fsRead,
     calls, appHandlers, appExit, appQuit, processExit, whenReady, windows, asked, catalog: Object.keys(modules["./localai"].CATALOG),
     ipc: async (channel: string, win: { webContents: unknown }, ...args: unknown[]) => ipcHandlers[channel]({ sender: win.webContents }, ...args),
     ipcHandlers, ipcListeners,
@@ -590,7 +608,7 @@ describe("windows stay on Filow's own pages", () => {
 // core parity test covers it in every language. main.js keeps no table of its own, and every key it
 // names exists (sharedText falls back to the bare key, which would show "menu.x" in the menu).
 describe("desktop shell texts", () => {
-  const source = readFileSync(new URL("./main.js", import.meta.url), "utf8");
+  const source = readFileSync(new URL("./main.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const en = DICTIONARIES.en as Record<string, string>;
   it("keeps no language table of its own", () => {
     expect(source.match(/^\s*(?:it|en|ru|ro|ja):\s*\{/gm) ?? [], "move the text into packages/core/src/i18n").toEqual([]);
@@ -675,7 +693,7 @@ describe("desktop shell dialogs", () => {
     expect(f.showMessageBox).toHaveBeenCalledWith(null, expect.objectContaining({ message: "Gli aggiornamenti funzionano solo nell'app installata." }));
   });
   it("holds no hard-coded sentence in any dialog call", () => {
-    const source = readFileSync(new URL("./main.js", import.meta.url), "utf8");
+    const source = readFileSync(new URL("./main.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     // The startup failure box is left alone: it can fire before the settings (and so the language) are read.
     const allowed = new Set(["Filow failed to start"]);
     const sentences: string[] = [];
@@ -695,6 +713,43 @@ describe("desktop shell dialogs", () => {
 // Review T3 finding 7: reverting the first-run dialog changes failed no test. Finding 8: the welcome's
 // speech-setup answer is kept on disk until offerLocalAi() uses it.
 describe("first-run dialogs after the welcome", () => {
+  it.each([false, true])("loads the first page with registry unavailable (welcome answered: %s)", async answered => {
+    const f = fixture();
+    f.api.setLocalAiHardware({ ramGb: 16, cores: 8, freeGb: 100, gpuKind: "none", recommended: { models: ["gemma4:e2b"], ollama: true, downloadGb: 4.3 } });
+    if (answered) f.api.patchSettings({ welcomeSetupAnswer: { choice: { models: ["gemma4:e2b"], ollama: true } } });
+    const fail = vi.fn();
+    await f.api.launchFirstRun(fail);
+    expect(fail).not.toHaveBeenCalled();
+    expect(f.windows.at(-1).loadURL).toHaveBeenCalledOnce();
+    expect(f.windows.at(-1).show).toHaveBeenCalledOnce();
+    expect(f.showMessageBox).toHaveBeenCalledTimes(answered ? 0 : 1);
+  });
+
+  it("keeps the saved failure on reopen and retries from the group download control", async () => {
+    const f = fixture();
+    const frame = { url: f.api.APP_URL };
+    const win = { webContents: { mainFrame: frame, isDestroyed: () => false, send: vi.fn() }, isDestroyed: () => false };
+    const event = { sender: win.webContents, senderFrame: frame };
+    f.api.setMainWin(win);
+    f.api.wireScreenSense();
+    await f.ipcHandlers["setup:editKeys"](event);
+    expect(f.showItemInFolder).toHaveBeenCalledWith(path.join("G:/fake", ".env"));
+    const names = ["nemotron-streaming", "s1-mini"];
+    const size = await f.ipcHandlers["setup:quote"](event, names);
+    expect(size).toBeGreaterThan(484219808);
+    expect(f.outbound).not.toHaveBeenCalled();
+    const failure = { name: names[0], percent: 0, loaded: 0, total: size, seconds: null, failed: true, errorKey: "speech.verifyFailed" };
+    f.api.patchSettings({ setupQueue: { items: [{ name: names[0], bytes: size }], next: 0, failure } });
+    await f.api.resumeSetup();
+    expect(f.ipcHandlers["setup:status"](event)).toEqual(failure);
+    expect(await f.ipcHandlers["setup:start"](event, names)).toBe(false);
+    f.api.applyOffline(null, true);
+    await f.ipcHandlers["setup:retry"](event);
+    await vi.waitFor(() => expect(f.ipcHandlers["setup:status"](event)).toMatchObject({
+      name: names[0], failed: true, errorKey: "offline.downloadDisabled",
+    }));
+  });
+
   it("the welcome answered the speech setup: offerLocalAi asks nothing and returns that answer", async () => {
     const f = fixture();
     Object.assign(f.api.welcomeSetup, { shown: true, choice: { models: ["clef-flash"], ollama: true } });
@@ -736,6 +791,20 @@ describe("welcome setup step, main process", () => {
     for (let i = 0; i < 50 && !offer; i++) await tick();
     expect(offer).toMatchObject({ ask: true, device: "pc" });
   });
+  it("offers the installed catalog offline from the registry and sends nothing on decline", async () => {
+    const f = fixture();
+    f.api.setLocalAiHardware({ ramGb: 8, cores: 2, freeGb: 100, gpuKind: "none",
+      recommended: { models: ["nemotron-streaming", "lfm3-vl", "gemma4:e2b"], ollama: true, downloadGb: 6.3 } });
+    f.api.setWelcomeWin({ show() {} });
+    f.api.onWelcomeReady();
+    const offer = await f.api.welcomeOfferForStep();
+    expect(offer.ask).toBe(true);
+    expect(offer.bytes).toBeGreaterThan(6e9);
+    f.api.chooseWelcomeSetup(false);
+    expect(f.outbound).not.toHaveBeenCalled();
+    expect(f.api.settings().setupQueue).toBeUndefined();
+  });
+
   it("the answer is written to settings.json at once (survives a quit before the server check)", async () => {
     const f = fixture();
     f.api.setWelcomeWin({ show() {} });
@@ -785,7 +854,7 @@ describe("welcome setup step, main process", () => {
 // the overlay were #08090b / #f7f7f5 under pages that are #121212 / #f6f7f9.
 describe("window background colours", () => {
   it("are the page background of the theme tokens, in every window and both themes", () => {
-    const source = readFileSync(new URL("./main.js", import.meta.url), "utf8");
+    const source = readFileSync(new URL("./main.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const tokens = readFileSync(new URL("../web/app/theme-tokens.css", import.meta.url), "utf8");
     const bg = (css: string) => /--bg:\s*(#[0-9a-f]{6})/i.exec(css)?.[1].toLowerCase();
     const want = { dark: bg(tokens), light: bg(tokens.slice(tokens.indexOf(':root[data-theme="light"]'))) };

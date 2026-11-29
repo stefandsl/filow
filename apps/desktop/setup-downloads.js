@@ -1,24 +1,31 @@
 // The offer and the transfer queue use the same ordered list and byte counts.
+const pins = require("./setup-sizes.json");
 const totalBytes = items => items.reduce((sum, item) => sum + item.bytes, 0);
 
-async function quoteSetup(names, { catalog, speechBytes, cleanupBytes, installerUrl, request, hasBlob }) {
+async function quoteSetup(names, { catalog, speechBytes, cleanupBytes, installerUrl, platform, request, hasBlob }) {
   const items = [];
   const counted = new Set();
   if (installerUrl && names.some(name => catalog[name]?.ollama)) {
-    const response = await request(installerUrl, { method: "HEAD" });
-    const bytes = Number(response.headers.get("content-length"));
-    if (!response.ok || !Number.isSafeInteger(bytes) || bytes <= 0) throw Error("Ollama installer size unavailable");
+    let bytes = pins.installers[platform];
+    if (request) {
+      const response = await request(installerUrl, { method: "HEAD" });
+      bytes = Number(response.headers.get("content-length"));
+      if (!response.ok || !Number.isSafeInteger(bytes) || bytes <= 0) throw Error("Ollama installer size unavailable");
+    }
     items.push({ name: "ollama-installer", bytes });
   }
   for (const name of new Set(names)) {
     if (name === "nemotron-streaming") items.push({ name, bytes: speechBytes });
     else if (name === "s1-mini") items.push({ name, bytes: cleanupBytes });
     else if (catalog[name]?.ollama) {
-      const [model, tag = "latest"] = name.split(":");
-      const res = await request(`https://registry.ollama.ai/v2/library/${model}/manifests/${tag}`);
-      if (!res.ok) throw Error("Ollama manifest unavailable");
-      const manifest = await res.json();
-      const blobs = [...manifest.layers, manifest.config];
+      let blobs = pins.models[name];
+      if (request) {
+        const [model, tag = "latest"] = name.split(":");
+        const res = await request(`https://registry.ollama.ai/v2/library/${model}/manifests/${tag}`);
+        if (!res.ok) throw Error("Ollama manifest unavailable");
+        const manifest = await res.json();
+        blobs = [...manifest.layers, manifest.config];
+      }
       let bytes = 0;
       const missing = [];
       for (const { digest, size } of blobs) {
@@ -48,7 +55,7 @@ async function runQueue(queue, transfer, checkpoint, report, now = Date.now) {
       if (received > 0 && !firstSample) firstSample = { loaded, time };
       // The first chunk includes connection startup and may include a resumed part.
       const elapsed = firstSample ? time - firstSample.time : 0;
-      const rate = elapsed >= 1000 ? (loaded - firstSample.loaded) / elapsed : 0;
+      const rate = elapsed >= 1000 && (elapsed >= 5000 || loaded - firstSample.loaded >= 1e6) ? (loaded - firstSample.loaded) / elapsed : 0;
       report({ name: item.name, loaded, total, percent: Math.min(99, Math.floor(loaded * 100 / (total || 1))),
         seconds: rate > 0 ? Math.ceil((total - loaded) / rate / 1000) : null });
     };
@@ -59,6 +66,15 @@ async function runQueue(queue, transfer, checkpoint, report, now = Date.now) {
     checkpoint();
   }
   report(null);
+}
+
+async function waitForPull(request, wait = () => new Promise(resolve => setTimeout(resolve, 3000))) {
+  for (;;) {
+    const response = await request();
+    if (response.status !== 409) return response;
+    await response.body?.cancel();
+    await wait();
+  }
 }
 
 async function pullModel(response, progress, missing) {
@@ -85,4 +101,4 @@ async function pullModel(response, progress, missing) {
   if (!success) throw Error("Model download interrupted");
 }
 
-module.exports = { quoteSetup, totalBytes, runQueue, pullModel };
+module.exports = { quoteSetup, totalBytes, runQueue, pullModel, waitForPull };

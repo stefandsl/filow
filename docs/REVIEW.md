@@ -414,3 +414,12 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R459 (2026-11-29, X-19-6): Check combined progress in the packaged main window during an actual transfer. Check that the percentage, transferred size and time remaining have visible spacing in both themes.
 - R460 (2026-11-29, X-19-6): Estimate remaining transfer time from two byte samples for the active file. Check that connection startup and bytes resumed from disk do not generate an ETA from the first chunk.
 - R461 (2026-11-29, X-19-6): Keep a measured Windows Git recovery timeout local to the checkout fixture. Check all five interrupted states in the full suite.
+- R462 (2026-11-29, X-19-6): Let the first page open while an accepted legacy setup prepares its downloads. Check a native acceptance and a saved welcome answer with the registry unreachable.
+- R463 (2026-11-29, X-19-6): Compute the welcome and Settings offers from packaged asset sizes before requesting external metadata. Check both offers with outbound requests counted before acceptance.
+- R464 (2026-11-29, X-19-6): Persist the failed setup item with its translated cause until an explicit retry. Check speech verification, offline mode and a failed model download after reopening.
+- R465 (2026-11-29, X-19-6): Keep the group download control actionable after failure and disable duplicate starts during transfer. Check Settings Retry against an existing queue and a busy pull.
+- R466 (2026-11-29, X-19-6): Give a user who selects a cloud provider without credentials a localized action to locate its configuration. Check the missing-key prompt and cloud start help in each language.
+- R467 (2026-11-29, X-19-6): Format setup progress in the UI language and suppress ETA values from insufficient samples or beyond a day. Check a slow first megabyte and multi-hour transfers across all languages.
+- R468 (2026-11-29, X-19-6): Use the same byte quote for the active tier in Settings and onboarding, including optional cleanup and the runtime installer. Check all tiers and toggle cleanup.
+- R469 (2026-11-29, X-19-6): Exercise first-page startup with Windows integration available. Check native dialog counts without a key, add-in registration or firewall rule after the welcome.
+- R470 (2026-11-29, X-19-6): Keep both branches’ checks and assign unique review rule numbers when rebasing concurrent fixes. Check the combined welcome bundle and the appended rule sequence.

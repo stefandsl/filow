@@ -12,7 +12,7 @@ effettua richieste di rete. Dopo il riconoscimento, la domanda ordinaria conserv
 le regole del fornitore e del consenso all'invio già previste.
 Vedi [prove della parola di attivazione](okfilow/WAKE-WORD.md).
 
-Ultimo aggiornamento: 22 novembre 2026. Questo testo descrive quello che l'app Filow fa davvero,
+Ultimo aggiornamento: 29 novembre 2026. Questo testo descrive quello che l'app Filow fa davvero,
 verificato sul suo codice (l'elenco tecnico completo è docs/okfilow/OUTBOUND.md nel codice sorgente di
 Filow). È disponibile anche in inglese: imposta la lingua di Filow sull'inglese.
 
@@ -115,7 +115,7 @@ sì nelle impostazioni di OK Filow. Le funzioni cloud usano il tuo account press
 | Copione dalle slide (componente PowerPoint, estensione del browser) | testo e immagini delle slide | OpenRouter, poi il produttore del modello. Questi due non mostrano ancora l'avviso, quindi le loro richieste cloud vengono rifiutate e funziona solo la modalità locale |
 | Controllo del modello nelle Impostazioni (senza avviso: non contiene nulla di tuo) | una richiesta di prova fissa, per vedere quale modello cloud risponde | OpenRouter, poi il produttore del modello |
 | Segnala un problema, "Apri una segnalazione su GitHub" (l'avviso è accanto al pulsante, ogni volta; niente parte prima del tuo clic) | quello che hai scritto, la versione di Filow, il tuo sistema e la fine del registro dell'ultima sessione e di quello di avvio, mascherati come descritto sopra | GitHub, nel tuo browser; una volta pubblicata la segnalazione, chiunque (le segnalazioni sono pubbliche) |
-| Verifica online delle dimensioni durante la preparazione della proposta di benvenuto o di una configurazione richiesta | nomi dei modelli e richieste per conoscere la dimensione del programma di installazione | registry.ollama.ai per i manifesti dei modelli, ollama.com e il suo host di download su GitHub per il programma di installazione |
+| Verifica online delle dimensioni dopo aver accettato il download della configurazione | nomi dei modelli e richieste per conoscere la dimensione del programma di installazione | registry.ollama.ai per i manifesti dei modelli, ollama.com e il suo host di download su GitHub per il programma di installazione |
 | Download (modelli vocali, Ollama, lo strumento per il link, aggiornamenti) | nessun tuo contenuto, solo la richiesta | github.com, ollama.com e gli host dei modelli indicati nella finestra di download |
 | Controllo ortografico nelle caselle di testo, solo su Linux | nessun tuo contenuto: il correttore integrato della finestra può scaricare il suo dizionario | Google, che ospita i dizionari di Chromium (non ancora verificato su un desktop Linux) |
 | FreeLLMAPI, quando lo hai scelto (risposte di OK Filow, tracciamento della ripresa, scrittura e traduzione dei copioni) | gli stessi contenuti della funzione cloud che sostituisce: la domanda e le immagini dei tuoi schermi, le parole pronunciate (mascherate come sopra), il copione o le slide | il tuo router FreeLLMAPI, poi un fornitore di AI gratuito che il router sceglie per ogni richiesta |

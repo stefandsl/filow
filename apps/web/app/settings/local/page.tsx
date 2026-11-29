@@ -23,6 +23,7 @@ import { fetchPlan, type PlanResponse } from "@/lib/plan";
 import { MicrophoneSelect } from "@/components/MicrophoneSelect";
 import { OkFilowSettings } from "@/components/OkFilowSettings";
 import { DictationSettings, dictationBridge } from "@/components/DictationSettings";
+import { useSetupDownloadStatus } from "@/components/SetupDownloadBar";
 import { SetupPicker } from "./SetupPicker";
 import { FreeLlmSettings } from "./FreeLlmSettings";
 import { WhiteboardModelSetting } from "@/components/whiteboard/ModelPicker";
@@ -126,6 +127,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [setupPref, setSetupPref] = useState<SetupPreference>("auto");
+  const setupDownload = useSetupDownloadStatus();
   const [setupBusy, setSetupBusy] = useState(false);
   const loadPlan = async (probe: boolean) => {
     setPlanBusy(true);
@@ -174,6 +176,13 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
     setGateCached(modelCached);
     if (takeGateUpgradeNotice(modelCached)) setGateNotice(true);
   }, []);
+
+  const hasSetupDownload = Boolean(setupDownload);
+  const hadSetupDownload = useRef(false);
+  useEffect(() => {
+    if (hadSetupDownload.current && !hasSetupDownload) void refresh();
+    hadSetupDownload.current = hasSetupDownload;
+  }, [hasSetupDownload, refresh]);
 
   // What "in use" is worked out from (lib/modelUse.ts): the plan, the user's switches, OK Filow's own status.
   const [okf, setOkf] = useState<UseContext["okFilow"]>(null);
@@ -451,7 +460,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
     try {
       const queue = desktopBridge()?.setupDownloads;
       if (queue) {
-        await queue.start(models.map(m => m.name));
+        if (!await queue.start(models.map(m => m.name))) await queue.retry();
         return;
       }
       for (const m of models) {
@@ -476,7 +485,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
         await pull(m.name);
       }
     } catch {
-      setError(t("settings.ai.err.download_failed"));
+      setError(t("setup.itemFailed", { name: models.map(m => m.name).join(", ") }));
     } finally {
       setSetupBusy(false);
       void refresh();
@@ -562,7 +571,8 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
               onChange={chooseSetup}
               installed={{ ollama: status.installed.map((i) => i.name), sherpa: sherpa?.model === "ready" }}
               onGet={(m) => void getSetupModels(m)}
-              busy={setupBusy}
+              activeBytes={setupDownload?.total}
+              busy={setupBusy || Boolean(setupDownload && !setupDownload.failed)}
               onRetrySpeech={() => sherpaBridge()?.download(speechLang)}
               speechError={sherpa?.model === "error" ? sherpa.error : undefined}
               cleanup={cleanupModel}
@@ -710,7 +720,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
                   {t("settings.serverDefault", { name: providerLabel(status.defaultProvider) })}
                 </label>
               </div>
-              {needsRouterKey && <p role="status">{t("menu.keyTitle")}</p>}
+              {needsRouterKey && <p role="status" data-key-help>{t("setup.keyHelp")} {desktopBridge()?.editKeys && <button className="btn" onClick={() => void desktopBridge()?.editKeys?.()}>{t("setup.editKeys")}</button>}</p>}
             </section>
           </details>
 

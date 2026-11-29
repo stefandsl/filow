@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { t, type MachineInfo, type SetupPreference } from "@filow/core";
 import { LangProvider } from "@filow/ui";
+import { SetupProgressView } from "./SetupDownloadBar";
 import { SetupPicker } from "@/app/settings/local/SetupPicker";
 
 // Review T2 finding 8: the setup picker had no test
@@ -18,6 +19,19 @@ const rtx8: MachineInfo = { ramGb: 32, cores: 16, gpu: { kind: "discrete", vramG
 const rtx16: MachineInfo = { ramGb: 32, cores: 16, gpu: { kind: "discrete", vramGb: 16 }, freeDiskGb: 400 };
 
 describe("SetupPicker", () => {
+  it.each(["en", "it", "ru", "ro", "ja"] as const)("localizes setup failures, percentages and realistic remaining time in %s", lang => {
+    const state = { name: "s1-mini", loaded: 1000, total: 2000, seconds: 7200, percent: 50 };
+    const view = (changes = {}) => plain(renderToStaticMarkup(<SetupProgressView lang={lang} state={{ ...state, ...changes }} />));
+    expect(view()).toContain(new Intl.NumberFormat(lang, { style: "unit", unit: "hour" }).format(2).replace(/\s+/g, " "));
+    expect(view()).toContain(new Intl.NumberFormat(lang, { style: "percent" }).format(.5).replace(/\s+/g, " "));
+    expect(view({ seconds: 2348474 })).not.toContain("2348474");
+    expect(view({ failed: true, errorKey: "speech.verifyFailed", name: "nemotron-streaming" })).toContain(t("speech.verifyFailed", lang));
+    expect(view({ failed: true })).toContain("S1-mini");
+    const oldRuntime = view({ failed: true, runtime: { state: "error", code: "runtime_old" } });
+    expect(oldRuntime).toContain("ollama.com/download");
+    expect(oldRuntime).toContain("S1-mini");
+  });
+
   it("one native radio group (arrow keys, a named group), Automatic names what it picks", () => {
     const html = render(oldLaptop);
     expect(html.match(/type="radio"/g)).toHaveLength(4);
@@ -26,6 +40,16 @@ describe("SetupPicker", () => {
     expect(html.match(/aria-describedby="/g)).toHaveLength(4);
     expect(plain(html)).toContain(t("setup.autoIs", "en", { name: t("setup.lite", "en") }));
     expect(html).toMatch(/<input type="radio"[^>]*value="auto" checked=""|<input type="radio"[^>]*checked=""[^>]*value="auto"/);
+  });
+
+  it("displays the active queue total including its installer when the next tier has a different size", () => {
+    const html = renderToStaticMarkup(<LangProvider lang="en">
+      <SetupPicker hardware={oldLaptop} preference="lite" gpuName="" onChange={() => {}} installed={{ ollama: [], sherpa: false }}
+        busy activeBytes={7025282797} onGet={() => {}} />
+    </LangProvider>);
+    expect(html).toContain('data-setup-bytes="7025282797"');
+    expect(plain(html)).toContain("Total download: 7 GB");
+    expect(html).toMatch(/class="btn primary" disabled/);
   });
 
   it("keeps the speech installation error and Retry at the setup download button", () => {
@@ -92,9 +116,9 @@ describe("SetupPicker", () => {
     for (const pc of [oldLaptop, rtx8, rtx16]) {
       const html = withCleanup(pc, missing);
       expect(html).toMatch(/data-cleanup-model="offered"><input type="checkbox" checked=""/);
-      expect(plain(html)).toContain(t("setup.cleanup", "en", { size: "462 MB" }));
+      expect(plain(html)).toContain(t("setup.cleanup", "en", { size: "484 MB" }));
     }
-    expect(t("setup.cleanup", "en", { size: "462 MB" })).toContain("S1-mini by Superwhisper");
+    expect(t("setup.cleanup", "en", { size: "484 MB" })).toContain("S1-mini by Superwhisper");
     // nothing else missing: the download button is still there for it
     const all = { ollama: ["clef-flash", "lfm3-vl", "qwen3-vl:2b", "gemma4:e2b", "gemma4:e4b"], sherpa: true };
     expect(plain(withCleanup(rtx16, missing, all))).toContain(t("setup.get", "en"));

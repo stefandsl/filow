@@ -999,7 +999,7 @@ export function StartModeDialog({ readiness, onPick, onCancel, returnFocusRef }:
             {viaFree ? <Line ok={readiness.freellmReady === true} label={t("start.keyFreeLlm")} /> : <Line ok={readiness.openrouterKey} label={t("start.keyOpenRouter")} />}
             <Line ok={readiness.sttKey} label={t("start.keyStt")} />
             {viaFree && <p className="hint">{t("start.freeLlmHint")}</p>}
-            {!cloudOk && <p className="hint">{t(readiness.offline ? "app.offline" : viaFree ? "start.notReadyFreeLlm" : "start.notReadyCloud")}</p>}
+            {!cloudOk && <p className="hint">{t(readiness.offline ? "app.offline" : viaFree ? "start.notReadyFreeLlm" : "start.notReadyCloud")} {!readiness.offline && !viaFree && desktopBridge()?.editKeys && <button className="btn" onClick={() => void desktopBridge()?.editKeys?.()}>{t("setup.editKeys")}</button>}</p>}
             <button className="btn primary" disabled={!cloudOk} onClick={() => onPick("cloud", remember)}>
               {t("ctl.start")} · {t("start.cloud")}
             </button>
