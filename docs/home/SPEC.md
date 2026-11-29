@@ -87,13 +87,26 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 
 | Pattern | Filow implementation |
 |---|---|
-| List of actions and Card | A semantic nav of nine native buttons, grouped as seven tools and two utilities. One labelled adjacent article for the selected item. Reuse the Welcome order and existing icon names. Only the detail needs a border. |
+| List of actions and Card | A semantic nav of nine native buttons, grouped as seven tools and two utilities. One labelled adjacent article for the selected item. Reuse the Welcome order and existing icon names. Use a hairline around each frosted panel. |
 | Tooltip triggers and disclosure | Pointer hover previews after 200 ms, keyboard focus immediately. Click, Space, Enter or touch pins the card and puts focus on its labelled region. Tab reaches its action without traversing every remaining row. The primary action is separate from selection. |
 | Status, progress and button | Pair a state word with an icon and reason. Use native progress semantics and visible numeric text. Route links for navigation, buttons for IPC, play or retry. One primary action per card. |
 
 ### Palette candidates
 
-**Palette choice: owner decision pending.** Use the prototype's Palette selector to compare Club, Estate and Library in either theme. Club dark opens first for comparison. Dark grounds are navy, hunter green and espresso respectively. Keep the monochrome Filow wordmark in the scheme ink. Carry the page ground into the explainer and frame its surface-coloured mock UI with a single metallic hairline.
+**Palette choice: owner decision pending.** The prototype opens in Glass light. Glass and Royal share the two-panel layout and have matching dark themes. Club, Estate and Library remain available in the selector.
+
+| Scheme | Gradient start / end | Solid surface | Selected row | Ink / muted | Primary / on primary | Accent | Setup | Control edge |
+|---|---|---|---|---|---|---|---|---|
+| Glass light | #E4EFF3 / #C1D6E5 | #F7FBFC | #D1E4F5 | #142433 / #445963 | #125CA4 / #FFFFFF | #205D93 | #723C37 | #627783 |
+| Glass dark | #304356 / #162639 | #1E3041 | #304C67 | #F2F7FA / #C2CED9 | #99CAFF / #102537 | #A0CEFF | #FFBDAC | #8BA0B0 |
+| Royal light | #F4EFE3 / #C7CEDC | #FFFAF0 | #E2E7F5 | #182344 / #47536B | #233F89 / #FFFFFF | #78591D | #7C3E39 | #727882 |
+| Royal dark | #263458 / #10172E | #1C2743 | #323E62 | #F8F5EB / #CBCDDC | #B1C7FF / #132246 | #E8C882 | #FFC1AD | #949BAD |
+
+Glass and Royal use a 125-degree sRGB gradient. Mix the solid surface with transparency at 60% opacity for navigation, 86% for the article and 68% for the header. Blur the backdrop by 8 px. The preview card is opaque (46% gradient start mixed with surface). Under `@supports not (backdrop-filter: blur(1px))`, reduced transparency or forced colors, all three frosted elements use the solid surface. Both media preferences disable filtering. Forced colors also delegates colors to the system and outlines the selected row.
+
+Use the local body stack `system-ui, "Segoe UI Variable", "SF Pro Text", sans-serif` and `ui-serif, Georgia, Cambria, serif` for the tagline and card title. The 152 × 56 px inline wordmark comes from `brand/svg/filow-wordmark-currentcolor.svg`. The Glass light comparison screenshot substitutes plain 700-weight system text in the same 56 px line box. Space the layout in 8 px increments, with 48 px rows, 16 px panel corners, 12 px preview corners and 8 px selection corners. Use one soft shadow for each elevation (panels 0/8/24 at 14% and preview 0/4/12 at 12%). Animate the selection fill and leading edge over 180 ms after the 200 ms hover intent. With reduced motion both settle immediately.
+
+#### Earlier comparison palettes
 
 | Scheme and theme | Ground | Surface | Selected row | Ink | Muted ink | Primary | Metallic accent | Alert | Border |
 |---|---|---|---|---|---|---|---|---|---|
@@ -104,11 +117,20 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 | Library light | `#F2EBDD` | `#FAF6EC` | `#E9E1D4` | `#322923` | `#60534A` | `#693845` | `#765D2E` | `#783C42` | `#807769` |
 | Library dark | `#241E1B` | `#302824` | `#40332D` | `#F3E9DB` | `#C8BBB0` | `#DDB4BD` | `#CCB079` | `#E8AAAC` | `#97897E` |
 
-The body stack is `system-ui, "Segoe UI", sans-serif`. Headings use `"Palatino Linotype", Palatino, "Book Antiqua", "Times New Roman", serif`. Both resolve locally. Keep the base body size, 3xl headings, 10 px card and 8 px control radii, 4/8/12/16/24/32 px spacing and rows at least 42 px tall. Selection updates immediately after the 200 ms pointer intent delay, on keyboard focus or on tap.
+For these three comparison palettes the body stack is `system-ui, "Segoe UI", sans-serif`. Headings use `"Palatino Linotype", Palatino, "Book Antiqua", "Times New Roman", serif`. Both resolve locally. Keep the base body size, 3xl headings, 10 px card and 8 px control radii, 4/8/12/16/24/32 px spacing and rows at least 42 px tall. Selection updates immediately after the 200 ms pointer intent delay, on keyboard focus or on tap.
 
 ### Contrast measurements
 
-Ratios use WCAG sRGB relative luminance from the resolved CSS tokens in Chromium, rounded to two decimals. Each column reports the lowest ratio over its listed uses. Small text requires 4.5:1, including step markers and the check glyph. Control edges and focus indicators require 3:1.
+For Glass and Royal, resolve the browser's CSS tokens to sRGB and composite each panel opacity over both endpoints of the gradient. All three channels vary monotonically between the endpoints in each theme, and the blur averages only the page gradient. Include the solid fallback and preview fill. Values below are conservative minima across the sampled surfaces, with both row ink colors checked against the opaque selection and panel during the transition. Ink includes the inverted guide caption. Accent covers the offset focus ring and selected-row stripe. The last two columns require 3:1 and all text columns require 4.5:1.
+
+| Scheme | Ink | Muted | Setup | Selected ink | Button/check text | Accent | Control edge |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Glass light | 10.54 | 6.13 | 7.24 | 5.21 | 6.79 | 4.60 | 3.90 |
+| Glass dark | 8.26 | 7.54 | 7.54 | 5.20 | 9.13 | 5.42 | 4.45 |
+| Royal light | 9.75 | 6.32 | 6.59 | 7.92 | 9.80 | 4.10 | 3.63 |
+| Royal dark | 9.62 | 8.73 | 8.85 | 6.24 | 9.28 | 6.50 | 4.96 |
+
+For Club, Estate and Library, ratios use WCAG sRGB relative luminance from the resolved CSS tokens in Chromium, rounded to two decimals. Each column reports the lowest ratio over its listed uses. Small text requires 4.5:1, including step markers and the check glyph. Control edges and focus indicators require 3:1.
 
 | Scheme and theme | Ink | Muted | Alert | Primary | Accent | Control edge |
 |---|---:|---:|---:|---:|---:|---:|
@@ -123,11 +145,26 @@ Ink includes headings, controls and row names on surface or selection, and the r
 
 ### Applying the chosen palette
 
-A separate app-wide slice can transfer the approved light/dark pair into `apps/web/app/theme-tokens.css`. Map ground, surface, selection, ink, muted ink, alert and border to `--bg`, `--surface`, `--row-current`, `--text`, `--muted`, `--warn` and `--border`. Alias `--panel` and `--sidebar` to surface, and `--surface-2`, `--panel-2` and `--control-hover` to selection. Map primary to `--action-background` and surface to `--action-foreground`. Map the metallic accent to `--accent`, `--gold` and `--accent-ring`. Audit existing accent-filled controls and their `--on-accent` before switching them. Add `--display` for headings and keep `--font` for body text. Exercise semantic success/error states, focus rings and existing accent/gradient consumers on each app surface before rollout. The candidate selector belongs to the comparison prototype.
+A separate app-wide slice can transfer the approved light/dark pair into `apps/web/app/theme-tokens.css`. Map ground, surface, selection, ink, muted ink, alert and border to `--bg`, `--surface`, `--row-current`, `--text`, `--muted`, `--warn` and `--border`. Alias `--panel` and `--sidebar` to surface, and `--surface-2`, `--panel-2` and `--control-hover` to selection. Map primary to `--action-background` and the corresponding on-primary ink to `--action-foreground`. Use the scheme accent for selected edges and `--accent-ring`. Preserve the distinct brand gold in Glass. Audit existing accent-filled controls and their `--on-accent` before switching them. Add `--display` for headings and keep `--font` for body text. Exercise semantic success/error states, focus rings and existing accent/gradient consumers on each app surface before rollout. The candidate selector belongs to the comparison prototype.
 
 Implement WCAG 1.4.13: keep the preview across the gap and while pointer or focus is inside either region. Escape dismisses the transient selection and restores the pinned preview without requiring pointer movement or changing document.activeElement, including when focus is on the body, another control or the previewed row. Suppress re-open until a fresh entry. No timeout while reading. A new deliberate selection supersedes the previous one. The detail lives in document flow and remains reachable at high zoom. Expose its title, state and steps to assistive technology. Interactive actions belong in the article, never inside a tooltip role.
 
 ## 7. Baseline and performance budget
+
+### Prototype hover timing
+
+On Windows, headless Chromium 156.0.8078.4 at 1280 × 720, use Playwright to move the mouse across all seven rows in order three times. Hold each hover for 430 ms to include the 200 ms intent and 180 ms transition. Verify the detail title after each move. Collect consecutive `requestAnimationFrame` timestamp differences throughout each sweep with all three backdrop filters active. Report nearest-rank p95 and frames divided by elapsed seconds.
+
+| Scheme | Frame intervals | Median ms | p95 ms | Longest ms | Mean fps |
+|---|---:|---:|---:|---:|---:|
+| Glass light | 574 | 16.7 | 16.8 | 34.6 | 59.84 |
+| Glass dark | 573 | 16.7 | 16.8 | 17.0 | 59.94 |
+| Royal light | 577 | 16.7 | 16.8 | 16.9 | 59.94 |
+| Royal dark | 573 | 16.7 | 16.8 | 17.0 | 59.94 |
+
+The first Glass light sweep averaged 59.94 fps at 12 px blur. The final candidate uses 8 px across both palettes. The host still measured slightly below 60 fps, including one 34.6 ms Glass light interval. Physical display presentation and two-core packaged performance remain open.
+
+### Desktop measurement
 
 The tracked [desktop probe](../../tools/perf/home.cjs) runs the built production web app inside Filow's source Electron main process. The timer starts on the actual main window's native `show` event. It sends pointer input to Settings and stops when the visible Settings main landmark exists at `/settings`. Baseline clicks the prompter gear. Home selects the Settings row (`data-home-entry="settings"`) and activates its Settings link. Both arms use the same destination, clock, polling interval and fresh returning-user profile. A missing action, destination or sample fails the run.
 
