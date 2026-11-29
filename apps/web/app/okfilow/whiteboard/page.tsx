@@ -31,7 +31,7 @@ import { readDiagram, sceneFromDiagram, type Diagram } from "@/lib/whiteboard/te
 import { boardLesson, pendingScene, sceneFromLayout, type Scene } from "@/lib/whiteboard/scene";
 import { BOARD_KEY, MAX_SAVED_BYTES, applyEdits, applyOps, cameraFor, changesToOps, commitCanvasEdits, excalidrawFile, frameBox, noEdits, parseExcalidrawFile, readScene, withFrame, type SceneEdits, type ToolOp } from "@/lib/whiteboard/doc";
 import { teachingChoice, type EditPlan } from "@/lib/whiteboard/edits";
-import { checkScene, countProblems, fixOps, type CheckCounts } from "@/lib/whiteboard/check";
+import { checkScene, countProblems, fixOps, FIX_ROUNDS, type CheckCounts } from "@/lib/whiteboard/check";
 import { fontCss, prepareScene, scenePng } from "@/lib/whiteboard/excalidraw";
 import { PaceMeter, drawMsFor, sceneStepSchedule, stepSchedule } from "@/lib/whiteboard/pace";
 import { initialPlayer, playerReducer, readingMs } from "@/lib/whiteboard/player";
@@ -46,7 +46,6 @@ const REPLAY_KEY = "filow.whiteboard.replay";
 type BoardLook = "light" | "dark";
 const BOARD_COLOURS: Record<BoardLook, { page: string; ink: string }> = { light: { page: "#ffffff", ink: "#1e1e1e" }, dark: { page: "#121212", ink: "#e3e3e8" } };
 /** How many times the code check may tidy one step before it is left as it is (it never holds the voice). */
-const FIX_ROUNDS = 3;
 /** The vision check waits this long at most; the next step never waits for it. */
 const LOOK_MS = 9000;
 type SavedBoard = { v: 1; lesson: Lesson | null; diagram?: { d: Diagram; result: string } | null; scene?: Scene; edits: SceneEdits; fixes: SceneEdits };
@@ -824,7 +823,7 @@ export default function WhiteboardPage() {
   const errorText = !ls.error ? "" : ls.error.code === "clarify" ? t("editNone") : ls.error.code === "plan" ? t("errPlan") : ls.error.code === "stalled" ? t("errStalled") : ls.error.code === "busy" ? t("errBusy") : ls.error.code === "topic" ? t("errTopic") : ls.error.code === "redacted" ? t("errRedacted", { what: placeholderLeaks(ls.error.message, "").join(", ") || "[...]" }) : ls.error.code === "no_local_helper" ? ls.error.message : OLLAMA_STOPPED_ANSWER.test(ls.error.message) ? okfT("ollamaStopped") : ls.error.code.startsWith("freellm") || freellmCodeOf(ls.error.message) ? localizeFreeLlmError(ls.error.message, lang) : t("errGeneric", { message: ls.error.message });
 
   return (
-    <main className={`wb-page${lite ? " wb-plain" : ""}`} data-phase={ls.phase} data-player={player.phase} data-recording={recording || undefined} data-video={videoInfo ? `${videoInfo.type};bytes=${videoInfo.bytes};frames=${videoInfo.frames};sound=${videoInfo.sound}` : undefined} data-shown-ms={shownMs ?? undefined} data-first-stroke-ms={firstStroke.any ?? undefined} data-first-model-stroke-ms={firstStroke.model ?? undefined} data-checks={checks ? `${checks.overflow},${checks.overlap},${checks.crossing},${checks.offscreen},${checks.math},${checks.orphan},${checks.wording},${checks.dangling}` : undefined} data-fixed={fixedCount || undefined} data-vision={vision.looks ? `${vision.looks};${vision.found};${vision.ms.join("/")}` : undefined} data-board={imported ? "file" : prepared ? "lesson" : undefined}>
+    <main className={`wb-page${lite ? " wb-plain" : ""}`} data-phase={ls.phase} data-player={player.phase} data-recording={recording || undefined} data-video={videoInfo ? `${videoInfo.type};bytes=${videoInfo.bytes};frames=${videoInfo.frames};sound=${videoInfo.sound}` : undefined} data-shown-ms={shownMs ?? undefined} data-first-stroke-ms={firstStroke.any ?? undefined} data-first-model-stroke-ms={firstStroke.model ?? undefined} data-checks={checks ? `${checks.overflow},${checks.overlap},${checks.crossing},${checks.offscreen},${checks.math},${checks.orphan},${checks.wording},${checks.dangling},${checks.stacked},${checks.port},${checks.corner}` : undefined} data-fixed={fixedCount || undefined} data-vision={vision.looks ? `${vision.looks};${vision.found};${vision.ms.join("/")}` : undefined} data-board={imported ? "file" : prepared ? "lesson" : undefined}>
       <header className="wb-head">
         <h1>{t("title")}</h1>
         {ls.meta && <span className="wb-chip" data-source={ls.meta.provider}>{t(ls.meta.provider === "cloud" ? "source_cloud" : ls.meta.provider === "freellm" ? "source_free" : "source_local", { model: ls.meta.model })}</span>}

@@ -81,7 +81,7 @@ describe("sceneFromDiagram", () => {
       const says = w.facts;
       const scene = sceneFromDiagram(d, says, says.length - 1, w.result);
       const ps = checkScene(scene);
-      expect(countProblems(ps), `${k}: ${ps.map((p) => p.message).join("; ")}`).toEqual({ overflow: 0, overlap: 0, crossing: 0, offscreen: 0, math: 0, orphan: 0, wording: 0, dangling: 0 });
+      expect(countProblems(ps), `${k}: ${ps.map((p) => p.message).join("; ")}`).toEqual({ overflow: 0, overlap: 0, crossing: 0, offscreen: 0, math: 0, orphan: 0, wording: 0, dangling: 0, stacked: 0, port: 0, corner: 0 });
       says.forEach((_, i) => {
         const n = scene.elements.filter((e) => e.id === `st-${i}-n`);
         expect(n.length, `${k} step ${i + 1}`).toBe(1);

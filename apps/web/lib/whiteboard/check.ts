@@ -9,8 +9,11 @@ import { placeEdgeLabel, type Box } from "./layout";
 import type { ToolOp } from "./doc";
 import { chemText, texToText } from "./tex";
 
-export type ProblemKind = "overflow" | "overlap" | "crossing" | "offscreen" | "math" | "orphan" | "wording" | "dangling";
+import { connectorProblems, fanOrder, isConnector, isConnectorKind, portGroups, worldArrow, type ConnectorKind } from "./connectors";
+
+export type ProblemKind = ConnectorKind | "overflow" | "overlap" | "crossing" | "offscreen" | "math" | "orphan" | "wording" | "dangling";
 export type Problem = { kind: ProblemKind; ids: string[]; message: string };
+export const FIX_ROUNDS = 3;
 export type CheckCounts = Record<ProblemKind, number>;
 
 const PAD = 3;
@@ -183,7 +186,7 @@ function crossed(a: ExEl, shapes: ExEl[], byId: Map<string, ExEl>): ExEl[] {
 }
 
 /** Use the same bend candidates for the scene checker and for newly attached lesson arrows. */
-function routeAround(a: ExEl, obstacles: ExEl[], byId: Map<string, ExEl>, board: Box, hit?: ExEl) {
+function routeAround(a: ExEl, obstacles: ExEl[], byId: Map<string, ExEl>, board: Box, hit?: ExEl, accept?: (trial: ExEl) => boolean) {
   if (!a.points || a.points.length < 2) return;
   const start = { x: a.x + a.points[0][0], y: a.y + a.points[0][1] };
   const end = { x: a.x + a.points[a.points.length - 1][0], y: a.y + a.points[a.points.length - 1][1] };
@@ -201,7 +204,7 @@ function routeAround(a: ExEl, obstacles: ExEl[], byId: Map<string, ExEl>, board:
   }
   for (const route of tries) {
     const trial: ExEl = { ...a, ...arrowGeometry(route), roundness: { type: 2 } };
-    if (!crossed(trial, obstacles, byId).length && contains(board, boxOf(trial), 2)) {
+    if (!crossed(trial, obstacles, byId).length && contains(board, boxOf(trial), 2) && (!accept || accept(trial))) {
       return trial;
     }
   }
@@ -273,6 +276,7 @@ export function checkScene(scene: Scene): Problem[] {
     if (a.type !== "arrow" || !(role(a) === "edge" || (!role(a) && (a.startBinding || a.endBinding)))) continue;
     for (const s of crossed(a, shapes, byId)) problems.push({ kind: "crossing", ids: [a.id, s.id], message: `arrow ${a.id} runs through ${s.id}` });
   }
+  problems.push(...connectorProblems(els.filter(isConnector), byId, pathPoints));
   // 5. mathematics left as code or words ("a^2", "\frac", "x_1", "Sunlight arrow", "CO2" in an equation)
   for (const t of els) if (t.type === "text" && rawMath(String(t.originalText ?? t.text ?? ""))) problems.push({ kind: "math", ids: [t.id], message: `${t.id} shows mathematics as code or words` });
   // 6. a box of a concept map that no arrow joins to the rest
@@ -300,11 +304,72 @@ export const countProblems = (ps: Problem[]): CheckCounts => ({
   math: ps.filter((p) => p.kind === "math").length,
   orphan: ps.filter((p) => p.kind === "orphan").length,
   wording: ps.filter((p) => p.kind === "wording").length,
+  stacked: ps.filter(p => p.kind === "stacked").length,
+  port: ps.filter(p => p.kind === "port").length,
+  corner: ps.filter(p => p.kind === "corner").length,
   dangling: ps.filter((p) => p.kind === "dangling").length,
 });
 
 /** A label's box when its centre is at `pt`. */
 const centredAt = (t: ExEl, pt: { x: number; y: number }): Box => ({ x: pt.x - t.width / 2, y: pt.y - t.height / 2, w: t.width, h: t.height });
+
+/** Try complete groups together so the second port is placed against the first edit.
+ * Accept a route only when the scene loses a connector fault without gaining another fault. */
+function repairConnectors(scene: Scene, problems: Problem[], board: Box): ToolOp[] {
+  let elements = scene.elements;
+  const changed = new Map<string, Partial<ExEl>>();
+  const signature = (p: Problem) => JSON.stringify([p.kind, ...p.ids]);
+  let known = new Set(problems.map(signature));
+  let count = problems.filter(p => isConnectorKind(p.kind)).length;
+  const accept = (routes: Map<string, ExEl>) => {
+    const candidate = elements.map(e => routes.get(e.id) ?? e);
+    const labels = repositionEdgeLabels({ ...scene, elements: candidate }, routes.keys());
+    const patches = new Map<string, Partial<ExEl>>();
+    for (const e of routes.values()) {
+      const { x, y, width, height, points, roundness, angle } = e;
+      patches.set(e.id, { x, y, width, height, points, roundness, angle });
+      for (const bound of e.boundElements ?? []) {
+        const label = elements.find(l => l.id === bound.id && l.containerId === e.id);
+        if (label?.type === "text") {
+          const center = samplePolyline(pathPoints(e), 0.5);
+          labels[label.id] = { x: center.x - label.width / 2, y: center.y - label.height / 2 };
+        }
+      }
+    }
+    for (const [id, position] of Object.entries(labels)) patches.set(id, position);
+    const updated = candidate.map(e => patches.has(e.id) ? { ...e, ...patches.get(e.id) } : e);
+    const next = checkScene({ ...scene, elements: updated });
+    const remaining = next.filter(p => isConnectorKind(p.kind)).length;
+    if (remaining >= count || next.some(p => !known.has(signature(p)))) return false;
+    elements = updated;
+    count = remaining;
+    known = new Set(next.map(signature));
+    for (const [id, patch] of patches) changed.set(id, patch);
+    return true;
+  };
+
+  const visible = elements.filter(e => !e.isDeleted && (e.opacity ?? 100) > 5);
+  const byId = new Map(visible.map(e => [e.id, e]));
+  const affected = problems.filter(p => p.kind === "corner" || p.kind === "port");
+  for (const { box, ports } of portGroups(visible.filter(isConnector), byId).values()) {
+    if (!affected.some(p => p.ids.at(-1) === box.id && ports.some(port => p.ids.includes(port.arrow.id)))) continue;
+    const routes = new Map<string, ExEl>();
+    for (const [i, port] of fanOrder(ports).entries()) {
+      const e = routes.get(port.arrow.id) ?? worldArrow(elements.find(el => el.id === port.arrow.id)!);
+      const points = e.points!.map(([x, y]) => ({ x: e.x + x, y: e.y + y }));
+      points[port.index] = port.place((i + 1) / (ports.length + 1));
+      routes.set(e.id, { ...e, ...arrowGeometry(points) });
+    }
+    accept(routes);
+  }
+  for (const p of problems.filter(p => p.kind === "stacked" && known.has(signature(p)))) {
+    for (const id of p.ids) {
+      const arrow = elements.find(e => e.id === id);
+      if (arrow && routeAround(worldArrow(arrow), visible.filter(isShape), byId, board, undefined, trial => accept(new Map([[id, trial]])))) break;
+    }
+  }
+  return Array.from(changed, ([id, props]) => ({ op: "update", id, props }));
+}
 
 /**
  * Edits that fix what the check found, without a model: a text that spills is set smaller (down to a
@@ -318,7 +383,8 @@ export function fixOps(scene: Scene, problems: Problem[]): ToolOp[] {
   const frame = byId.get("wb-frame");
   const board = frame ? boxOf(frame) : boundsOf(els) ?? { x: 0, y: 0, w: 1200, h: 720 };
   const ops: ToolOp[] = [];
-  const done = new Set<string>();
+  if (problems.some(p => isConnectorKind(p.kind))) ops.push(...repairConnectors(scene, problems, board));
+  const done = new Set(ops.flatMap(o => "id" in o ? [o.id] : []));
   const shapes = els.filter(isShape);
   const solid = els.filter((e) => isShape(e) || (e.type === "text" && !e.containerId));
   const free = (b: Box, skip: Set<string>) => contains(board, b) && !solid.some((s) => !skip.has(s.id) && overlap(boxOf(s), b, -2));

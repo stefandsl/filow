@@ -70,8 +70,33 @@ const only = Number(arg("only", "0"));
 
 fs.mkdirSync(out, { recursive: true });
 const bundle = path.join(out, "layout.cjs");
-buildSync({ entryPoints: [path.join(ROOT, "apps/web/lib/whiteboard/layout.ts")], bundle: true, platform: "node", format: "cjs", outfile: bundle, logLevel: "silent", alias: { "@": path.join(ROOT, "apps/web") } });
-const { layoutBoard, layoutProblems } = (await import(pathToFileURL(bundle).href)).default;
+buildSync({ stdin: { contents: 'export { layoutBoard, layoutProblems } from "./layout"; export { sceneFromLayout } from "./scene"; export { applyOps, applyEdits, noEdits } from "./doc"; export { checkScene, fixOps, FIX_ROUNDS } from "./check"; export { isConnectorKind } from "./connectors";', resolveDir: path.join(ROOT, "apps/web/lib/whiteboard") }, bundle: true, platform: "node", format: "cjs", outfile: bundle, logLevel: "silent", alias: { "@": path.join(ROOT, "apps/web") } });
+const { layoutBoard, layoutProblems, sceneFromLayout, checkScene, fixOps, FIX_ROUNDS, applyOps, applyEdits, noEdits, isConnectorKind } = (await import(pathToFileURL(bundle).href)).default;
+
+function scoreLayout(lesson) {
+  const problems = [];
+  const connectorCounts = { stacked: 0, port: 0, corner: 0 };
+  for (const shape of ["wide", "tall"]) {
+    for (let i = 0; i < lesson.steps.length; i++) {
+      const layout = layoutBoard(lesson, i, shape);
+      const prefix = `${shape} step ${i + 1}: `;
+      for (const message of layoutProblems(layout)) problems.push(prefix + message);
+      const baseScene = sceneFromLayout(layout);
+      let scene = baseScene, edits = noEdits(), found = checkScene(scene);
+      for (const p of found) if (isConnectorKind(p.kind)) connectorCounts[p.kind]++;
+      // Score the scene shown after the page's bounded redraw, retaining the raw counts.
+      for (let round = 0; round < FIX_ROUNDS && found.some(p => isConnectorKind(p.kind)); round++) {
+        const ops = fixOps(scene, found);
+        if (!ops.length) break;
+        edits = applyOps(baseScene, edits, ops).edits;
+        scene = applyEdits(baseScene, edits);
+        found = checkScene(scene);
+      }
+      for (const p of found) if (isConnectorKind(p.kind)) problems.push(prefix + p.message);
+    }
+  }
+  return { problems: [...new Set(problems)], connectorCounts };
+}
 
 // --rescore: no model call; the saved lessons of <out> are laid out again with the current layout code
 // and their machine checks and summary rewritten (after a layout change, to see what it fixed).
@@ -82,9 +107,7 @@ async function runOne(question, n) {
     if (!fs.existsSync(file)) return { question, error: "no saved lesson", events: [] };
     const r = JSON.parse(fs.readFileSync(file, "utf8"));
     if (!r.lesson) return r;
-    const problems = [];
-    for (const shape of ["wide", "tall"]) for (let i = 0; i < r.lesson.steps.length; i++) for (const p of layoutProblems(layoutBoard(r.lesson, i, shape))) problems.push(`${shape} step ${i + 1}: ${p}`);
-    r.problems = [...new Set(problems)];
+    Object.assign(r, scoreLayout(r.lesson));
     r.machinePass = r.steps >= 3 && r.drawn >= r.steps - 1 && r.drawn >= 3 && r.problems.length === 0;
     return r;
   }
@@ -122,8 +145,7 @@ async function runOne(question, n) {
   const changes = audit?.changes ?? [];
   if (!outline || !steps.length) return { question, error: failure?.message ?? "no lesson", events: events.filter((e) => e.type !== "audit"), model: start?.model, raw, changes };
   const lesson = { title: outline.title, scene: outline.scene, steps };
-  const problems = [];
-  for (const shape of ["wide", "tall"]) for (let i = 0; i < steps.length; i++) for (const p of layoutProblems(layoutBoard(lesson, i, shape))) problems.push(`${shape} step ${i + 1}: ${p}`);
+  const { problems, connectorCounts } = scoreLayout(lesson);
   const drawn = steps.filter((s) => !s.card).length;
   return {
     question,
@@ -146,7 +168,8 @@ async function runOne(question, n) {
     cards: steps.length - drawn,
     planRelations: done?.relations ?? 0,
     planDrawn: done?.drawn ?? 0,
-    problems: [...new Set(problems)],
+    problems,
+    connectorCounts,
     // the machine part of the verdict; a person adds "correct and in order"
     machinePass: !failure && steps.length >= 3 && drawn >= steps.length - 1 && drawn >= 3 && problems.length === 0,
   };
