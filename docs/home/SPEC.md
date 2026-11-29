@@ -91,7 +91,39 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 | Tooltip triggers and disclosure | Pointer hover previews after 200 ms, keyboard focus immediately. Click, Space, Enter or touch pins the card and puts focus on its labelled region. Tab reaches its action without traversing every remaining row. The primary action is separate from selection. |
 | Status, progress and button | Pair a state word with an icon and reason. Use native progress semantics and visible numeric text. Route links for navigation, buttons for IPC, play or retry. One primary action per card. |
 
-Use `apps/web/app/theme-tokens.css` directly in production. The standalone prototype inlines the same tokens. Follow Welcome's dark default, explicit light preference, monochrome wordmark, and `--font` sans stack. Use `--bg` for the page, `--panel` for rail and card, `--panel-2` for the preview sheet, `--text` and `--muted` for copy, `--border` for dividers, `--row-current` for selection and the action background/foreground tokens for buttons. Mix 12% accent into the panel for the illustration ground. Rings and checkmarks use Welcome's contrast-adjusted ring and accent roles. Use the existing type scale (base for body, 3xl for headings), radius/badge tokens and 4/8/12/16/24/32 px spacing. Keep tool rows ≥42 px tall and change content immediately after hover intent or focus.
+### Palette candidates
+
+**Palette choice: owner decision pending.** Use the prototype's Palette selector to compare Club, Estate and Library in either theme. Club dark opens first for comparison. Dark grounds are navy, hunter green and espresso respectively. Keep the monochrome Filow wordmark in the scheme ink. Carry the page ground into the explainer and frame its surface-coloured mock UI with a single metallic hairline.
+
+| Scheme and theme | Ground | Surface | Selected row | Ink | Muted ink | Primary | Metallic accent | Alert | Border |
+|---|---|---|---|---|---|---|---|---|---|
+| Club light | `#F6F3EA` | `#FDFBF5` | `#EAE7DF` | `#17283B` | `#505760` | `#203750` | `#786030` | `#78363E` | `#837E71` |
+| Club dark | `#111E2D` | `#19293A` | `#233548` | `#EFEDE5` | `#B6BFC8` | `#B8CADC` | `#CEAD72` | `#E6A3AB` | `#84909B` |
+| Estate light | `#F6F0E4` | `#FCF8EF` | `#ECE6D9` | `#25372D` | `#515B50` | `#254936` | `#805E39` | `#763448` | `#827B69` |
+| Estate dark | `#14261E` | `#1B3026` | `#283D31` | `#F2EDE1` | `#BCC5B7` | `#B6CDBB` | `#D3B28B` | `#E3A5B2` | `#859485` |
+| Library light | `#F2EBDD` | `#FAF6EC` | `#E9E1D4` | `#322923` | `#60534A` | `#693845` | `#765D2E` | `#783C42` | `#807769` |
+| Library dark | `#241E1B` | `#302824` | `#40332D` | `#F3E9DB` | `#C8BBB0` | `#DDB4BD` | `#CCB079` | `#E8AAAC` | `#97897E` |
+
+The body stack is `system-ui, "Segoe UI", sans-serif`. Headings use `"Palatino Linotype", Palatino, "Book Antiqua", "Times New Roman", serif`. Both resolve locally. Keep the base body size, 3xl headings, 10 px card and 8 px control radii, 4/8/12/16/24/32 px spacing and rows at least 42 px tall. Selection updates immediately after the 200 ms pointer intent delay, on keyboard focus or on tap.
+
+### Contrast measurements
+
+Ratios use WCAG sRGB relative luminance from the resolved CSS tokens in Chromium, rounded to two decimals. Each column reports the lowest ratio over its listed uses. Small text requires 4.5:1, including step markers and the check glyph. Control edges and focus indicators require 3:1.
+
+| Scheme and theme | Ink | Muted | Alert | Primary | Accent | Control edge |
+|---|---:|---:|---:|---:|---:|---:|
+| Club light | 12.11 | 7.06 | 8.47 | 11.77 | 4.84 | 3.65 |
+| Club dark | 10.70 | 7.94 | 7.18 | 8.82 | 5.88 | 4.54 |
+| Estate light | 10.15 | 6.69 | 8.41 | 9.50 | 4.72 | 3.71 |
+| Estate dark | 9.98 | 7.89 | 6.87 | 8.31 | 5.83 | 4.39 |
+| Library light | 10.96 | 6.87 | 7.71 | 8.64 | 4.79 | 3.72 |
+| Library dark | 10.11 | 7.69 | 7.41 | 7.79 | 5.81 | 4.26 |
+
+Ink includes headings, controls and row names on surface or selection, and the reversed caption (ground on ink). Muted copy and ready status use surface. Setup status uses alert on surface. Buttons and completed checks use surface on primary. Accent covers step numbers, icons, the selected-row edge, the sheet rule and the offset focus ring against ground, surface and selection. Neutral control edges use border against ground and surface. The primary fill itself has the primary/surface boundary ratio.
+
+### Applying the chosen palette
+
+A separate app-wide slice can transfer the approved light/dark pair into `apps/web/app/theme-tokens.css`. Map ground, surface, selection, ink, muted ink, alert and border to `--bg`, `--surface`, `--row-current`, `--text`, `--muted`, `--warn` and `--border`. Alias `--panel` and `--sidebar` to surface, and `--surface-2`, `--panel-2` and `--control-hover` to selection. Map primary to `--action-background` and surface to `--action-foreground`. Map the metallic accent to `--accent`, `--gold` and `--accent-ring`. Audit existing accent-filled controls and their `--on-accent` before switching them. Add `--display` for headings and keep `--font` for body text. Exercise semantic success/error states, focus rings and existing accent/gradient consumers on each app surface before rollout. The candidate selector belongs to the comparison prototype.
 
 Implement WCAG 1.4.13: keep the preview across the gap and while pointer or focus is inside either region. Escape dismisses the transient selection and restores the pinned preview without requiring pointer movement or changing document.activeElement, including when focus is on the body, another control or the previewed row. Suppress re-open until a fresh entry. No timeout while reading. A new deliberate selection supersedes the previous one. The detail lives in document flow and remains reachable at high zoom. Expose its title, state and steps to assistive technology. Interactive actions belong in the article, never inside a tooltip role.
 
