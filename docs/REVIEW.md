@@ -443,3 +443,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R488 (2026-11-29, X-19-3): Preserve the answer and its voice if the optional position lookup fails. Check a grounding 503 for the original answer, a plain status and a completed turn.
 - R489 (2026-11-29, X-19-3): Localize missing-position feedback in the request language and serialize its speech after the answer. Check an Italian request with an English interface.
 - R490 (2026-11-29, X-19-3): Bound the cells emitted by each Windows accessibility tree to leave room for controls. Check a dense grid followed by a toolbar button.
+- R491 (2026-11-29, X-19-5): Check the local screen choice through the first-run guide on a machine that defaults to words only. Check both offered routes and submit a screen question to an isolated local endpoint after selecting the recommended route.
+- R492 (2026-11-29, X-19-5): Resolve the screen capability against the active setup when a question begins. Check a picture question on Balanced, switch the same running panel to Lite, and confirm the next screen question opens the route choice before inference.

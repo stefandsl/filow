@@ -6,13 +6,13 @@ import { welcomeSteps, micErrorKind, levelFromRms, micTick, startMic, micActions
 import "./welcome.css";
 
 /** The speech-setup offer from the main process (apps/desktop/welcome-setup.js setupOffer). */
-type SetupOffer = { ask: boolean; ready: boolean; downloadGb: number; needsOllama: boolean; models: string[]; device: "pc" | "mac"; ramGb: number; online: boolean; profile: string | null; unknown?: boolean; cleanup?: { id: string; bytes: number; gb: number } | null };
+type SetupOffer = { screenChoice?: boolean; ask: boolean; ready: boolean; downloadGb: number; needsOllama: boolean; models: string[]; device: "pc" | "mac"; ramGb: number; online: boolean; profile: string | null; unknown?: boolean; cleanup?: { id: string; bytes: number; gb: number } | null };
 type WelcomeShortcuts = { talk: string; dictation: string };
 type WelcomeBridge = UiBridge & {
   complete: (practice?: boolean) => Promise<UiResult>;
   context: () => Promise<{ firstRun: boolean; askSetup: boolean; shortcuts?: WelcomeShortcuts }>;
   setupOffer: () => Promise<SetupOffer>;
-  chooseSetup: (accept: boolean, cleanup: boolean) => Promise<{ ok: boolean }>;
+  chooseSetup: (accept: boolean, cleanup: boolean, route?: "local" | "freellm") => Promise<{ ok: boolean }>;
   openMicSettings: () => void;
 };
 declare global { interface Window { filowWelcome: WelcomeBridge } }
@@ -313,6 +313,8 @@ function renderSetup() {
   const device = offer?.device === "mac" ? "Mac" : "PC";
   setLocalizedText($("#h-setup"), tr("welcome.setupTitle", { device }), state.resolvedLang);
   if (!offer) return;
+  $("#screen-routes").hidden = !offer.screenChoice;
+  $<HTMLInputElement>("#screen-free").disabled = !offer.online;
   $("#setup-name").textContent = offer.profile ? tr("welcome.setupProfile", { name: offer.profile }) : tr("welcome.setupLocal");
   $("#setup-facts").textContent = offer.ramGb > 0 ? tr("welcome.setupMemory", { gb: offer.ramGb }) : "";
   const download = offersDownload(counted(offer));
@@ -360,8 +362,10 @@ async function finish(acceptSetup: boolean) {
   if (busy) return;
   busy = true; render();
   try {
-    // A failed answer must not keep the user in the welcome: main() then asks with its own dialog.
-    if (steps.includes("setup")) await bridge.chooseSetup(acceptSetup, cleanupTicked).catch(() => undefined);
+    if (steps.includes("setup")) {
+      const route = offer?.screenChoice ? ($<HTMLInputElement>("#screen-free").checked ? "freellm" : "local") : undefined;
+      await bridge.chooseSetup(acceptSetup, cleanupTicked, route);
+    }
     stopMic();
     const result = await bridge.complete(steps.includes("intro") && $<HTMLInputElement>("#live-practice").checked);
     if (!result.ok) { errorKey = result.code; render(result.state); }

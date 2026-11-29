@@ -292,6 +292,8 @@ La guida di benvenuto consiglia una configurazione in base a RAM, grafica e spaz
 
 Il totale include il programma di installazione di Ollama su Windows o macOS quando serve. Su Linux, se la configurazione richiede Ollama, usa il comando nelle impostazioni dei modelli locali.
 
+Su un PC con risorse limitate la configurazione consiglia di elaborare le schermate sul computer. Se FreeLLMAPI è configurato, puoi sceglierlo e leggere la richiesta di consenso per lo screenshot.
+
 ### Primo avvio
 
 All’avvio normale, la Home mostra nove strumenti e guide. Scegli **Punti chiave**, poi **Apri il gobbo**. Quando il gobbo è inattivo, il collegamento **Home** permette di tornare alla lista. La configurazione dei modelli accettati e la pratica in sospeso si aprono per prime.

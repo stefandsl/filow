@@ -34,7 +34,7 @@ import { getSetupPreference } from "@/lib/prefs";
 import { createAnswerTurn, joinContinuation, resumePlan, sentenceParts, splitSentences } from "@/lib/buddy/turn";
 import { createProgressiveSpeech, moreFollows, type ProgressiveSpeech } from "@/lib/buddy/progressive";
 import { reopenAfterSpeech } from "@/lib/buddy/reopen";
-import { askSees, eyeToggle, screenLeaves, screenYesMissing, seesScreen, slowToSee, stillSees, wordsOnlyAfterYes, type LocalScreenMode } from "@/lib/buddy/sees";
+import { asksAboutScreen, askSees, eyeToggle, screenLeaves, screenYesMissing, seesScreen, slowToSee, stillSees, wordsOnlyAfterYes, type LocalScreenMode } from "@/lib/buddy/sees";
 import { keyLabel, type PillAction } from "@/lib/buddy/pill";
 import { createPausableClock, marksBegun } from "@/lib/buddy/motion";
 import { drawingStarts, markSentences, marksReleased } from "@/lib/buddy/marks-sync";
@@ -217,6 +217,22 @@ export default function OkFilowPanel() {
   const [localScreen, setLocalScreen] = useState<LocalScreenMode>(null);
   const localScreenRef = useRef<LocalScreenMode>(null);
   localScreenRef.current = localScreen;
+  type ScreenRoute = "local" | "freellm";
+  const [chooseScreenRoute, setChooseScreenRoute] = useState<((route: ScreenRoute | null) => void) | null>(null);
+  const screenLookup = useRef<{ preference: string; result: Promise<LocalScreenMode> } | null>(null);
+  const readLocalScreen = useCallback(() => {
+    const preference = getSetupPreference();
+    if (screenLookup.current?.preference === preference) return screenLookup.current.result;
+    const result = (async () => {
+      const res = await fetch(`/api/buddy/screen?setup=${encodeURIComponent(preference)}`, { headers: await engineHeadersRef.current() });
+      const mode = res.ok ? ((await res.json()) as { local?: LocalScreenMode }).local ?? null : null;
+      if (screenLookup.current?.preference === preference) setLocalScreen(mode);
+      return mode;
+    })().catch(() => null);
+    screenLookup.current = { preference, result };
+    void result.then(mode => { if (!mode && screenLookup.current?.result === result) screenLookup.current = null; });
+    return result;
+  }, []);
   const [asksSee, setAsksSee] = useState(true);
   /** The last answer's visuals in global DIP, for "Replay last answer". */
   const lastShown = useRef<{ avoid?: PlainRect[]; points: Parameters<OkFilowBridge["point"]>[0]; marks: Parameters<OkFilowBridge["draw"]>[0]; model: BuddyModel | null; cards: OkFilowCard[]; media?: MediaShow } | null>(null);
@@ -253,10 +269,7 @@ export default function OkFilowPanel() {
     });
     void b.stt.status().then((s) => setSttReady(s.ready)).catch(() => setSttReady(false));
     // What the setup for this computer picked for looking at the screen (the switch shows it until the user chooses).
-    void (async () => {
-      const res = await fetch(`/api/buddy/screen?setup=${encodeURIComponent(getSetupPreference())}`, { headers: await engineHeadersRef.current() });
-      if (res.ok) setLocalScreen(((await res.json()) as { local?: LocalScreenMode }).local ?? null);
-    })().catch(() => {});
+    void readLocalScreen();
     const offs = [
       b.onConfig(setStatus),
       b.onMode((m) => setModeState(m.mode)),
@@ -270,7 +283,7 @@ export default function OkFilowPanel() {
       // A panel that goes away can no longer be answered: nothing that was waiting may be sent.
       outRef.current?.dismissAll();
     };
-  }, []);
+  }, [readLocalScreen]);
 
   const setMode = useCallback((m: OkFilowMode, extra?: Record<string, unknown>) => {
     setModeState(m);
@@ -685,7 +698,44 @@ export default function OkFilowPanel() {
     // "Look at my screen" (lib/buddy/sees.ts): off, the question goes with the user's words only.
     // A continuation follows the eye as it is now, not as it was when the question was first asked.
     // A phone's question goes with its words only: no screenshot is taken at all (askPlan).
-    const seeing = plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), localScreenRef.current);
+    const screenQuestion = plan.capture && !resume && asksAboutScreen(question);
+    const local = screenQuestion ? await readLocalScreen() : localScreenRef.current;
+    if (abort.signal.aborted || run.current !== id) return;
+    if (screenQuestion && askRoute(statusRef.current) === "local" &&
+        (local === "none" || (local === "text" && statusRef.current?.seeScreen !== "on"))) {
+      setHeard(question);
+      setAnswer("");
+      setError("");
+      setMode("thinking");
+      b.text(coreText("screenRoute.needed", langRef.current));
+      const route = await new Promise<ScreenRoute | null>((resolve) => {
+        const cancel = () => resolve(null);
+        abort.signal.addEventListener("abort", cancel, { once: true });
+        setChooseScreenRoute(() => (choice: ScreenRoute | null) => {
+          abort.signal.removeEventListener("abort", cancel);
+          resolve(choice);
+        });
+        b.notice?.open();
+      });
+      setChooseScreenRoute(null);
+      b.notice?.close();
+      if (abort.signal.aborted || run.current !== id) return;
+      if (!route) {
+        b.text("");
+        turn.current.end(id);
+        return setMode("idle");
+      }
+      try {
+        const updated = await b.configure({ provider: route, seeScreen: "on" });
+        if (abort.signal.aborted || run.current !== id) return;
+        statusRef.current = updated;
+        setStatus(updated);
+      } catch {
+        turn.current.end(id);
+        return fail(coreText("ui.saveError", langRef.current));
+      }
+    }
+    const seeing = plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);
     setAsksSee(seeing);
     setHeard(opts.phone ? t("phoneHeard").replace("{device}", opts.phone.device).replace("{q}", question) : question);
     setAnswer(resume?.shown ?? "");
@@ -1072,7 +1122,7 @@ export default function OkFilowPanel() {
       abort.abort();
       if (handsFree.current) setTimeout(() => handsFree.current && listenAgain.current(), 1500);
     }
-  }, [endAnswer, engineHeaders, fail, groundAnswer, noteVisual, out, releaseMarks, sendMarks, setMode, speak, speaker, t]);
+  }, [endAnswer, engineHeaders, fail, groundAnswer, noteVisual, out, readLocalScreen, releaseMarks, sendMarks, setMode, speak, speaker, t]);
 
   /**
    * Resume (the button, the key). A paused answer carries on exactly where it paused: the text that
@@ -1751,6 +1801,15 @@ export default function OkFilowPanel() {
       </header>
 
       {notice && <OutboundNotice notice={notice} t={t} onDecide={(d) => void out.decide(d)} />}
+      {chooseScreenRoute && <section className="okf-notice" role="dialog" aria-labelledby="screen-route-question"
+        onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); chooseScreenRoute(null); } }}>
+        <h2 id="screen-route-question">{coreText("screenRoute.needed", lang)}</h2>
+        <div className="okf-notice-actions">
+          <button type="button" disabled={localScreen === "none"} onClick={() => chooseScreenRoute("local")}>{coreText("screenRoute.local", lang)}</button>
+          <button type="button" disabled={c?.offline} onClick={() => chooseScreenRoute("freellm")}>{coreText("screenRoute.free", lang)}</button>
+          <button type="button" onClick={() => chooseScreenRoute(null)}>{coreText("common.close", lang)}</button>
+        </div>
+      </section>}
       {cuConfirm && (
         <div className="okf-notice" role="alertdialog" aria-labelledby="okf-cu-confirm-title" aria-describedby="okf-cu-confirm-body" tabIndex={-1} data-testid="cu-confirm-dialog"
           onKeyDown={(e) => {

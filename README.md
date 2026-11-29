@@ -288,6 +288,8 @@ The welcome guide recommends a setup from the RAM, graphics hardware and free di
 
 The total includes the Ollama installer on Windows or macOS when it is needed. On Linux, install Ollama using the command in local model settings if your setup needs it.
 
+On a small PC, setup recommends private screen answers on this computer. When FreeLLMAPI is configured, you can choose it and review the screenshot consent notice.
+
 ### First start
 
 On an ordinary desktop launch, Home shows nine tools and guides. Choose **Talking points**, then **Open the prompter**. The idle prompter header has a **Home** link. Accepted model setup and pending practice open first.

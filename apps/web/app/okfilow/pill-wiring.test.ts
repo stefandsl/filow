@@ -43,7 +43,7 @@ describe("the panel and the eye", () => {
   it("a capture is asked for with the eye as it is when the question, or its continuation, starts", () => {
     expect(panel).toContain("const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing }) : NO_CAPTURE;");
     expect(panel.match(/b\.capture\(/g)).toHaveLength(1);
-    expect(panel).toContain("const seeing = plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), localScreenRef.current);");
+    expect(panel).toContain("const seeing = plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);");
   });
 });
 

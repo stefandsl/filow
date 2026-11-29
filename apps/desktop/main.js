@@ -443,9 +443,9 @@ ipcMain.handle("dictation:punctuation:download", event => {
     };
   });
   ipcMain.handle("welcome:setupOffer", event => { if (!uiSender(event, true)) throw new Error("Denied"); return welcomeOfferForStep(); });
-  ipcMain.handle("welcome:chooseSetup", (event, accept, cleanup) => {
+  ipcMain.handle("welcome:chooseSetup", (event, accept, cleanup, route) => {
     if (!uiSender(event, true) || typeof accept !== "boolean" || typeof cleanup !== "boolean") throw new Error("Denied");
-    return chooseWelcomeSetup(accept, cleanup);
+    return chooseWelcomeSetup(accept, cleanup, route);
   });
   ipcMain.on("welcome:openMicSettings", event => {
     if (!uiSender(event, true)) return;
@@ -474,7 +474,7 @@ async function welcomeOfferForStep() {
  * The setup step's answer. No offer shown (the scan failed and the step said "set up from Settings") =
  * nothing to download, whatever the button said; no second scan here.
  */
-function chooseWelcomeSetup(accept, cleanup = true) {
+function chooseWelcomeSetup(accept, cleanup = true, route) {
   const offer = welcomeSetup.offered;
   welcomeSetup.choice = offer ? setupChoice(offer, welcomeSetup.rec, accept, localAi.CATALOG, welcomeSetup.installed, cleanup) : null;
   welcomeSetup.shown = true; // answered: closing the window before this step still gets the question later
@@ -482,6 +482,9 @@ function chooseWelcomeSetup(accept, cleanup = true) {
   settings.welcomeSetupAnswer = { choice: welcomeSetup.choice };
   if (welcomeSetup.choice && welcomeSetup.items) {
     settings.setupQueue = { items: welcomeSetup.items.filter(i => i.name === "ollama-installer" || welcomeSetup.choice.models.includes(i.name)), next: 0 };
+  }
+  if (offer?.screenChoice && (route === "local" || (offer.online && route === "freellm"))) {
+    settings.okFilow = { ...settings.okFilow, provider: route, seeScreen: "on" };
   }
   try { saveSettings(); } catch (err) { logLine(`welcome: speech setup answer not saved: ${err.message}`); }
   logLine(`welcome: speech setup ${accept ? "accepted" : "declined"}${welcomeSetup.choice ? ` (${welcomeSetup.choice.models.join(", ")})` : ", nothing to download"}`);

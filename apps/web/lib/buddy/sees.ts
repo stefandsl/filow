@@ -2,6 +2,7 @@
 // settings (okFilow.seeScreen, apps/desktop/okfilow.js): "on" or "off" once the user has chosen,
 // "auto" until then, which keeps what the setup for this computer picked (packages/core/src/profile.ts
 // screenHelper: pictures on a PC that carries them, the user's words only on a modest one).
+import { asksWhere } from "./ground";
 import type { AskRoute } from "./outbound";
 
 export type SeeChoice = "auto" | "on" | "off";
@@ -32,6 +33,14 @@ export const eyeToggle = (choice: SeeChoice | undefined, route: AskRoute, local:
  * a question that was asked without the screen.
  */
 export const stillSees = (took: boolean, now: SeeChoice | undefined): boolean => took && now !== "off";
+
+/** Explicit screen references used to offer the picture helper for a screen question on Lite. */
+export function asksAboutScreen(question: string): boolean {
+  const text = question.normalize("NFKC");
+  if (/\b(?:on (?:my|the|this) screen|this (?:window|dialog|page|error)|the error under|point (?:to|at)|schermo|schermata|ecran)\b|на экране|画面/iu.test(text)) return true;
+  // A location question alone ("Where is Rome?") still works in words-only mode.
+  return asksWhere(text) && /(?:\b(?:button|menu|tab|icon|field|toolbar|click|zoom|row|column|undo|orders|pulsante|tasto|clic|riga|colonna|butonul|pictograma|meniul)\b|кнопк|вкладк|меню|ボタン|メニュー|アイコン)/iu.test(text);
+}
 
 /** What the request carries: the user's own choice, or nothing so the server keeps the setup's pick. */
 export const askSees = (choice: SeeChoice | undefined): boolean | undefined => (choice === "on" ? true : choice === "off" ? false : undefined);

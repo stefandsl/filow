@@ -16,6 +16,18 @@ const none = { sherpa: false, ollamaRunning: false, ollamaModels: [] as string[]
 const takeReady = { sherpa: true, ollamaRunning: true, ollamaModels: ["clef-flash:latest"], browserCache: false };
 
 describe("setup offer", () => {
+  it.each([
+    [8, 2, "none", null, true],
+    [16, 8, "none", null, false],
+    [32, 8, "discrete", 8, false],
+  ] as const)("offers a screen route for %i GB, %i cores, %s graphics", (ramGb, cores, gpuKind, vramGb, expected) => {
+    const machine = { ...hw, ramGb, cores, gpuKind, vramGb, freeGb: 80 };
+    const ai = createRequire(import.meta.url)("./localai.js");
+    const recommendation = ai.recommend(machine);
+    const offer = setupOffer({ hw: machine, rec: recommendation, catalog: ai.CATALOG, installed: none, online: true });
+    expect(offer.screenChoice).toBe(expected);
+  });
+
   it("on a fresh PC offers the whole recommendation with its real size and Ollama", () => {
     const o = setupOffer({ hw, rec, catalog: CATALOG, installed: none, online: true });
     expect(o).toMatchObject({ ask: true, ready: false, downloadGb: 22.8, needsOllama: true, device: "pc", ramGb: 32, online: true, profile: null });

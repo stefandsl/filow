@@ -3,11 +3,22 @@ import { describe, expect, it } from "vitest";
 import { createPausableClock, overControls } from "./motion";
 import { EYE_KEYS, PAUSE_KEYS, PILL_STATUSES, isPillAction, keyLabel, pauseKeyAction, pillView, talkHeld, withKey, type PillState } from "./pill";
 import type { BuddyTurn } from "./prompt";
-import { eyeToggle, seesScreen, stillSees } from "./sees";
+import { asksAboutScreen, eyeToggle, seesScreen, stillSees } from "./sees";
 import { OKF_TEXT } from "./text";
 import { createAnswerTurn, cutToSentence, joinContinuation, resumePlan, splitSentences } from "./turn";
 
 const pill = (over: Partial<PillState> = {}): PillState => ({ sees: true, paused: false, resumable: false, ...over });
+
+describe("screen questions on a words-only setup", () => {
+  it.each(["Where is the Save button?", "Dove si trova il pulsante Salva?", "Где кнопка сохранения?",
+    "Unde este butonul Salvare?", "保存ボタンはどこですか？", "Explain this error."])("offers pictures for %s", question => {
+    expect(asksAboutScreen(question)).toBe(true);
+  });
+
+  it.each(["Where is Rome?", "Show me a photo of a leaf.", "Summarize my selected text."])("keeps %s in words-only mode", question => {
+    expect(asksAboutScreen(question)).toBe(false);
+  });
+});
 
 describe("the eye button", () => {
   it("flips what the next question would do, and the result is the user's own choice", () => {

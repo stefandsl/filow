@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld("filowWelcome", {
   context: () => ipcRenderer.invoke("welcome:context"),
   setupOffer: () => ipcRenderer.invoke("welcome:setupOffer"),
   // cleanup: the step's "S1-mini by Superwhisper" line (ticked unless the user unticked it).
-  chooseSetup: (accept, cleanup) => ipcRenderer.invoke("welcome:chooseSetup", accept === true, cleanup !== false),
+  chooseSetup: (accept, cleanup, route) => ipcRenderer.invoke("welcome:chooseSetup", accept === true, cleanup !== false, route),
   // Fixed destination (the OS microphone privacy page); the renderer cannot pass a URL.
   openMicSettings: () => ipcRenderer.send("welcome:openMicSettings"),
 });

@@ -79,6 +79,8 @@ function setupOffer({ hw, rec, catalog, installed, online, profile = null }) {
   const known = missing.filter((n) => isInstalled(n, catalog, installed) === false);
   const downloadGb = Math.round(known.reduce((s, n) => s + (catalog[n] ? catalog[n].dl : 0), 0) * 10) / 10;
   return {
+    // Lite installs the Balanced picture model in words-only mode when it fits.
+    screenChoice: rec.profile === "lite" && rec.models.includes("lfm3-vl"),
     ask: rec.models.length > 0,
     // ready: a first take needs nothing more. The rest of the recommendation (slides, screen helper) is
     // still offered, as an optional download of downloadGb (review T3 finding 4).

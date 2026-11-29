@@ -126,8 +126,8 @@ describe("S1-mini in the welcome's setup step", () => {
   });
   it("the page has the line as a ticked checkbox and sends the tick with the answer", () => {
     expect(here("welcome.html")).toMatch(/<input type="checkbox" id="setup-cleanup" checked>/);
-    expect(here("welcome.ts")).toContain("bridge.chooseSetup(acceptSetup, cleanupTicked)");
-    expect(here("welcome-preload.js")).toContain('ipcRenderer.invoke("welcome:chooseSetup", accept === true, cleanup !== false)');
+    expect(here("welcome.ts")).toContain("bridge.chooseSetup(acceptSetup, cleanupTicked, route)");
+    expect(here("welcome-preload.js")).toContain('ipcRenderer.invoke("welcome:chooseSetup", accept === true, cleanup !== false, route)');
   });
 });
 
