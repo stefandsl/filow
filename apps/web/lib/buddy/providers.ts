@@ -22,7 +22,7 @@ import { answerLang } from "./lang";
 import { parseBuddyAnswer } from "./prompt";
 import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
-import { localTargetPrompt } from "./local-target-prompt";
+import { isSmallScreenHelper, localTargetPrompt } from "./local-target-prompt";
 import { memoryBlock } from "./memory";
 
 export type BuddyProviderId = "local" | "cloud" | "freellm";
@@ -175,6 +175,26 @@ export const WARM_MIN_VRAM_GB = 12;
 export const LOCAL_CONTEXT = { num_ctx: 8192 };
 
 /**
+ * Tokens the small screen helper reads in one batch. It runs on llama-server, which cannot roll this
+ * model's memory back to any token (sliding-window attention): for a new question it restores a
+ * checkpoint made about one batch before the end of the last prompt, and reads everything after it
+ * again. At the default batch (1024 in the server log) that was about 1000 tokens per question, 660 of
+ * them the unchanged system prompt.
+ * X-19-1, 29/11/2026, Ollama 0.40.19, 2 cores, no graphics card, the same 10 questions, prompt read
+ * per question (median): 13.4 s at the default, 7.7 s at 512, 4.9 s at 256. A question longer than one
+ * batch leaves no checkpoint before it, and then the whole prompt is read again: 22 s at 128, and at
+ * 256 with a long question. A question with its screenshot, screen hint and note measured about 350
+ * tokens, so 512 and not 256. In the app on the same PC, the same 10 spoken questions: prompt read
+ * 17.3 s before and 10.2 s after, first spoken word 23.0 s before and 15.7 s after, same answers.
+ */
+export const SMALL_HELPER_BATCH = 512;
+
+/** Ollama options that size the runner: the same for the warm-up of a model and for every question to it, or Ollama loads the model again. */
+export function localContext(model: string): { num_ctx: number; num_batch?: number } {
+  return isSmallScreenHelper(model) ? { ...LOCAL_CONTEXT, num_batch: SMALL_HELPER_BATCH } : LOCAL_CONTEXT;
+}
+
+/**
  * Whether loading OK Filow's helpers on this PC now would push the decision model out of the
  * graphics card: a card with its own memory under WARM_MIN_VRAM_GB, and the decision model installed
  * here (a take can run on it) rather than on the user's own server.
@@ -209,14 +229,14 @@ export async function warmLocalModel(preference?: unknown): Promise<{ model: str
     keepCard = warmEvictsDecision(gpu, decision, installed);
   }
   // The small model that places the points is loaded too, so the first point does not wait for it. Its failure is not the answer's.
-  if (pointer && !(keepCard && here(pointerAt))) void fetch(`${pointerAt?.base ?? OLLAMA_URL()}/api/generate`, { method: "POST", signal: AbortSignal.timeout(180_000), headers: { "Content-Type": "application/json", ...pointerAt?.headers }, body: JSON.stringify({ model: pointer, keep_alive: "30m", options: LOCAL_CONTEXT }) }).catch(() => null);
+  if (pointer && !(keepCard && here(pointerAt))) void fetch(`${pointerAt?.base ?? OLLAMA_URL()}/api/generate`, { method: "POST", signal: AbortSignal.timeout(180_000), headers: { "Content-Type": "application/json", ...pointerAt?.headers }, body: JSON.stringify({ model: pointer, keep_alive: "30m", options: localContext(pointer) }) }).catch(() => null);
   if (keepCard && here(at)) return { model, ok: false, skipped: "decision-model" };
   try {
     const res = await fetch(`${at?.base ?? OLLAMA_URL()}/api/generate`, {
       method: "POST",
       signal: AbortSignal.timeout(180_000),
       headers: { "Content-Type": "application/json", ...at?.headers },
-      body: JSON.stringify({ model, keep_alive: "30m", options: LOCAL_CONTEXT }),
+      body: JSON.stringify({ model, keep_alive: "30m", options: localContext(model) }),
     });
     return { model, ok: res.ok };
   } catch {
@@ -340,7 +360,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
         think: process.env.BUDDY_LOCAL_THINK === "1",
         keep_alive: "30m",
         // num_predict: a looping small model once ran 5,800 tokens (45 s); a real answer with a drawing is about 500.
-        options: { ...LOCAL_CONTEXT, temperature: shape?.temperature ?? 0.3, num_predict: (shape?.maxTokens ?? 1500) * (process.env.BUDDY_LOCAL_THINK === "1" ? 4 : 1) },
+        options: { ...localContext(model), temperature: shape?.temperature ?? 0.3, num_predict: (shape?.maxTokens ?? 1500) * (process.env.BUDDY_LOCAL_THINK === "1" ? 4 : 1) },
         // A JSON schema the answer must follow (Ollama structured output), when the caller has one.
         ...(shape?.format ? { format: shape.format } : {}),
         messages: [
