@@ -171,7 +171,7 @@ button:not(:disabled):active { transform: translateY(1px); }
 
 @media (min-width: 1440px) {
   .brand { padding: 32px; }
-  .panel { padding: 32px clamp(32px, 5vw, 96px) 0; }
+  .panel { padding: 32px 32px 0; }
   .step, .actions { max-width: 48rem; }
   .intro-video { max-height: none; }
 }

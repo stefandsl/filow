@@ -49,8 +49,20 @@ it('uses quiet labels, keyboard focus and bounded control transitions', () => {
 });
 it('keeps the reason for an unavailable Settings option readable and custom switches visibly focused', () => {
   const declarations = (selector: string) => sheet.nodes.find(node => node.type === 'rule' && node.selector === selector)?.toString();
-  expect(declarations('.easy-choice .setup-option:has(input:disabled)')).toContain('opacity: .78');
+  expect(declarations('.easy-choice .setup-option.off:has(input:disabled)')).toContain('opacity: .78');
   expect(css).toMatch(/\.easy-row\.custom \.easy-switch:focus-visible,[^{]+\{\s*outline: 3px solid var\(--accent\);[^}]*box-shadow: 0 0 0 5px var\(--home-gold-edge\)/);
+});
+
+it('keeps the selected Settings card filled when a save disables the radios', () => {
+  const selected = sheet.nodes.find(node => node.type === 'rule' && node.selector === '.easy-main .setup-option.on');
+  expect(selected?.toString()).toContain('background: var(--home-selected)');
+  expect(selected?.toString()).toContain('opacity: 1');
+  expect(css).not.toContain('.easy-choice .setup-option:has(input:disabled)');
+});
+
+it('centers the download label in the stretched offer button at 600px', () => {
+  const narrow = sheet.nodes.find(node => node.type === 'atrule' && node.params === '(max-width: 600px)' && node.toString().includes('.easy-offer'));
+  expect(narrow?.toString()).toMatch(/\.easy-offer \.btn\s*\{[^}]*justify-content: center/);
 });
 
 it('uses drawn icons and plain visible strings across all polish surfaces', () => {
