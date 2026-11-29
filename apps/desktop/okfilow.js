@@ -3,14 +3,14 @@
 // bubble, pointing), a small panel window that is also the "brain" (mic, speech-to-text, the
 // /api/buddy/ask call, the voice), a tray icon, the hold-to-talk hotkey and the screenshots.
 // Screenshots stay in memory; every OK Filow window is excluded from capture.
-const { app, BaseWindow, View, BrowserWindow, Tray, Menu, screen, desktopCapturer, ipcMain, globalShortcut: electronShortcuts, nativeImage, shell, systemPreferences } = require("electron");
+const { app, BaseWindow, View, BrowserWindow, Tray, Menu, screen, nativeTheme, desktopCapturer, ipcMain, globalShortcut: electronShortcuts, nativeImage, shell, systemPreferences } = require("electron");
 const { globalInputOff, shortcutsFor, REFUSED_INSERT } = require("./global-input");
 /** Test isolation (global-input.js): no hook, no global shortcut, no typing into other windows, no focus taken. */
 const INPUT_OFF = globalInputOff();
 const globalShortcut = shortcutsFor(electronShortcuts, INPUT_OFF);
 const { keyboardPermission } = require("./mac-permissions");
 const path = require("node:path");
-const { createShakeInput, createGestures, chordHeld, ARM_MS } = require("./okfilow-gestures");
+const { hookKeys, createShakeInput, createGestures, chordHeld, ARM_MS } = require("./okfilow-gestures");
 const { createReleaseTail, RELEASE_TAIL_MS } = require("./dictation-release");
 const { createHookRetry, describeHookError, QUICK_MS } = require("./okfilow-hook-retry");
 const { loadUiohook } = require("./uiohook");
@@ -190,6 +190,25 @@ function nextCfg(was, patch) {
   if (!["auto", "codex", "claude"].includes(next.agentCli)) next.agentCli = "auto";
   next.consent = sanitizeConsent(next.consent);
   return next;
+}
+
+// A provisional press owns only the native window and its timers.
+function createPreview({ prepare, opacity, hide, warm, reducedMotion }) {
+  let timers = [], watchdog;
+  function preview(kind) {
+    for (const timer of timers) clearTimeout(timer);
+    clearTimeout(watchdog);
+    timers = [];
+    if (!kind) { hide(); return; }
+    const pressed = performance.now();
+    if (!prepare(kind)) return;
+    const steps = reducedMotion() ? [0.65] : [0.25, 0.4, 0.55, 0.65];
+    steps.forEach((value, i) => timers.push(setTimeout(() => opacity(value), Math.max(0, 60 + i * 20 - (performance.now() - pressed)))));
+    timers.push(setTimeout(warm, 0));
+    watchdog = setTimeout(() => preview(null), ARM_MS + 400);
+  }
+  preview.confirm = () => clearTimeout(watchdog);
+  return preview;
 }
 
 function createOkFilow(deps) {
@@ -746,37 +765,54 @@ function createOkFilow(deps) {
   // Paint the provisional glyph with native views. A hidden full-display web
   // surface can take several frames to present after its renderer has painted.
   let previewWindow = null;
-  const previewBars = [];
+
   function buildPreview() {
     previewWindow = new BaseWindow({
       width: 42, height: 28, show: false, frame: false, thickFrame: false,
       focusable: false, resizable: false, skipTaskbar: true, hasShadow: false,
+      opacity: process.platform === "linux" ? 1 : 0,
       roundedCorners: true, backgroundColor: "#19191c",
     });
     previewWindow.setIgnoreMouseEvents(true);
     previewWindow.setAlwaysOnTop(true, "screen-saver");
     previewWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     previewWindow.setContentProtection(hidden());
-    for (const [x, height] of [[11, 8], [19, 16], [27, 10]]) {
-      const bar = new View();
-      bar.setBounds({ x, y: (28 - height) / 2, width: 4, height });
-      bar.setBackgroundColor(cfg().color);
-      bar.setBorderRadius(2);
-      previewWindow.contentView.addChildView(bar);
-      previewBars.push(bar);
-    }
+    const dot = new View();
+    dot.setBounds({ x: 17, y: 10, width: 8, height: 8 });
+    dot.setBackgroundColor("#eeeeee");
+    dot.setBorderRadius(4);
+    previewWindow.contentView.addChildView(dot);
+    // Keep the small, click-through surface composed at zero opacity between presses.
+    // Showing a hidden HWND on every chord adds a compositor frame to the first pixel.
+    if (process.platform !== "linux") showWindow(previewWindow, "shortcut indicator", true);
   }
-  function preview(kind) {
-    if (!previewWindow || previewWindow.isDestroyed()) return;
-    if (!kind) {
-      if (previewWindow.isVisible()) previewWindow.hide();
-      return;
-    }
-    if (held || outbound.active() || !(kind === "dictate" ? dictation.cfg().enabled : cfg().enabled)) return;
-    const b = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
-    previewWindow.setPosition(b.x + Math.round((b.width - 42) / 2), b.y + 12);
-    showWindow(previewWindow, "shortcut indicator", true);
-  }
+  const preview = createPreview({
+    prepare(kind) {
+      if (!previewWindow || previewWindow.isDestroyed() || held || outbound.active()) return false;
+      if (!(kind === "dictate" ? dictation.cfg().enabled : cfg().enabled)) return false;
+      const b = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
+      previewWindow.setPosition(b.x + Math.round((b.width - 42) / 2), b.y + 12);
+      // Linux does not support window opacity. Keep its window hidden through the delay.
+      return true;
+    },
+    opacity(value) {
+      previewWindow.setOpacity(value);
+      if (!previewWindow.isVisible()) showWindow(previewWindow, "shortcut indicator", true);
+    },
+    reducedMotion: () => nativeTheme.prefersReducedMotion || process.platform === "linux",
+    hide() {
+      if (!previewWindow || previewWindow.isDestroyed()) return;
+      if (process.platform === "linux") previewWindow.hide();
+      else previewWindow.setOpacity(0);
+    },
+    warm: () => { if (cfg().enabled && !overlays.size) buildOverlays(); },
+  });
+
+  ipcMain.on("okfilow:overlay:painted", (e, painted) => {
+    if (!ourSender(e) || mode !== painted || !["opening", "listening"].includes(mode)) return;
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    if (e.sender === overlays.get(display.id)?.webContents) preview(null);
+  });
 
   function showOverlays() {
     // The synthetic screen of a measured run (QA_SCREEN): no overlay is ever built or shown.
@@ -906,7 +942,8 @@ function createOkFilow(deps) {
       clearTimeout(fadeTimer);
       showOverlays();
     } else scheduleFade();
-    preview(null);
+    if (mode === "opening" || mode === "listening") preview.confirm();
+    else preview(null);
   }
 
   // ---- panel (also the brain) ----
@@ -977,7 +1014,6 @@ function createOkFilow(deps) {
     const { dictation: dictationOn, ...rest } = patch || {};
     if (typeof dictationOn === "boolean") dictation.configure({ enabled: dictationOn });
     const c = setCfg(rest);
-    if (patch?.color) for (const bar of previewBars) bar.setBackgroundColor(c.color);
     if (bareChanged) void wake?.setBare(c.wakeSensitivity, c.wakeBare);
     else wake?.reconcile();
     // OK Filow or its eye turned on: the screen names helper is ready by the next question
@@ -1075,6 +1111,7 @@ function createOkFilow(deps) {
   // mouse draws a highlighter stroke on the overlay (the overlay takes the mouse only for that time) and
   // the model sees what was marked.
   let gestures = null;
+  let hookInput;
   let purpose = null; // "talk" | "dictate" while the mic is open from a hold
   let handsFree = false;
   let panelQuestion = false;
@@ -1392,12 +1429,6 @@ function createOkFilow(deps) {
       const missing = keyboardPermission({ platform: process.platform, systemPreferences });
       if (missing) throw Object.assign(new Error(`macOS has not allowed reading the keyboard yet (${missing})`), { permission: missing });
       const { uIOhook, UiohookKey: K } = loadUiohook();
-      const map = {
-        [K.Ctrl]: "ctrl", [K.CtrlRight]: "ctrl",
-        [K.Alt]: "alt", [K.AltRight]: "alt",
-        [K.Shift]: "shift", [K.ShiftRight]: "shift",
-        [K.Meta]: "meta", [K.MetaRight]: "meta",
-      };
       // Made once: a retry (Windows refused the hook) must not swap it for a fresh one while a chord is
       // down or a dictation runs, or the key-ups go to the new one and the old session never ends.
       // Listeners from a failed attempt are dropped so a retry does not add a second set.
@@ -1409,16 +1440,16 @@ function createOkFilow(deps) {
         dictateMode: () => dictation.cfg().mode,
         preview, emit: onGesture,
       });
+      hookInput = hookKeys(gestures, K, process.platform);
       uIOhook.on("keydown", (e) => {
         // Windows injects a keycode-0 "mask" key while Win is held (so Start does not open): not a key press.
         if (!e.keycode) return;
-        const k = map[e.keycode] || null;
-        gestures.keydown(k, process.platform === "win32" && e.keycode === K.AltRight);
+        const k = hookInput.down(e);
         if (!k) dictation.userMoved(); // the caret may have moved: no joining space before the next dictation
         // Hands-free dictation: after the user's own Enter or Tab the next phrase starts without a space.
         if (phraseRun && (e.keycode === K.Enter || e.keycode === K.NumpadEnter || e.keycode === K.Tab)) phraseRun.moved();
       });
-      uIOhook.on("keyup", (e) => { if (e.keycode) gestures.keyup(map[e.keycode] || null); });
+      uIOhook.on("keyup", hookInput.up);
       // Key-ups on the secure desktop (Win+L, Ctrl+Alt+Del, sleep) never reach the hook: start clean
       // after them. (The modifier flags on hook events are not reliable on Windows: Alt reads false.)
       // Once only: a failed start is retried (okfilow-hook-retry.js) and must not add listeners each time.
@@ -1669,16 +1700,16 @@ function createOkFilow(deps) {
   /** Test builds only (FILOW_OKF_QA_KEYS=1): key presses for the gestures, as the hook would deliver them. */
   ipcMain.on("okfilow:qa:key", (e, type, key) => {
     if (!QA_KEYS || !ourSender(e) || !gestures) return;
-    const mod = ["ctrl", "alt", "shift", "meta"].includes(key) ? key : null;
     // "eye" and "pause": what the two global shortcuts do, so a run under test isolation can press them.
     if (key === "escape") { if (type === "down") pressEsc(); return; }
     if (type === "down" && key === "eye") return void control("eye", "key");
     if (type === "down" && key === "pause") return void control(pauseKeyAction(mode, pill), "key");
     if (key === "eye" || key === "pause") return;
-    if (key === "altgr" && type === "down") gestures.keydown("alt", true);
-    else if (key === "altgr" && type === "up") gestures.keyup("alt");
-    else if (type === "down") gestures.keydown(mod);
-    else if (type === "up") gestures.keyup(mod);
+    const K = loadUiohook().UiohookKey;
+    const codes = { ctrl: K.Ctrl, alt: K.Alt, shift: K.Shift, meta: K.Meta, altgr: K.AltRight };
+    const event = { keycode: Object.hasOwn(codes, key) ? codes[key] : K.T, time: performance.now() };
+    if (type === "down") hookInput.down(event);
+    else if (type === "up") hookInput.up(event);
   });
   /** A click on a control of the pill (an overlay), or the same from the panel's row. */
   ipcMain.on("okfilow:control", (e, action) => { if (ourSender(e)) control(pillAction(action), "button"); });
@@ -2059,7 +2090,7 @@ function createOkFilow(deps) {
     if (qaScreen) logLine(`okfilow: qa screen: ${qaScreen.count} picture(s), overlays off`);
     buildTray();
     buildPanel();
-    if (!QA_SCREEN) { buildOverlays(); buildPreview(); }
+    if (!QA_SCREEN) buildPreview();
     startHook();
     bindPillKeys();
     // The screen names helper is ready before the first question (about 0.1 s to start; Windows only).
@@ -2070,7 +2101,7 @@ function createOkFilow(deps) {
       sendPanel("okfilow:config", status());
     });
     for (const event of ["display-added", "display-removed", "display-metrics-changed"]) {
-      screen.on(event, () => { if (!QA_SCREEN) buildOverlays(); });
+      screen.on(event, () => { if (!QA_SCREEN && visible) buildOverlays(); });
     }
     // A display change (docking, a remote session taking over) is another moment the hook may register again.
     for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => hookRetry.nudge());
@@ -2152,4 +2183,4 @@ function pagePointOnScreen(content, zoom, at) {
   return { x: Math.round(content.x + px), y: Math.round(content.y + py) };
 }
 
-module.exports = { createOkFilow, createQaScreen, hotkeyHeld, okfilowSender, HOTKEYS, DEFAULTS, nextCfg, pagePointOnScreen, redactSecrets };
+module.exports = { createPreview, createOkFilow, createQaScreen, hotkeyHeld, okfilowSender, HOTKEYS, DEFAULTS, nextCfg, pagePointOnScreen, redactSecrets };

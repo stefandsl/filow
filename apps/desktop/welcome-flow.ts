@@ -49,14 +49,7 @@ export function micErrorKind(name: string): MicErrorKind {
   return "busy";
 }
 
-/** RMS of a frame (0..1) to a meter level (0..1) on a dB scale: -60 dBFS reads 0, -6 dBFS reads 1. */
-export function levelFromRms(rms: number): number {
-  if (!(rms > 0)) return 0;
-  const db = 20 * Math.log10(rms);
-  return Math.min(1, Math.max(0, (db + 60) / 54));
-}
-
-/** Level that counts as sound (about -33 dBFS: speech near the microphone, not room noise). */
+/** Displayed level that counts toward the microphone check. */
 export const MIC_SOUND_LEVEL = 0.5;
 /** Sound needed, in total, before the check passes. */
 export const MIC_HEARD_MS = 400;

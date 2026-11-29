@@ -29,6 +29,7 @@ contextBridge.exposeInMainWorld("okFilow", {
   cards: (list) => ipcRenderer.send("okfilow:cards", list),
   showModel: (model) => ipcRenderer.send("okfilow:model:show", model),
   modelReady: () => ipcRenderer.send("okfilow:model:ready"),
+  overlayPainted: mode => ipcRenderer.send("okfilow:overlay:painted", mode),
   overlayReady: () => ipcRenderer.send("okfilow:overlay:ready"),
   modelHover: (active) => ipcRenderer.send("okfilow:model:hover", active),
   modelRects: (rects) => ipcRenderer.send("okfilow:model:rects", rects),

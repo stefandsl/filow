@@ -767,7 +767,7 @@ OK Filow è un aiutante dell'app desktop che vede lo schermo sotto il mouse e ri
 puntino che può indicare ciò di cui parla. Gesti (un altro tasto premuto mentre tieni una
 combinazione la annulla):
 
-- **Tieni Ctrl+Alt** e parla per chiedere di ciò che è sullo schermo (la combinazione si cambia nelle sue impostazioni). Un piccolo indicatore conferma la pressione dei tasti. Attendi il segnale di ascolto prima di parlare. Se rilasci subito i tasti o usi un’altra scorciatoia, l’indicatore scompare.
+- **Tieni Ctrl+Alt** e parla per chiedere di ciò che è sullo schermo (la combinazione si cambia nelle sue impostazioni). Un puntino tenue conferma la pressione dei tasti. Attendi il segnale di ascolto prima di parlare. Se rilasci subito i tasti o usi un’altra scorciatoia, l’indicatore scompare. Dopo un clic con un modificatore premuto o dopo aver aggiunto Maiusc, rilascia tutti i modificatori prima di riprovare. Su Windows la digitazione con AltGr lascia chiuso il microfono.
 - **Tieni Ctrl+Win** per dettare nel campo attivo, in qualsiasi app; **tocca Ctrl+Win due volte** per il vivavoce.
 - **Tocca Ctrl due volte** per aprire una casella e scrivere la domanda.
 

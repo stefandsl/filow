@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createMicMeter } from "../../packages/core/src/mic-meter";
 import * as welcomeFlow from "./welcome-flow";
-import { welcomeSteps, micErrorKind, levelFromRms, micTick, MIC_HEARD_MS, MIC_SILENT_MS, startMic, micActionsShown, micFocusMove, micDeviceChange, offersDownload, escapeAction, segmentJaPhrases, type MicState } from "./welcome-flow";
+import { welcomeSteps, micErrorKind, micTick, MIC_HEARD_MS, MIC_SILENT_MS, startMic, micActionsShown, micFocusMove, micDeviceChange, offersDownload, escapeAction, segmentJaPhrases, type MicState } from "./welcome-flow";
 
 describe("welcome steps", () => {
   it("guides a first run through language, microphone and setup", () => {
@@ -46,21 +47,6 @@ describe("microphone errors", () => {
   ])("%s means %s", (name, kind) => expect(micErrorKind(name)).toBe(kind));
 });
 
-describe("level meter", () => {
-  it("maps silence to 0 and a normal voice to the upper half", () => {
-    expect(levelFromRms(0)).toBe(0);
-    expect(levelFromRms(0.0005)).toBe(0); // -66 dBFS, below the floor
-    expect(levelFromRms(0.05)).toBeGreaterThan(0.5); // -26 dBFS, a voice at arm's length
-    expect(levelFromRms(1)).toBe(1);
-    expect(levelFromRms(Number.NaN)).toBe(0);
-  });
-  it("is monotonic", () => {
-    const xs = [0.001, 0.003, 0.01, 0.03, 0.1, 0.3];
-    const ys = xs.map(levelFromRms);
-    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
-  });
-});
-
 describe("microphone check", () => {
   const listening: MicState = startMic();
   const run = (levels: number[], dt = 50, from = listening) => levels.reduce((s, l) => micTick(s, l, dt), from);
@@ -85,11 +71,13 @@ describe("microphone check", () => {
     expect(run(Array(400).fill(0), 50, heard).status).toBe("heard");
   });
   it("room noise (about -45 dBFS) never counts as speech, however long it lasts", () => {
-    const noise = levelFromRms(10 ** (-45 / 20));
+    const noise = createMicMeter()(10 ** (-45 / 20), 50);
     expect(run(Array(400).fill(noise)).status).toBe("silent");
   });
-  it("a voice near the microphone (about -26 dBFS) counts", () => {
-    expect(run(Array(10).fill(levelFromRms(0.05))).status).toBe("heard");
+  it("quiet speech at -45 dBFS over a -70 dBFS room counts", () => {
+    const meter = createMicMeter();
+    const levels = [-70, ...Array(10).fill(-45)].map(db => meter(10 ** (db / 20), 50));
+    expect(run(levels).status).toBe("heard");
   });
   it("shows the help after 6 s of quiet, not before 5 s", () => {
     expect(run(Array(100).fill(0), 50).status).toBe("listening"); // 5 s

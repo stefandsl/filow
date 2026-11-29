@@ -96,6 +96,14 @@ export default function OkFilowOverlay() {
   const keptMarks = useRef<Rect | null>(null);
   const pointAvoid = useRef<Rect[]>([]);
   const [here, setHere] = useState(false);
+  // Let the native shortcut cue hand over after this display has painted its live state.
+  useEffect(() => {
+    if (!here || (mode !== "opening" && mode !== "listening")) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => okFilowBridge()?.overlayPainted?.(mode));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [here, mode]);
   // `done`: drawn before a stop (Resume after Stop): shown as it was, not drawn again.
   const [marks, setMarks] = useState<MarkSet>({ id: 0, list: [] });
   const marksNow = useRef(marks);

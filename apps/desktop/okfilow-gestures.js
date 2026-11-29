@@ -42,13 +42,8 @@ function createGestures(o) {
   let activeSecond = false; // the running dictation began right after a brief press
   let arming = null; // { kind, timer, since }
   let suppressed = false;
-  let rightAlt = false;
-  let previewTimer;
-  function clearPreview() {
-    if (previewTimer !== undefined) ct(previewTimer);
-    previewTimer = undefined;
-    o.preview?.(null);
-  }
+  let leftCtrlAt = null, rightAltAt = null;
+  function clearPreview() { o.preview?.(null); }
   let ctrlTap = { since: 0, clean: false, last: 0 };
   // When the last short tap of each chord ended: two close together are a double tap.
   const lastTap = { dictate: 0, talk: 0 };
@@ -123,15 +118,12 @@ function createGestures(o) {
       const since = now();
       // Dictation: does this press begin right after a brief one? (Then it is the second of a pair.)
       const second = kind === "dictate" && lastTap.dictate > 0 && since - lastTap.dictate < DOUBLE_GAP_MS;
-      // Right Alt with Ctrl is also how Windows delivers AltGr. Keep its normal hold
-      // semantics, but never flash a preview while the next character is being composed.
-      if (o.preview && !(rightAlt && down.ctrl)) previewTimer = st(() => o.preview(kind), 12);
       arming = { kind, since, second, timer: st(() => { arming = null; active = kind; activeSince = since; activeSecond = second; o.emit(`${kind}:start`); }, ARM_MS) };
+      o.preview?.(kind);
     }
   }
 
-  function keydown(mod, isRightAlt = false) {
-    if (isRightAlt) rightAlt = true;
+  function keydown(mod, isRightAlt = false, at = now(), isLeftCtrl = true) {
     if (!mod) {
       // Another key: whatever chord is down was a shortcut, not a question.
       ctrlTap.clean = false;
@@ -144,6 +136,10 @@ function createGestures(o) {
     }
     if (down[mod]) return; // key repeat
     down[mod] = true;
+    if (isRightAlt) rightAltAt = at;
+    if (mod === "ctrl" && isLeftCtrl) leftCtrlAt = at;
+    // Windows synthesizes left Ctrl for AltGr. Native event times survive a busy main thread.
+    if (leftCtrlAt !== null && rightAltAt !== null && Math.abs(rightAltAt - leftCtrlAt) <= 3) suppressed = true;
     if (mod === "ctrl" && MODS.every((m) => m === "ctrl" || !down[m])) ctrlTap = { ...ctrlTap, since: now(), clean: true };
     else ctrlTap.clean = false;
     update("down");
@@ -152,7 +148,8 @@ function createGestures(o) {
   function keyup(mod) {
     if (!mod || !down[mod]) return;
     down[mod] = false;
-    if (mod === "alt") rightAlt = false;
+    if (mod === "alt") rightAltAt = null;
+    if (mod === "ctrl") leftCtrlAt = null;
     if (mod === "ctrl" && ctrlTap.clean && now() - ctrlTap.since < TAP_MS) {
       if (now() - ctrlTap.last < DOUBLE_MS) { ctrlTap.last = 0; o.emit("text:open"); }
       else ctrlTap.last = now();
@@ -177,7 +174,7 @@ function createGestures(o) {
    * reach the hook, so the caller resets on lock, unlock, suspend and resume.
    */
   function reset() {
-    rightAlt = false;
+    leftCtrlAt = rightAltAt = null;
     clearPreview();
     for (const m of MODS) down[m] = false;
     suppressed = false;
@@ -203,6 +200,24 @@ function createGestures(o) {
     keydown, keyup, mousedown, reset, escape, endToggle,
     get active() { return active || (toggled ? "dictate" : null); },
     get anyDown() { return MODS.some((m) => down[m]); },
+  };
+}
+
+/** Map native hook events before gesture recognition. Some hooks preserve the injected Ctrl scan code. */
+function hookKeys(gestures, K, platform) {
+  const windows = platform === "win32";
+  const mods = new Map([
+    [K.Ctrl, "ctrl"], [K.CtrlRight, "ctrl"], [K.Alt, "alt"], [K.AltRight, "alt"],
+    [K.Shift, "shift"], [K.ShiftRight, "shift"], [K.Meta, "meta"], [K.MetaRight, "meta"],
+  ]);
+  if (windows) mods.set(0x21d, "ctrl");
+  return {
+    down({ keycode, time }) {
+      const mod = mods.get(keycode) || null;
+      if (keycode) gestures.keydown(mod, windows && keycode === K.AltRight, time, keycode === K.Ctrl || keycode === 0x21d);
+      return mod;
+    },
+    up({ keycode }) { if (keycode) gestures.keyup(mods.get(keycode) || null); },
   };
 }
 
@@ -244,4 +259,4 @@ function createShakeInput({ enabled, scale, close, now = () => performance.now()
   };
 }
 
-module.exports = { createShakeInput, shakeStep, createGestures, chordHeld, ARM_MS, TAP_MS, DOUBLE_MS, SHORT_MS, DOUBLE_GAP_MS };
+module.exports = { hookKeys, createShakeInput, shakeStep, createGestures, chordHeld, ARM_MS, TAP_MS, DOUBLE_MS, SHORT_MS, DOUBLE_GAP_MS };

@@ -459,3 +459,8 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R504 (2026-11-29, X-19-8): Keep provisional shortcut feedback independent of microphone and recognizer startup. Check a tap, early click, foreign chord, both Windows AltGr event orders and the 249/250 ms boundary.
 - R505 (2026-11-29, X-19-8): Compute display loudness around the microphone frame mean and keep adaptive gain out of speech decisions. Check a constant bias, quiet and hot syllables, and the Welcome sound threshold.
 - R506 (2026-11-29, X-19-8): Measure painted shortcut feedback on the cursor display with a window-specific ink color and a monotonic clock. Check a cold first press and 29 repeats against the packaged parent and candidate.
+- R507 (2026-11-29, X-19-8): Calibrate the microphone meter to the initial room level and use the displayed level for the Welcome verdict. Check steady room noise throughout six seconds and quiet speech over a quieter room.
+- R508 (2026-11-29, X-19-8): Defer full-display overlay renderers until an enabled feature needs them. Check the packaged idle process tree and the first press on a fresh profile.
+- R509 (2026-11-29, X-19-8): Recognize Windows AltGr through native modifier identities and event timestamps. Check repeats, a 400 ms composition hold and a deliberate staggered right Alt chord.
+- R510 (2026-11-29, X-19-8): Delay and ramp a distinct neutral press cue, then hand over after the cursor display paints. Check a quick shortcut, a confirmed hold and a panel that never responds.
+- R511 (2026-11-29, X-19-8): Allocate appended review rule numbers on the rebased ticket. Check the added IDs against the target branch before committing.

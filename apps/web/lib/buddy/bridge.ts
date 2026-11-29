@@ -205,6 +205,7 @@ export type OkFilowBridge = {
   /** Model window -> main: loaded, send me the model. */
   modelReady(): void;
   /** Overlay -> main: my listeners are registered, send me the current state. */
+  overlayPainted?(mode: "opening" | "listening"): void;
   overlayReady(): void;
   closeModel(): void;
   /** Model window -> main: on a part of the model or dragging it (main also takes the mouse over modelRects). */

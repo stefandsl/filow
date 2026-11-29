@@ -1,3 +1,4 @@
+import { UiohookKey as K } from "uiohook-napi";
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -56,6 +57,63 @@ describe("OK Filow gestures", () => {
       vi.advanceTimersByTime(520);
     }
     expect(events.filter(e => e !== "retract")).toEqual([]);
+  });
+
+  it("keeps quick shortcuts invisible, ramps a held preview and never sends a provisional press", () => {
+    const { createPreview } = require("./okfilow.js");
+    const opacity = vi.fn(), warm = vi.fn(), hide = vi.fn(), panel = vi.fn();
+    const preview = createPreview({ prepare: () => true, opacity, warm, hide, reducedMotion: () => false });
+    const keys = createGestures({ talk: () => "ctrl+alt", dictate: () => null, preview, emit: panel });
+    keys.keydown("ctrl"); keys.keydown("alt");
+    vi.advanceTimersByTime(45);
+    keys.keydown(null); keys.keyup("alt"); keys.keyup("ctrl");
+    vi.advanceTimersByTime(200);
+    expect(opacity).not.toHaveBeenCalled();
+    keys.keydown("ctrl"); keys.keydown("alt");
+    vi.advanceTimersByTime(59);
+    expect(opacity).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(141);
+    expect(opacity.mock.calls.length).toBeGreaterThan(1);
+    expect(panel).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(450);
+    expect(hide).toHaveBeenCalledTimes(2);
+  });
+
+  const hook = () => {
+    const keys = withPreview();
+    const { hookKeys } = require("./okfilow-gestures.js");
+    return { input: hookKeys(keys, K, "win32"), keys };
+  };
+
+  it.each([K.Ctrl, 0x21d])("ignores extended AltGr holds with Ctrl code %i and repeats", ctrl => {
+    const { input } = hook();
+    input.down({ keycode: ctrl, time: 100 });
+    input.down({ keycode: K.AltRight, time: 100 });
+    input.down({ keycode: K.AltRight, time: 165 });
+    vi.advanceTimersByTime(400);
+    input.down({ keycode: K.Q, time: 500 });
+    expect(events).toEqual([]);
+  });
+
+  it("arms a deliberate right Alt chord", () => {
+    const { input } = hook();
+    input.down({ keycode: K.Ctrl, time: 100 });
+    input.down({ keycode: K.AltRight, time: 180 });
+    vi.advanceTimersByTime(250);
+    expect(events).toEqual(["preview", "talk:start"]);
+  });
+
+  it.each([K.Delete, K.ArrowRight, K.T, K.Shift, "click"])("cancels shortcut %s through the hook mapping", code => {
+    const { input, keys } = hook();
+    input.down({ keycode: K.Ctrl, time: 100 });
+    input.down({ keycode: K.Alt, time: 180 });
+    if (code === "click") keys.mousedown();
+    else {
+      input.down({ keycode: code, time: 210 });
+      input.up({ keycode: code });
+    }
+    vi.advanceTimersByTime(400);
+    expect(events).not.toContain("talk:start");
   });
 
   it("talk starts only after the chord is held, and ends on release", () => {
