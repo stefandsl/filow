@@ -47,10 +47,13 @@ function onFace(box: ExEl, point: Point, neighbour: Point, slack: number) {
   };
 }
 
+// Port spacing and corner clearance are measured along rectangular node faces.
+const isPortBox = (e: ExEl) => e.type === "rectangle" && e.id !== "wb-frame" && e.customData?.wb?.role !== "mark";
+
 type Port = NonNullable<ReturnType<typeof onFace>> & { arrow: ExEl; index: number };
 export function portGroups(arrows: ExEl[], byId: Map<string, ExEl>) {
   const groups = new Map<string, { box: ExEl; ports: Port[] }>();
-  const boxes = [...byId.values()].filter(e => e.type === "rectangle" && e.id !== "wb-frame");
+  const boxes = [...byId.values()].filter(isPortBox);
   for (const raw of arrows) {
     const arrow = worldArrow(raw);
     for (const end of [false, true]) {
@@ -62,7 +65,7 @@ export function portGroups(arrows: ExEl[], byId: Map<string, ExEl>) {
       const neighbour = { x: arrow.x + nx, y: arrow.y + ny };
       const bound = binding && byId.get(binding.elementId);
       // Imported drawings can have a visible attachment without binding metadata.
-      const candidates = binding ? (bound?.type === "rectangle" && bound.id !== "wb-frame" ? [bound] : []) :
+      const candidates = binding ? (bound && isPortBox(bound) ? [bound] : []) :
         arrow.customData?.wb ? [] : boxes;
       let closest: { box: ExEl; port: Port } | undefined;
       for (const box of candidates) {
@@ -146,14 +149,32 @@ function stacked(path: Segment[], other: Segment[]) {
 
 export function connectorProblems(arrows: ExEl[], byId: Map<string, ExEl>, pathPoints: (e: ExEl, per: number) => Point[]) {
   const problems: { kind: ConnectorKind; ids: string[]; message: string }[] = [];
-  for (const { box, ports } of portGroups(arrows, byId).values()) {
+  const groups = portGroups(arrows, byId);
+  // Include imported arrows whose attachments were inferred from their geometry.
+  const endBoxes = new Map<string, { start?: string; end?: string }>();
+  for (const { box, ports } of groups.values()) {
+    for (const { arrow, index } of ports) {
+      const ends = endBoxes.get(arrow.id) ?? {};
+      ends[index ? "end" : "start"] = box.id;
+      endBoxes.set(arrow.id, ends);
+    }
+  }
+  for (const { box, ports } of groups.values()) {
     for (const [i, p] of ports.entries()) {
       if (p.corner) problems.push({ kind: "corner", ids: [p.arrow.id, box.id], message: `arrow ${p.arrow.id} meets a corner of ${box.id}` });
       for (const q of ports.slice(i + 1)) {
-        // A head-to-tail joint continues a chain. Forks and merges need separate ports.
-        if (p.arrow === q.arrow || Boolean(p.index) !== Boolean(q.index)) continue;
-        if (Math.abs(p.along - q.along) < (p.length < 80 ? 8 : 12))
+        // A chain continues to another box. A return trip crowds both directions at one port.
+        if (Boolean(p.index) !== Boolean(q.index) && p.arrow.id !== q.arrow.id) {
+          const farP = endBoxes.get(p.arrow.id)?.[p.index ? "start" : "end"];
+          const farQ = endBoxes.get(q.arrow.id)?.[q.index ? "start" : "end"];
+          if (!farP || farP !== farQ) continue;
+        }
+        if (Math.abs(p.along - q.along) >= (p.length < 80 ? 8 : 12)) continue;
+        if (p.arrow.id === q.arrow.id) {
+          problems.push({ kind: "port", ids: [p.arrow.id, box.id], message: `both ends of ${p.arrow.id} share a port on ${box.id}` });
+        } else {
           problems.push({ kind: "port", ids: [p.arrow.id, q.arrow.id, box.id], message: `arrows ${p.arrow.id} and ${q.arrow.id} share a port on ${box.id}` });
+        }
       }
     }
   }

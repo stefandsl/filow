@@ -13,6 +13,7 @@ import { connectorProblems, fanOrder, isConnector, isConnectorKind, portGroups, 
 
 export type ProblemKind = ConnectorKind | "overflow" | "overlap" | "crossing" | "offscreen" | "math" | "orphan" | "wording" | "dangling";
 export type Problem = { kind: ProblemKind; ids: string[]; message: string };
+/** How many times the code check may tidy one step before it is left as it is (it never holds the voice). */
 export const FIX_ROUNDS = 3;
 export type CheckCounts = Record<ProblemKind, number>;
 

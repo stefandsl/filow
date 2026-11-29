@@ -480,6 +480,7 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R553 (2026-11-29, X-20c): Check onboarding spacing at both compact and wide window sizes. Inspect the language row gaps, rail divider and panel edges at 840, 1280 and 1920 pixels.
 - R554 (2026-11-29, X-20c): Keep the selected quality card filled during a save. Check its fill and opacity with the radio temporarily disabled.
 - R555 (2026-11-29, X-20c): Center download labels when the offer switches to a full-width flex button. Check the label midpoint in a 600 px window.
-
 - R556 (2026-11-29, X-21-1): Classify a port beside a corner against the finite box face it joins. A repair must keep its binding gap when edits replay. Check both directions of the compound-interest lesson at step two and verify the repaired arrows remain on the facing edges after applyOps and applyEdits.
 - R557 (2026-11-29, X-21-1): Spread crowded connector ends in the order of their outgoing branches so the repair preserves a readable fork. Check a shared attachment with the lower branch first in scene order and inspect the imported board after redraw.
+- R558 (2026-11-29, X-21-1): Separate close return-trip ports on a box face, including both ends of a self-loop. Check a reciprocal pair and a tight loop after redraw, and keep a three-node chain clear.
+- R559 (2026-11-29, X-21-1): Exclude whiteboard highlight marks from connector attachment inference. Check an unbound arrow ending beside a translucent mark corner.

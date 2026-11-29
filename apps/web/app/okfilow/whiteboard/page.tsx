@@ -45,7 +45,6 @@ const REPLAY_KEY = "filow.whiteboard.replay";
 /** The two looks of the board: Excalidraw's light scene, and the same scene in its dark mode. */
 type BoardLook = "light" | "dark";
 const BOARD_COLOURS: Record<BoardLook, { page: string; ink: string }> = { light: { page: "#ffffff", ink: "#1e1e1e" }, dark: { page: "#121212", ink: "#e3e3e8" } };
-/** How many times the code check may tidy one step before it is left as it is (it never holds the voice). */
 /** The vision check waits this long at most; the next step never waits for it. */
 const LOOK_MS = 9000;
 type SavedBoard = { v: 1; lesson: Lesson | null; diagram?: { d: Diagram; result: string } | null; scene?: Scene; edits: SceneEdits; fixes: SceneEdits };
