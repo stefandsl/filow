@@ -17,9 +17,6 @@ export const machineRamGb = (): number => qaHardware()?.ramGb ?? Math.ceil(os.to
 /** Logical processors. */
 export const machineCores = (): number => qaHardware()?.cores ?? os.cpus().length;
 
-/** Process affinity can leave fewer processors available for speech and speculative inference. */
-export const availableMachineCores = (): number => qaHardware()?.cores ?? os.availableParallelism();
-
 export type GpuInfo = {
   name: string;
   /** "discrete" has its own VRAM; "integrated"/"unified" share system RAM. */

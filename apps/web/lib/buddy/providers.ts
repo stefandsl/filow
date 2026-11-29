@@ -9,7 +9,7 @@ import { openRouterHeaders, openRouterChatUrl, reasoningFor, withProvider } from
 import { WHITEBOARD_MODELS, isWhiteboardModel } from "@/lib/whiteboard/models";
 import { askRecipient, consentKey, freellmRecipient, type Recipient } from "./outbound";
 import { freellmStream, requireFreeLlm } from "@/lib/freellm";
-import { gpuInfo, machineInfo, availableMachineCores, powerSaverActive, type GpuInfo } from "@/lib/sysinfo";
+import { detectedGpu, gpuInfo, machineInfo, powerSaverActive, type GpuInfo } from "@/lib/sysinfo";
 import { buddySystemPrompt, trimHistory, withScreenNote, type BuddyScreen, type BuddyTurn } from "./prompt";
 import { wantsDrawing } from "./visuals";
 import { drawModelFor, type DrawTask } from "./drawModels";
@@ -228,8 +228,7 @@ export async function warmLocalModel(preference?: unknown, expected: { language?
     const res = await warmRunner(model, at, signal);
     if (res.ok && expected.readAhead && !signal.aborted && pictures && expected.sees !== false
       && cpuOnly && isSmallScreenHelper(model) && !at?.server && process.env.BUDDY_LOCAL_THINK !== "1"
-      // A cancelled batch still competes with speech on a two-processor machine.
-      && availableMachineCores() > 2 && !await powerSaverActive()) {
+      && !await powerSaverActive()) {
       const screens = [{ index: 1, width: 0, height: 0, cursor: true }];
       const system = withLocalDate(buddySystemPrompt(screens, expected.language ?? "", { pictures: true }), new Date());
       await prepareLocalChat(model, at?.base ?? OLLAMA_URL(), undefined, system,
@@ -358,7 +357,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     // Only numeric screen indices belong to the fixed prompt, including for direct HTTP callers.
     const reusable = isSmallScreenHelper(model) && !shape && !targetPrompt && pictures && !chosen.at?.server && !isPointOnly(req.question)
       && !isPhoneQuestionForModel(req.question) && req.screens.every(screen => Number.isInteger(screen.index))
-      && !(await gpuInfo()).ollama;
+      && !(await detectedGpu()).ollama;
     const sizing = await prepareLocalChat(model, base, { question, history, imageCount: images.length, screens: req.screens },
       reusable ? system : undefined, headers, requestSignal);
     res = await fetch(`${base}/api/chat`, {

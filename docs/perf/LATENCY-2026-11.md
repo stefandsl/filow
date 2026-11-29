@@ -129,30 +129,32 @@ Host prompt-evaluation times in seconds, including any prefix request made
 during the question. Each column replays the corresponding Ollama request
 sequence. Each size starts with a new runner, finishes the arm's warm-up, then
 uses the same dated English system message, changing questions and changing
-512 x 288 JPEGs. Ollama 0.40.18 ran with six inference threads, GPU offload
-disabled and one parallel slot. The first short question and the fifth short
-question with one recalled preference are individual observations. Other rows
-are later-turn medians (three short, four per longer size).
+512 x 288 JPEGs. The first three columns are earlier host measurements.
+The last two are medians from four interleaved rounds on six CPU threads,
+alternating which arm ran first. Warm-up finished before each timed question.
 
 | Turn | Before 227619df (a76a61d2) | Main (cabd664d) | Prior candidate (2d2d58b8) | origin/main at 4bbdb584 | This branch |
 |---|---:|---:|---:|---:|---:|
-| First short question | 7.76 | 1.30 | 1.25 | 1.18 | 1.49 |
-| Later short question | 5.14 | 1.36 | 1.18 | 1.20 | 1.55 |
-| Later 600-token turn | 4.42 | 2.69 | 2.79 | 2.53 | 2.88 |
-| Later 900-token turn | 4.60 | 3.95 | 3.83 | 3.80 | 4.27 |
-| Remembered fact | 5.21 | 3.32 | 1.40 | 1.47 | 1.90 |
+| First short question | 7.76 | 1.30 | 1.25 | 1.182 | 1.219 |
+| Later short question | 5.14 | 1.36 | 1.18 | 1.201 | 1.240 |
+| Later 600-token turn | 4.42 | 2.69 | 2.79 | 2.592 | 2.711 |
+| Later 900-token turn | 4.60 | 3.95 | 3.83 | 3.458 | 3.469 |
+| Remembered fact | 5.21 | 3.32 | 1.40 | 1.389 | 1.444 |
 
-The first three columns are earlier host measurements. The last two were
-replayed in order on this host, with the completed speculative read outside
-the timer. All five candidate timings were higher than `4bbdb584` in this
-run and lower than the pre-branch baseline. The run did not interleave arms.
-On a two-processor machine the first candidate question also pays for the
-deferred read.
+The short, first, remembered-fact and 900-token differences were within the
+run-to-run spread. The 600-token sequence sent ten requests on the branch
+and six on main. Four prefix refreshes may explain the 0.119 s increase.
+The main-arm 600-token times ranged from 2.478 to 2.992 s.
+
+| First screen question on two processors (earlier VM run, seconds) | Without read-ahead | With completed read-ahead |
+|---|---:|---:|
+| Prompt evaluation | 22.2 | 4.4 |
+| Time to first answer token | 23.9 | 4.7 |
 
 The speculative request is eligible five idle seconds after the desktop shows
 its first window and the panel receives its screen and speech status. It needs
 an enabled local or offline helper, picture answers from a loopback
-`lfm3-vl`, no Ollama-usable GPU, more than two available logical processors,
+`lfm3-vl`, no Ollama-usable GPU,
 one display, mains power, and no reported energy saver
 or active take. The existing guard for evicting the decision model still
 applies to model loading. Ollama receives one system message in the panel
@@ -191,12 +193,10 @@ using CPU for a median of 4.67 s after key-down (range 4.44 to 4.77 s), measured
 from key-down to the last increase in process CPU time before a plateau of at
 least 300 ms. This includes any worker spin time. All transcripts agreed.
 
-On machines with at most two available logical processors, the candidate loads
-the model but defers the prefix until the question, after recognition.
-In a second five-pair replay, the packaged warm route sent five model loads
-and zero speculative chats. Median release-to-final was 324 ms with the guard
-and 325 ms without warm-up. All transcripts matched. The larger-host path
-still cancels on key-down.
+On two processors the read-ahead runs. Pressing the talk key during the read
+aborts it. In the two-processor host affinity replay above, speech finalisation
+took 1.8 s with the abort against 5.7 s on origin/main with the read still
+running. The two-vCPU VM was not rerun for this change.
 
 **Quoted 2-vCPU VM results from the earlier run.** With batch 512 the first
 screen question went from 22.2 to 4.4 s with read-ahead. Later questions

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { createPanelWarmup, idleForWarmup } from "./panel-warmup";
 
@@ -27,12 +28,20 @@ it("waits five seconds, starts once, and cancels the pending request on key-down
   expect(send).toHaveBeenCalledTimes(1);
   expect(warm.schedule(send)).toBeUndefined();
   warm.interrupt();
+  expect(send.mock.calls[0][0].aborted).toBe(true);
   warm.interrupt();
   cleanup?.();
   warm.schedule(send);
   await vi.advanceTimersByTimeAsync(5000);
   expect(send).toHaveBeenCalledTimes(1);
   expect(aborted).toHaveBeenCalledTimes(1);
+});
+
+it("subscribes the panel warm-up interrupt to shortcut-down through the preload", () => {
+  const panel = readFileSync(new URL("../../app/okfilow/panel/page.tsx", import.meta.url), "utf8");
+  const preload = readFileSync(new URL("../../../desktop/okfilow-preload.js", import.meta.url), "utf8");
+  expect(preload).toContain('onShortcutDown: on("okfilow:shortcut-down")');
+  expect(panel).toContain("b.onShortcutDown?.(() => warmup.current.interrupt())");
 });
 
 it("declines a late status reply and a new schedule after a shortcut during setup", async () => {

@@ -1,10 +1,10 @@
-﻿import { afterEach, expect, it, vi } from "vitest";
+﻿import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST as learn } from "@/app/api/buddy/memory/route";
 import { localRunnerOptions, prepareLocalChat } from "./local-runner";
 import { localJson } from "@/lib/whiteboard/local";
 import { askOllama, warmLocalModel, type LocalHelper } from "./providers";
 vi.mock("@/lib/sysinfo", () => ({
-  availableMachineCores: () => 8,
+  detectedGpu: async () => ({ ollama: false }),
   powerSaverActive: async () => false,
   gpuInfo: async () => ({ kind: "none", vramTotalGb: null }),
   machineInfo: () => ({ ramGb: 16, cores: 8, freeDiskGb: 500, gpu: { kind: "none", vramGb: null } }),
@@ -12,6 +12,9 @@ vi.mock("@/lib/sysinfo", () => ({
 vi.mock("@/lib/decide/clef", () => ({ OLLAMA_URL: () => "http://127.0.0.1:11435", clefTarget: async () => ({ model: null, server: null }) }));
 const helper = vi.hoisted(() => ({ model: "answer", pointer: "pointer" } as LocalHelper));
 vi.mock("@/lib/modelRoles/helper", () => ({ pinHelper: () => ({ ...helper, pictures: true }) }));
+beforeEach(() => {
+  (globalThis as typeof globalThis & { filowScreenBatches?: Map<string, unknown> }).filowScreenBatches?.clear();
+});
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 it("warms both runners with the answer context, without pre-filling a different dated prefix", async () => {
   vi.stubEnv("BUDDY_LOCAL_MODEL", "");
@@ -129,6 +132,7 @@ it("skips private, compact, and caller prompts even on long turns and invalidate
   const excluded: [{ memory?: string[]; knownTarget?: boolean }, { system: string }?][] = [
     [{ knownTarget: true }], [{}, { system: "caller" }],
   ];
+  expect(await ask({ question: "short" })).toEqual([1, 2]);
   for (const [extra, shape] of excluded) {
     expect(await ask(extra, shape)).toEqual([2]);
     expect(await ask({ question: "short" })).toEqual([1, 2]);

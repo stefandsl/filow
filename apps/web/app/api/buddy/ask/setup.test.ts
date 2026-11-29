@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MachineInfo } from "@filow/core";
+import { NO_GPU, type MachineInfo } from "@filow/core";
 import * as sysinfo from "@/lib/sysinfo";
 import { NO_LOCAL_HELPER, OLLAMA_TOO_SLOW } from "@/lib/buddy/providers";
 import { panelQuestion } from "@/lib/buddy/phoneAsk";
@@ -21,7 +21,8 @@ const machine = (ramGb: number, cores: number, gpu: MachineInfo["gpu"] = { kind:
 
 beforeEach(() => {
   for (const [k, v] of Object.entries({ ACCESS_PASSWORD: "", FILOW_OFFLINE: "1", OLLAMA_URL: "http://127.0.0.1:11434", BUDDY_LOCAL_MODEL: "" })) vi.stubEnv(k, v);
-  vi.spyOn(sysinfo, "availableMachineCores").mockReturnValue(4);
+  (globalThis as typeof globalThis & { filowScreenBatches?: Map<string, unknown> }).filowScreenBatches?.clear();
+  vi.spyOn(sysinfo, "detectedGpu").mockResolvedValue(NO_GPU);
   vi.spyOn(sysinfo, "powerSaverActive").mockResolvedValue(false);
   chats = [];
   loads = [];
@@ -121,19 +122,26 @@ describe("OK Filow asks the screen helper of the setup", () => {
 
   it.each([
     { sees: false }, { displayCount: 2 }, { onBattery: true }, { displayCount: undefined },
-    { sees: undefined, setup: "lite" }, { cores: 2 }, { saver: true },
+    { sees: undefined, setup: "lite" }, { saver: true },
   ])("does not schedule a prefix for %j", async override => {
     machine(8, 4);
     if ("saver" in override) vi.mocked(sysinfo.powerSaverActive).mockResolvedValue(true);
-    if ("cores" in override) vi.mocked(sysinfo.availableMachineCores).mockReturnValue(override.cores!);
     await warm(request({ setup: "standard", language: "en", sees: true, onBattery: false, displayCount: 1, ...override }));
     expect(aheads).toEqual([]);
+  });
+
+  it("reads the prefix once on two processors", async () => {
+    vi.stubEnv("FILOW_QA_HARDWARE", "ramGb=8,cores=2,gpu=none");
+    machine(8, 2);
+    await warm(request({ setup: "standard", language: "en", sees: true, onBattery: false, displayCount: 1 }));
+    expect(aheads).toHaveLength(1);
   });
 
   it.each([
     ["none", false], ["integrated", false], ["discrete", false], ["discrete", true],
   ] as const)("uses Ollama offload on %s (%s) for idle and per-question reads", async (kind, ollama) => {
     machine(8, 4);
+    vi.mocked(sysinfo.detectedGpu).mockResolvedValue({ ...NO_GPU, kind, ollama });
     const gpu = await sysinfo.gpuInfo();
     vi.mocked(sysinfo.gpuInfo).mockResolvedValue({ ...gpu, kind, ollama });
     // Change the language between calls so neither path can reuse the other's prefix.
