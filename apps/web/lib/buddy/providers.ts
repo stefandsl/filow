@@ -22,7 +22,9 @@ import { answerLang } from "./lang";
 import { parseBuddyAnswer } from "./prompt";
 import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
-import { isSmallScreenHelper, localTargetPrompt } from "./local-target-prompt";
+export { LOCAL_CONTEXT } from "./local-runner";
+import { localRunnerOptions, prepareLocalChat } from "./local-runner";
+import { localTargetPrompt } from "./local-target-prompt";
 import { memoryBlock } from "./memory";
 
 export type BuddyProviderId = "local" | "cloud" | "freellm";
@@ -170,77 +172,6 @@ export async function resolveLocalHelper(preference: unknown, question: string, 
  */
 export const WARM_MIN_VRAM_GB = 12;
 
-// Runner allocation must match between weight-only warm-up and real questions.
-// Keep thread/GPU settings inherited from the user's model on both paths.
-export const LOCAL_CONTEXT = { num_ctx: 8192 };
-
-/**
- * Tokens the small screen helper reads in one batch. It runs on llama-server, which cannot roll this
- * model's memory back to any token (sliding-window attention): for a new question it restores a
- * checkpoint made about one batch before the end of the last prompt, and reads everything after it
- * again. At the default batch (1024 in the server log) that was about 1000 tokens per question, 660 of
- * them the unchanged system prompt.
- * X-19-1, 29/11/2026, Ollama 0.40.19, 2 cores, no graphics card, the same 10 questions, prompt read
- * per question (median): 13.4 s at the default, 7.7 s at 512, 4.9 s at 256. A question longer than one
- * batch leaves no checkpoint before it, and then the whole prompt is read again: 22 s at 128, and at
- * 256 with a long question. A question with its screenshot, screen hint and note measured about 350
- * tokens, so 512 and not 256. In the app on the same PC, the same 10 spoken questions: prompt read
- * 17.3 s before and 10.2 s after, first spoken word 23.0 s before and 15.7 s after, same answers.
- */
-export const SMALL_HELPER_BATCH = 512;
-
-/** Ollama options that size the runner: the same for the warm-up of a model and for every question to it, or Ollama loads the model again. */
-export function localContext(model: string): { num_ctx: number; num_batch?: number } {
-  return isSmallScreenHelper(model) ? { ...LOCAL_CONTEXT, num_batch: SMALL_HELPER_BATCH } : LOCAL_CONTEXT;
-}
-
-/** The system prompt each small-helper runner read last, and when (the runner is kept 30 minutes). */
-const systemRead = new Map<string, { system: string; at: number }>();
-const RUNNER_KEPT_MS = 25 * 60_000;
-const runnerKey = (at: Place | undefined, model: string) => `${at?.base ?? OLLAMA_URL()} ${model}`;
-
-/** A question that is not read ahead (its system prompt is its own) still changes what the runner holds. */
-function noteSystem(at: Place | undefined, model: string, system: string): void {
-  systemRead.set(runnerKey(at, model), { system, at: Date.now() });
-}
-
-/** Another feature asked this model something with its own prompt (the whiteboard): the next question reads its prompt ahead again. */
-export function forgetSystemAhead(at: { base: string } | undefined, model: string): void {
-  systemRead.delete(`${at?.base ?? OLLAMA_URL()} ${model.replace(/:latest$/, "")}`);
-  systemRead.delete(`${at?.base ?? OLLAMA_URL()} ${model.replace(/:latest$/, "")}:latest`);
-}
-
-/**
- * X-19-1: has the small helper read a system prompt alone, before a question that uses it.
- * Its engine can only go back to a saved point, and it saves one at the end of each request. A request
- * that is only the system prompt leaves that point where every later question with the same system
- * prompt starts to differ, so they read the question and the picture, not the prompt again. Measured on
- * a 2-core PC (lfm3-vl, 10 screen questions): prompt read 7.7 -> 4.4 s per question, and 22 -> 4.4 s for
- * the first one after the warm-up. The saved point holds only for the same text: a different system
- * prompt is read ahead again, which costs what the question would have spent reading it.
- * Its failure is not the answer's: the question then reads the prompt itself, as before.
- */
-async function readSystemAhead(at: Place | undefined, model: string, system: string, signal: AbortSignal = AbortSignal.timeout(180_000)): Promise<void> {
-  const key = runnerKey(at, model);
-  const last = systemRead.get(key);
-  const fresh = last?.system === system && Date.now() - last.at < RUNNER_KEPT_MS;
-  // set before the request: a question that arrives meanwhile waits in Ollama's queue, it does not ask twice
-  systemRead.set(key, { system, at: Date.now() });
-  if (fresh) return;
-  try {
-    const res = await fetch(`${at?.base ?? OLLAMA_URL()}/api/chat`, {
-      method: "POST",
-      signal,
-      headers: { "Content-Type": "application/json", ...at?.headers },
-      body: JSON.stringify({ model, stream: false, think: false, keep_alive: "30m", options: { ...localContext(model), num_predict: 1 }, messages: [{ role: "system", content: system }] }),
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    await res.arrayBuffer();
-  } catch {
-    if (systemRead.get(key)?.system === system) systemRead.delete(key);
-  }
-}
-
 /**
  * Whether loading OK Filow's helpers on this PC now would push the decision model out of the
  * graphics card: a card with its own memory under WARM_MIN_VRAM_GB, and the decision model installed
@@ -253,22 +184,28 @@ export function warmEvictsDecision(gpu: Pick<GpuInfo, "kind" | "vramTotalGb">, d
   return installed.some((n) => n.replace(/:latest$/, "") === want);
 }
 
+function warmRunner(model: string, at?: Place) {
+  const base = at?.base ?? OLLAMA_URL();
+  return fetch(`${base}/api/generate`, {
+    method: "POST",
+    signal: AbortSignal.timeout(180_000),
+    headers: { "Content-Type": "application/json", ...at?.headers },
+    body: JSON.stringify({ model, keep_alive: "30m", options: localRunnerOptions(model, base) }),
+  });
+}
+
 /**
  * Loads the setup's screen helper and keeps it loaded for 30 minutes (empty prompt: Ollama only loads).
  * On a small graphics card that the decision model needs whole (warmEvictsDecision), the models on
  * this PC are not loaded ahead: the first question loads its own, and the take keeps its model.
- * The small helper then reads the system prompt the first question is expected to have (readSystemAhead):
- * one screen with the mouse on it, the language and the screen choice the panel names. No image and no
- * user text. A different first question reads its own prompt ahead, at the cost it had before.
  */
-export async function warmLocalModel(preference?: unknown, expect: { language?: string; sees?: boolean } = {}): Promise<{ model: string | null; ok: boolean; skipped?: "decision-model" }> {
+export async function warmLocalModel(preference?: unknown): Promise<{ model: string | null; ok: boolean; skipped?: "decision-model" }> {
   let model: string;
-  let pictures: boolean;
   let pointer: string | undefined;
   let at: Place | undefined;
   let pointerAt: Place | undefined;
   try {
-    ({ model, pictures, pointer, at, pointerAt } = await resolveLocalHelper(preference, "", expect.sees));
+    ({ model, pointer, at, pointerAt } = await resolveLocalHelper(preference, ""));
   } catch {
     return { model: null, ok: false };
   }
@@ -280,16 +217,10 @@ export async function warmLocalModel(preference?: unknown, expect: { language?: 
     keepCard = warmEvictsDecision(gpu, decision, installed);
   }
   // The small model that places the points is loaded too, so the first point does not wait for it. Its failure is not the answer's.
-  if (pointer && !(keepCard && here(pointerAt))) void fetch(`${pointerAt?.base ?? OLLAMA_URL()}/api/generate`, { method: "POST", signal: AbortSignal.timeout(180_000), headers: { "Content-Type": "application/json", ...pointerAt?.headers }, body: JSON.stringify({ model: pointer, keep_alive: "30m", options: localContext(pointer) }) }).catch(() => null);
+  if (pointer && !(keepCard && here(pointerAt))) void warmRunner(pointer, pointerAt).catch(() => null);
   if (keepCard && here(at)) return { model, ok: false, skipped: "decision-model" };
   try {
-    const res = await fetch(`${at?.base ?? OLLAMA_URL()}/api/generate`, {
-      method: "POST",
-      signal: AbortSignal.timeout(180_000),
-      headers: { "Content-Type": "application/json", ...at?.headers },
-      body: JSON.stringify({ model, keep_alive: "30m", options: localContext(model) }),
-    });
-    if (res.ok && isSmallScreenHelper(model)) await readSystemAhead(at, model, withLocalDate(buddySystemPrompt([{ index: 1, width: 0, height: 0, cursor: true }], expect.language ?? "", { pictures }), new Date()));
+    const res = await warmRunner(model, at);
     return { model, ok: res.ok };
   } catch {
     return { model, ok: false };
@@ -396,27 +327,20 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const targetPrompt = !shape && !isPointOnly(req.question) && !isPhoneQuestionForModel(req.question)
     ? localTargetPrompt(req, model, pictures) : null;
   const history = trimHistory(req.history ?? []).map((t) => ({ role: t.role, content: t.text }));
-  const memory = memoryBlock(req.memory);
-  // X-19-1: the small helper gets what the user asked to remember with the question, not in the system prompt.
-  // The system prompt then stays the same text for every question, so it is read once (readSystemAhead). A blind
-  // judge also scored the answers higher that way (16 answers per layout, correctness 4.56 against 3.38 of 5),
-  // and the prompt read fell from 7.7 to 4.9 s on a 2-core PC. Measured for this model and the full prompt only.
-  const memoryWithQuestion = !!memory && isSmallScreenHelper(model) && !shape && !targetPrompt;
-  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + (memoryWithQuestion ? "" : memory), requestDate);
-  // A hung Ollama must not leave OK Filow "thinking" forever; 3 min covers a cold load on a CPU. One limit for the read-ahead and the question.
-  const limit = signal ? AbortSignal.any([signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000);
-  if (isSmallScreenHelper(model)) {
-    // A caller's own prompt is used once, and the known-target prompt is short: neither is read ahead.
-    if (shape || targetPrompt) noteSystem(chosen.at, model, system);
-    else await readSystemAhead(chosen.at, model, system, limit);
-  }
+  const question = shape ? req.question : targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language);
+  const images = pictures ? req.images.map(base64Of) : [];
+  const base = chosen.at?.base ?? OLLAMA_URL();
+  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + memoryBlock(req.memory), requestDate);
+  const headers = { "Content-Type": "application/json", ...chosen.at?.headers };
+  const timeout = AbortSignal.timeout(180_000);
+  const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let res: Response;
   try {
     markTiming(timing, "ollamaSent");
-    res = await fetch(`${chosen.at?.base ?? OLLAMA_URL()}/api/chat`, {
-      method: "POST",
-      signal: limit,
-      headers: { "Content-Type": "application/json", ...chosen.at?.headers },
+    const sizing = await prepareLocalChat(model, base, { question, history, imageCount: images.length, screens: req.screens },
+      system, headers, requestSignal);
+    res = await fetch(`${base}/api/chat`, {
+      method: "POST", headers, signal: requestSignal,
       body: JSON.stringify({
         model,
         stream: true,
@@ -425,14 +349,14 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
         think: process.env.BUDDY_LOCAL_THINK === "1",
         keep_alive: "30m",
         // num_predict: a looping small model once ran 5,800 tokens (45 s); a real answer with a drawing is about 500.
-        options: { ...localContext(model), temperature: shape?.temperature ?? 0.3, num_predict: (shape?.maxTokens ?? 1500) * (process.env.BUDDY_LOCAL_THINK === "1" ? 4 : 1) },
+        options: { ...sizing, temperature: shape?.temperature ?? 0.3, num_predict: (shape?.maxTokens ?? 1500) * (process.env.BUDDY_LOCAL_THINK === "1" ? 4 : 1) },
         // A JSON schema the answer must follow (Ollama structured output), when the caller has one.
         ...(shape?.format ? { format: shape.format } : {}),
         messages: [
           { role: "system", content: system },
           ...history,
           // Gemma reads images placed on the message before the text. Text mode sends no picture at all.
-          { role: "user", content: shape ? req.question : (memoryWithQuestion ? `${memory.trimStart()}\n\n` : "") + (targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language)), images: pictures ? req.images.map(base64Of) : [] },
+          { role: "user", content: question, images },
           ...(process.env.BUDDY_LOCAL_THINK === "1" ? [] : noThinkPrefill(model)),
         ],
       }),

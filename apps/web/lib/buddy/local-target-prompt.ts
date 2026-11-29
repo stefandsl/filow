@@ -41,7 +41,7 @@ export function compactTargetSystem(lang: Lang = "en"): string {
 
 const sentenceThenPoint = (lang: Lang) => `\nAnswer: one short sentence in ${BUDDY_LANG_NAMES[lang]}, then the POINT tag. Example: ${EXAMPLE[lang]} [POINT:42,31:Save button:screen1]`;
 
-/** The small screen helper of a PC without a strong graphics card: the one model the measurements here and in providers.ts (localContext) are for. */
+/** The small screen helper of a PC without a strong graphics card: the one model the measurements here and in local-runner.ts are for. */
 export const isSmallScreenHelper = (model: string): boolean => /^lfm3-vl(?::latest)?$/.test(model);
 
 /** Only the model and single-screen known-target case measured in the hardening trial and AR-1. */

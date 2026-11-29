@@ -22,6 +22,11 @@ async function request(provider: "local" | "cloud" | "freellm", overrides: Parti
   }));
   const consent = provider === "cloud" ? consentKey("ask", buddyCloudRecipient()) : provider === "freellm" ? consentKey("ask", freellmRecipient()) : undefined;
   for await (const _piece of askBuddy(provider, {question,images:["data:image/jpeg;base64,AA=="],screens,language:"en",knownTarget:true,consent,...overrides}, undefined, {model,pictures}, shape)) { /* drain */ }
+  if (bodies.length === 2) {
+    expect(provider).toBe("local");
+    const prefix = bodies.shift();
+    expect(prefix).toMatchObject({ stream: false, options: { num_predict: 1 }, messages: [bodies[0].messages[0]] });
+  }
   expect(bodies).toHaveLength(1);
   return bodies[0];
 }

@@ -127,7 +127,7 @@ describe("Best quality answers with Gemma 4 E4B and points with lfm3-vl when bot
 describe("the ask route, end to end on the server", () => {
   const shot = { images: ["data:image/jpeg;base64,YQ=="], screens: [{ index: 1, width: 10, height: 10, cursor: true }] };
   const request = (body: unknown) => new Request("http://unit.invalid/api/buddy/ask", { method: "POST", body: JSON.stringify(body) });
-  let chats: Array<{ model: string; messages: Array<{ role: string; content: string; images?: string[] }> }>;
+  let chats: Array<{ model: string; options: { num_batch?: number; num_ctx: number }; messages: Array<{ role: string; content: string; images?: string[] }> }>;
   let loads: string[];
   let installed: string[];
   beforeEach(() => {
@@ -158,6 +158,8 @@ describe("the ask route, end to end on the server", () => {
     expect(chats[0].messages.filter((m) => m.role === "user")).toHaveLength(2);
     expect(res.headers.get("X-Buddy-Sees")).toBe("screen");
     expect(chats.map((c) => c.model)).toEqual(["gemma4:e4b", "lfm3-vl"]);
+    expect(chats[0].options).not.toHaveProperty("num_batch");
+    expect(chats[1].options).toMatchObject({ num_ctx: 8192, num_batch: 512 });
     expect(chats[1].messages.at(-1)?.content).toBe(pointQuestion("Save button"));
     expect(chats[1].messages.at(-1)?.images).toEqual(["YQ=="]);
     // a tag is short: the pointing model gets a small token limit, not the answer's
@@ -170,6 +172,7 @@ describe("the ask route, end to end on the server", () => {
   it("the page's own follow-up for a point goes to lfm3-vl, once", async () => {
     await (await ask(request({ question: `where do I save?\nYou answered: "Click Save". Reply with only the tag [POINT:x,y:label:screenN] for that thing.`, ...shot, provider: "local" }))).text();
     expect(chats.map((c) => c.model)).toEqual(["lfm3-vl"]);
+    expect(chats[0].options).toMatchObject({ num_ctx: 8192, num_batch: 512 });
   });
 
   it('with "Look at my screen" off nothing is pointed at and lfm3-vl is not asked', async () => {

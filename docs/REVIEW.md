@@ -464,3 +464,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R509 (2026-11-29, X-19-8): Recognize Windows AltGr through native modifier identities and event timestamps. Check repeats, a 400 ms composition hold and a deliberate staggered right Alt chord.
 - R510 (2026-11-29, X-19-8): Delay and ramp a distinct neutral press cue, then hand over after the cursor display paints. Check a quick shortcut, a confirmed hold and a panel that never responds.
 - R511 (2026-11-29, X-19-8): Allocate appended review rule numbers on the rebased ticket. Check the added IDs against the target branch before committing.
+
+- R512 (2026-11-29, X-19-1): Derive warm-up and request sizing for each model and turn class in one place. Check: record outgoing options for both model roles during warm-up, ordinary and retried answers, grounding, pointing and memory, including long turns.
