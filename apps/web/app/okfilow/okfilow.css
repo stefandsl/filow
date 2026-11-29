@@ -20,9 +20,9 @@ html:has(.okf-overlay), body:has(.okf-overlay) { background: transparent !import
   border: 2.5px solid #ffcf55; box-shadow: 0 0 0 1.5px #08090b, inset 0 0 0 1.5px #08090b;
   opacity: 0; animation: none;
 }
-.okf-point-target { display: none; position: absolute; box-sizing: border-box; border-bottom: 2px solid #ffcf55; pointer-events: none; }
+.okf-point-target { display: none; position: absolute; box-sizing: border-box; border: 3px solid #ffcf55; border-radius: 4px; box-shadow: 0 0 0 1.5px #08090b; pointer-events: none; }
 html[data-theme="light"] .okf-arrival { border-color: #684500; box-shadow: 0 0 0 2px #08090b, inset 0 0 0 1.5px #08090b; }
-html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 0 1.5px 0 #08090b; }
+html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 0 0 0 1.5px #08090b; }
 @keyframes okf-arrive { 0% { opacity: 1; transform: scale(0.3); } 60% { opacity: 0.8; } 100% { opacity: 0; transform: scale(1.25); } }
 .okf-buddy--listening .okf-arrow { animation: okf-pulse 1s ease-in-out infinite; }
 .okf-buddy--error .okf-arrow path { fill: #ff6b5b; }
@@ -31,6 +31,7 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 /* The pointer's label, docked at the tip: to its right, a little above it (below it near the top edge,
    to its left near the right edge); it comes in with the dot over the end of the flight. */
 .okf-label {
+  max-width: 260px; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box;
   position: absolute; left: 14px; top: -24px; white-space: nowrap;
   padding: 4px 11px; border-radius: 999px; font: 650 14px/20px system-ui, sans-serif;
   background: var(--okf-ink); color: #08090b; box-shadow: 0 0 0 1px rgba(8, 9, 11, 0.55), 0 2px 3px rgba(0, 0, 0, 0.22);
@@ -48,6 +49,13 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
   font-family: var(--font); font-size: 14px; line-height: 1.4; transition: opacity 0.25s ease;
   user-select: none; cursor: default;
 }
+.okf-bubble[data-pointing] {
+  max-width: min(var(--point-room-width), 100vw) !important;
+  max-height: var(--point-room-height);
+  overflow: auto;
+  transition-property: opacity !important;
+}
+.okf-bubble[data-pointing] .okf-bubble-content { max-width: calc(var(--point-room-width) - 28px) !important; }
 .okf-bubble.okf-hidden { pointer-events: none; }
 /* An answer's bubble glides when it catches up with a pointer that went away from it. */
 .okf-bubble--answer { transition: opacity 0.25s ease, transform 0.16s ease-out; }

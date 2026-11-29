@@ -2,8 +2,33 @@
 import { POINTER } from "./overlay-motion-params";
 export type Point = { x: number; y: number };
 export type Rect = { left: number; top: number; right: number; bottom: number };
-export type FlightPlan = { from: Point; to: Point; control: Point; dock: Point; width: number; duration: number; overlap: number; targetRect?: Rect; approach?: Point; underline?: boolean; samples?: Point[]; distances?: number[] };
+export type FlightPlan = { from: Point; to: Point; control: Point; dock: Point; width: number; duration: number; overlap: number; targetRect?: Rect; approach?: Point; samples?: Point[]; distances?: number[] };
 export const overlapArea = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+/** Largest free side in whole display pixels. */
+export function targetCardRoom(target: Rect, view: { width: number; height: number }): Rect {
+  const { width, height } = view;
+  const screen = { left: 0, top: 0, right: width, bottom: height };
+  const sides = [
+    { ...screen, bottom: Math.max(0, Math.floor(target.top)) },
+    { ...screen, top: Math.min(height, Math.ceil(target.bottom)) },
+    { ...screen, right: Math.max(0, Math.floor(target.left)) },
+    { ...screen, left: Math.min(width, Math.ceil(target.right)) },
+  ];
+  const area = (r: Rect) => (r.right - r.left) * (r.bottom - r.top);
+  return sides.reduce((best, side) => area(side) > area(best) ? side : best);
+}
+
+/** Fit the preferred card position and dimensions inside the chosen free side. */
+export function fitTargetCard(room: Rect, at: Point, size: { width: number; height: number }) {
+  const width = Math.min(size.width, room.right - room.left);
+  const height = Math.min(size.height, room.bottom - room.top);
+  return {
+    x: Math.max(room.left, Math.min(at.x, room.right - width)),
+    y: Math.max(room.top, Math.min(at.y, room.bottom - height)),
+    width, height,
+  };
+}
+
 function rawPoint(p: FlightPlan, progress: number): Point {
   const k = Math.max(0, Math.min(1, progress));
   const progressOut = k;
@@ -53,9 +78,11 @@ export function planFlight(from: Point | null, target: Point, texts: Rect[], vie
     for (const lift of POINTER.lifts) for (const bend of [0]) {
       const control = { x: (start.x+to.x)/2+bend, y: (start.y+to.y)/2+lift };
       const length = Math.hypot(start.x-control.x,start.y-control.y)+Math.hypot(to.x-control.x,to.y-control.y);
-      const p: FlightPlan = { from: start, to, control, dock, width, duration: Math.min(POINTER.maxMs, Math.max(POINTER.minMs, POINTER.baseMs + Math.hypot(to.x-start.x,to.y-start.y)*POINTER.perPxMs)), overlap: 0, targetRect,
-        approach: { x: to.x, y: start.y + (to.y-start.y)*lift },
-        underline: !targetRect || !texts.some(r => r !== targetRect && r.bottom-r.top <= 6 && r.left < targetRect.right && r.right > targetRect.left && Math.abs(r.top-targetRect.bottom) <= 6) };
+      const p: FlightPlan = { from: start, to, control, dock, width, duration: Math.min(POINTER.maxMs, Math.max(POINTER.minMs, POINTER.baseMs + Math.hypot(to.x-start.x,to.y-start.y)*POINTER.perPxMs)), overlap: 0, targetRect: targetRect ?? {
+          left: Math.max(0, target.x - 16), right: Math.min(view.width, target.x + 16),
+          top: Math.max(0, target.y - 12), bottom: Math.min(view.height, target.y + 12),
+        },
+        approach: { x: to.x, y: start.y + (to.y-start.y)*lift } };
       p.samples = Array.from({length:101},(_,i)=>rawPoint(p,i/100));
       p.distances = [0];
       for(let i=1;i<p.samples.length;i++) p.distances.push(p.distances[i-1]+Math.hypot(p.samples[i].x-p.samples[i-1].x,p.samples[i].y-p.samples[i-1].y));

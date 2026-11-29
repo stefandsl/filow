@@ -14,6 +14,7 @@ import { createSpeaker } from "@/lib/buddy/voice";
 import { cloudVoiceAudio } from "@/lib/buddy/cloudVoice";
 import { createProblemReporter, plainError, practiceFailure, problemText, type ProviderProblem } from "@/lib/buddy/providerError";
 import { t as coreText } from "@filow/core";
+import { answerTarget } from "@/lib/buddy/ground";
 import { markToDisplay, parseBuddyAnswer, pointToDisplay, type BuddyTurn } from "@/lib/buddy/prompt";
 import { missingVoiceNotice, okfText, OLLAMA_STOPPED_ANSWER, type OkfKey } from "@/lib/buddy/text";
 import { dictationText, pasteKeys, type DictationKey } from "@/lib/dictation/text";
@@ -37,7 +38,7 @@ import { askSees, eyeToggle, screenLeaves, screenYesMissing, seesScreen, slowToS
 import { keyLabel, type PillAction } from "@/lib/buddy/pill";
 import { createPausableClock, marksBegun } from "@/lib/buddy/motion";
 import { drawingStarts, markSentences, marksReleased } from "@/lib/buddy/marks-sync";
-import { avoidRects, elementRects, snapMarks, type PlainRect } from "@/lib/buddy/snap";
+import { avoidRects, elementRects, markTarget, snapMarks, type PlainRect } from "@/lib/buddy/snap";
 import { wantsDrawing } from "@/lib/buddy/visuals";
 import { drawTaskFor } from "@/lib/buddy/drawModels";
 import { photoOnly } from "@/lib/buddy/photo";
@@ -218,7 +219,7 @@ export default function OkFilowPanel() {
   localScreenRef.current = localScreen;
   const [asksSee, setAsksSee] = useState(true);
   /** The last answer's visuals in global DIP, for "Replay last answer". */
-  const lastShown = useRef<{ points: Parameters<OkFilowBridge["point"]>[0]; marks: Parameters<OkFilowBridge["draw"]>[0]; model: BuddyModel | null; cards: OkFilowCard[]; media?: MediaShow } | null>(null);
+  const lastShown = useRef<{ avoid?: PlainRect[]; points: Parameters<OkFilowBridge["point"]>[0]; marks: Parameters<OkFilowBridge["draw"]>[0]; model: BuddyModel | null; cards: OkFilowCard[]; media?: MediaShow } | null>(null);
   const token = useRef<string | null>(null);
   const statusRef = useRef<OkFilowStatus | null>(null);
   statusRef.current = status;
@@ -449,6 +450,12 @@ export default function OkFilowPanel() {
    * `to` is who the question itself went to (null: it stayed on this PC, and so does this one).
    */
   const groundAnswer = useCallback(async (question: string, answer: string, images: string[], shot: OkFilowCapture, signal: AbortSignal, to: Recipient | null, id: number) => {
+    const element = answerTarget(question, answer, shot.elements ?? []);
+    const display = element && shot.displays.find((d) => d.index === element.screen);
+    if (element && display) {
+      const p = { x: (element.x1 + element.x2) / 2, y: (element.y1 + element.y2) / 2, label: element.name, screen: element.screen };
+      return { ...pointToDisplay(p, display.bounds), label: element.name };
+    }
     const send = async (consent: Record<string, string>) => {
       const res = await fetch("/api/buddy/ask", {
         method: "POST",
@@ -890,19 +897,37 @@ export default function OkFilowPanel() {
       // From here a Stop keeps the conversation as it is: the whole answer is in it.
       turn.current.progress(id, text);
       turn.current.kept(id);
+      const drawn = placeMarks(marks);
       const mapped = points.flatMap((p) => {
         const d = shot.displays.find((x) => x.index === p.screen);
         return d ? [{ ...pointToDisplay(p, d.bounds), label: p.label }] : [];
       });
+      // A pen tag can be the model's only visual. Fly to the same object the pen describes.
+      if (!mapped.length && marks.length) {
+        const mark = drawn[0];
+        const display = mark && shot.displays.find(d => d.index === mark.screen);
+        if (mark && display) {
+          const element = markTarget(mark, rects, display.bounds);
+          const box = element ?? (mark.kind === "box" ? {
+            left: Math.min(mark.x1, mark.x2), right: Math.max(mark.x1, mark.x2),
+            top: Math.min(mark.y1, mark.y2), bottom: Math.max(mark.y1, mark.y2),
+          } : null);
+          const at = box ? { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
+            : mark.kind === "circle" ? { x: mark.x, y: mark.y }
+            : mark.kind === "underline" ? { x: (mark.x1 + mark.x2) / 2, y: mark.y - 4 }
+            : { x: mark.x2, y: mark.y2 };
+          if (box) avoid.unshift(box);
+          mapped.push({ ...at, label: mark.label || element?.name || t("pointTarget") });
+        }
+      }
       if (mapped.length && JSON.stringify(points) !== lastPoints) { b.point(mapped, avoid); noteVisual(id); }
-      const drawn = placeMarks(marks);
       // Drawn (or handed to the voice) already while the text arrived: the pen is not started again.
       if (drawn.length && JSON.stringify(marks) !== lastMarks) {
         showMarks(drawn, answered);
         noteVisual(id);
       }
       if (model) { b.showModel(model); noteVisual(id); }
-      lastShown.current = { points: mapped, marks: drawn, model, cards: [] };
+      lastShown.current = { avoid, points: mapped, marks: drawn, model, cards: [] };
       if (drawing) {
         // The 2D drawing is shown as a card near the cursor; its image is our own SVG from validated shapes.
         const s = shot.screens.find((x) => x.cursor)?.index ?? 1;
@@ -979,8 +1004,19 @@ export default function OkFilowPanel() {
       // once more, narrowly, for the point, while the answer is already being spoken.
       // (not when the setup answered from text: the model saw no picture to point at)
       // (and not once the eye is closed: the grounding pass would send the screenshot again)
-      const grounding = !mapped.length && !drawn.length && !cards.length && !model && !gallery.length && !slide && text && !seesText && stillSees(seeing, statusRef.current?.seeScreen)
-        ? groundAnswer(question, text, images, shot, abort.signal, to, id).then((p) => { if (p && run.current === id) { b.point([p], avoid); noteVisual(id); } }).catch(() => {})
+      const grounding = plan.visuals && !mapped.length && !drawn.length && !cards.length && !model && !gallery.length && !slide && text && !seesText && stillSees(seeing, statusRef.current?.seeScreen)
+        ? groundAnswer(question, text, images, shot, abort.signal, to, id).catch(() => null).then((p) => {
+            if (run.current !== id || abort.signal.aborted) return;
+            if (p) {
+              b.point([p], avoid);
+              if (lastShown.current) lastShown.current.points = [p];
+              noteVisual(id);
+            } else {
+              const message = text + "\n\n" + t("targetMissing");
+              setAnswer(message);
+              b.text(message);
+            }
+          })
         : Promise.resolve();
       setMode("speaking");
       // The sentences not said while the text arrived (the queue says each one once).
@@ -1659,7 +1695,7 @@ export default function OkFilowPanel() {
     const last = lastShown.current;
     if (!last) return;
     bridge.clearVisuals();
-    if (last.points.length) bridge.point(last.points);
+    if (last.points.length) bridge.point(last.points, last.avoid);
     if (last.marks.length) bridge.draw(last.marks);
     if (last.cards.length) bridge.cards(last.cards);
     if (last.media) bridge.media?.(last.media);

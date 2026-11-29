@@ -796,7 +796,7 @@ Avvicina il mouse al fumetto di OK Filow per fermare sia il fumetto sia il punta
 
 I segni sullo schermo seguono le frasi pronunciate e mantengono le posizioni precedenti mentre la risposta cresce. Il puntatore e la sua etichetta si muovono insieme nello spazio libero; se il percorso è occupato, il puntatore viene nascosto per non coprire il testo rilevato. Il fumetto cresce gradualmente (senza animare le dimensioni quando è attiva la riduzione del movimento). La vista 3D usa punti sulle superfici e linee distanziate, con etichette leggibili in entrambi i temi; i margini vuoti lasciano passare i clic.
 
-Quando è disponibile il rettangolo del bersaglio, il puntatore si ferma sul suo angolo e lo sottolinea, con un anello visibile in entrambi i temi. Le linee del modello usano corsie più ampie e preferiscono punti interni alla superficie visibile di ogni parte. Nel tema chiaro il modello ha uno sfondo grigio-azzurro, bordi del rivestimento più definiti e un'ombra compatta.
+Il puntatore raggiunge un riquadro con etichetta sul bersaglio. Con il movimento ridotto appare subito. La risposta si dispone accanto al bersaglio e segnala se Filow non riesce a trovarlo. Le linee del modello usano corsie più ampie e preferiscono punti interni alla superficie visibile di ogni parte. Nel tema chiaro il modello ha uno sfondo grigio-azzurro, bordi del rivestimento più definiti e un'ombra compatta.
 
 ## Add-in per PowerPoint
 
@@ -853,11 +853,11 @@ La [mappa del repository](AGENTS.md#repository) elenca le app e i pacchetti cond
 
 **Windows SmartScreen / macOS Gatekeeper blocca l'app** – le build non sono firmate. Vedi le note in [App desktop: installazione e avvio](#app-desktop-installazione-e-avvio).
 
-Il volo del puntatore dura al massimo 900 ms. Le etichette in arrivo mantengono 8 px dal testo e dai divisori rilevati; la sottolineatura viene omessa accanto a un divisore vicino. Gli accenti di arrivo nel tema chiaro hanno contorni scuri. Numeri e colonne delle parti del modello restano fissi durante rotazione e trascinamento. Le righe possono spostarsi quando una posizione fissa richiederebbe una curva all'indietro; righe e linee cambiano gradualmente in 160 ms. Il calcolo dei percorsi avviene in un worker per non bloccare l'animazione. Il puntatore avanza senza inversioni con una partenza graduale; nel tema chiaro le linee e l'anello di arrivo a grandezza piena hanno un contorno scuro.
+Il volo del puntatore dura al massimo 900 ms. Le etichette in arrivo mantengono 8 px dal testo e dai divisori rilevati. Gli accenti di arrivo nel tema chiaro hanno contorni scuri. Numeri e colonne delle parti del modello restano fissi durante rotazione e trascinamento. Le righe possono spostarsi quando una posizione fissa richiederebbe una curva all'indietro; righe e linee cambiano gradualmente in 160 ms. Il calcolo dei percorsi avviene in un worker per non bloccare l'animazione. Il puntatore avanza senza inversioni con una partenza graduale; nel tema chiaro le linee e l'anello di arrivo a grandezza piena hanno un contorno scuro.
 
 Le risposte di OK Filow, le lezioni sulla lavagna e i lavori degli agenti ricevono la data locale e il giorno della settimana. Non vengono aggiunte altre informazioni su di te o sul PC.
 
-All'arrivo, la punta resta sull'angolo del bersaglio. L'anello lascia libero il quadrante rivolto al testo, la sottolineatura si ferma prima e l'ombra della freccia scompare. Accelerazione e frenata mantengono continuo il movimento del puntatore.
+All'arrivo, la punta resta sull'angolo del bersaglio. L'anello lascia libero il quadrante rivolto al testo e l'ombra della freccia scompare. Accelerazione e frenata mantengono continuo il movimento del puntatore.
 
 ### Tempi di risposta di OK Filow
 

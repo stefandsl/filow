@@ -386,7 +386,7 @@ describe("main and the bubble", () => {
     // the overlay page's own timing, which this mirrors
     const page = fs.readFileSync(path.join(here, "../web/app/okfilow/overlay/page.tsx"), "utf8");
     // (a flight takes flightMs of its length, at most 12000 ms)
-    expect(page).toContain("const dur = plan.duration;");
+    expect(page).toContain('window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : plan.duration');
 
     expect(page).toContain("const HOLD_MS = 5500;");
     expect(page).toContain("now > g.start + g.dur + 1800");

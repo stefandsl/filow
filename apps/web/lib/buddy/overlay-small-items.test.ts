@@ -4,7 +4,7 @@ import { flightPoint, planFlight, overlapArea, pointerBoxes } from "./pointer-fl
 import { createLeaderMotion, routeChange } from "./leader-motion";
 import { forwardLeader, hookCount, routeLeaders } from "./leader-route";
 
-it("keeps landing ink outside the target glyph rectangle and ends the underline before the ring", () => {
+it("keeps landing ink outside the target glyph rectangle and outlines the full target", () => {
   const target = { left: 450, top: 250, right: 600, bottom: 277 };
   const plan = planFlight({ x: 80, y: 100 }, { x: 500, y: 262 }, [target], { width: 1000, height: 700 }, 90);
   expect(plan.to).toEqual({ x: target.right, y: target.bottom });
@@ -14,7 +14,7 @@ it("keeps landing ink outside the target glyph rectangle and ends the underline 
   expect(css).toContain('data-landed="true"] .okf-arrow { filter: none; clip-path:');
   expect(css).toContain("clip-path: polygon(50% -20%, 120% -20%, 120% 120%, -20% 120%, -20% 50%, 50% 50%)");
   const page = readFileSync("apps/web/app/okfilow/overlay/page.tsx", "utf8");
-  expect(page).toContain("r.right-r.left-18");
+  expect(page).toContain("r.right - r.left");
   expect(page).toContain("dot.current.dataset.landed = String(k >= 1)");
 });
 

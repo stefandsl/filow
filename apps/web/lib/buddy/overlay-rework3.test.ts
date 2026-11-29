@@ -36,7 +36,7 @@ it("lands clear and never backtracks on the final approach",()=>{
   for(const r of obstacles) expect(overlapArea({left:b.left-8,top:b.top-8,right:b.right+8,bottom:b.bottom+8},r)).toBe(0);
  }
  const divider={left:420,top:280,right:740,bottom:282};
- expect(planFlight(null,{x:500,y:262},[texts[0],divider],view,100).underline).toBe(false);
+ expect(planFlight(null,{x:500,y:262},[texts[0],divider],view,100).targetRect).toEqual(texts[0]);
 });
 it("gives light arrival accents at least 4.5 contrast and the arrow outline weight",()=>{
  const css=readFileSync("apps/web/app/okfilow/okfilow.css","utf8");

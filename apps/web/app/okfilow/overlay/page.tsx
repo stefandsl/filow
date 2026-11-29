@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "@filow/ui";
 import { okFilowBridge, type WakeStatus, type OkFilowCard, type OkFilowMode } from "@/lib/buddy/bridge";
 import { detachedPosition, bubblePlacement, createPausableClock, followScroll, MARK_EXIT_MS, marksBegun, overBubble, overControls } from "@/lib/buddy/motion";
-import { planFlight, flightPoint, arrivalPhase, type FlightPlan } from "@/lib/buddy/pointer-flight";
+import { fitTargetCard, targetCardRoom, pointerBoxes, planFlight, flightPoint, arrivalPhase, type FlightPlan } from "@/lib/buddy/pointer-flight";
 import { drawingStarts } from "@/lib/buddy/marks-sync";
 import { MarksLayer, type MarkSet } from "@/components/okfilow/marks-layer";
 import { CardsLayer } from "@/components/okfilow/cards-layer";
@@ -32,7 +32,7 @@ const OFFSET = { x: 16, y: 20 };
 const ARROW = "M3 2l17 8-7.5 2.2L10.4 20z";
 const HOLD_MS = 5500;
 
-type Target = { x: number; y: number; label: string };
+type Target = { x: number; y: number; label: string; media?: boolean };
 
 export default function OkFilowOverlay() {
   const dot = useRef<HTMLDivElement>(null);
@@ -247,21 +247,21 @@ export default function OkFilowOverlay() {
       if (!f && queue.current.length) {
         const spot = queue.current.shift()!;
         const plan = planFlight(pos.current.x < 0 ? null : pos.current, spot, pointAvoid.current, { width: window.innerWidth, height: window.innerHeight }, Math.min(260, spot.label.length * 8.5 + 22));
-        if (dot.current) dot.current.style.visibility = plan.overlap > 0 ? "hidden" : "";
-        const dur = plan.duration;
+        if (dot.current) dot.current.style.visibility = "";
+        const dur = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : plan.duration;
         flight.current = { plan, to: spot, start: now, dur, holdUntil: now + dur + HOLD_MS, arrived: false };
-        setLabel(spot.label);
+        setLabel(spot.label || t("pointTarget"));
       }
       const g = flight.current;
       if (targetEl.current) {
-        const r = g?.plan.targetRect;
-        targetEl.current.style.display = r && g?.plan.underline && now >= g!.start + g!.dur ? "block" : "none";
-        if (r) Object.assign(targetEl.current.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${Math.max(0, r.right-r.left-18)}px`, height: `${r.bottom-r.top}px` });
+        const r = g?.to.media ? undefined : g?.plan.targetRect;
+        targetEl.current.style.display = r && g && now >= g.start + g.dur ? "block" : "none";
+        if (r) Object.assign(targetEl.current.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.right - r.left}px`, height: `${r.bottom-r.top}px` });
       }
       if (!g && ringEl.current) ringEl.current.style.opacity = "0";
       let next: { x: number; y: number } | null = null;
       if (g) {
-        const k = Math.min(1, (now - g.start) / g.dur);
+        const k = g.dur ? Math.min(1, (now - g.start) / g.dur) : 1;
         next = flightPoint(g.plan, k);
         if (dot.current) dot.current.dataset.landed = String(k >= 1);
         if (labelEl.current) {
@@ -315,11 +315,22 @@ export default function OkFilowOverlay() {
           // (and never over OK Filow's own pointer by the mouse: the bubble covered it, and its tip showed at the close button)
           const dotBox = c ? [{ left: c.x + OFFSET.x - 4, top: c.y + OFFSET.y - 4, right: c.x + OFFSET.x + 40, bottom: c.y + OFFSET.y + 40 }] : [];
           const beside = item ? bubbleBeside(item, size, view, [...off, ...dotBox], pillRect) : null;
-          const at = placed ? { x: placed.x, y: placed.y } : detached ?? beside ?? bubbleClear(bubblePlacement(h.answer && c ? { x: c.x + OFFSET.x, y: c.y + OFFSET.y } : next, size, view, 18, pillRect), size, view, [...off, ...dotBox]);
+          const preferred = placed ? { x: placed.x, y: placed.y } : detached ?? beside ?? bubbleClear(bubblePlacement(h.answer && c ? { x: c.x + OFFSET.x, y: c.y + OFFSET.y } : next, size, view, 18, pillRect), size, view, [...off, ...dotBox]);
+          const reserved = !g?.to.media && g?.plan.targetRect && boundsOfRects([
+            g.plan.targetRect, ...pointerBoxes(g.plan.to, g.plan.dock, g.plan.width),
+          ]);
+          const room = reserved && targetCardRoom(reserved, view);
+          // Constrain both the measured content and its animated container before it paints.
+          el.toggleAttribute("data-pointing", Boolean(room));
+          if (room) {
+            el.style.setProperty("--point-room-width", `${room.right - room.left}px`);
+            el.style.setProperty("--point-room-height", `${room.bottom - room.top}px`);
+          }
+          const at = room ? fitTargetCard(room, preferred, el.getBoundingClientRect()) : preferred;
           const want = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
           if (el.style.transform !== want) {
             // An answer's bubble glides when it catches up with the pointer; a first placement does not glide in from where the last bubble was.
-            el.style.transitionProperty = h.placed && h.answer && !h.detached ? "" : "opacity, width, height";
+            el.style.transitionProperty = h.placed && h.answer && !h.detached && !room ? "" : "opacity, width, height";
             el.style.transform = want;
           }
           const moved = at.x !== h.at.x || at.y !== h.at.y;
@@ -329,7 +340,7 @@ export default function OkFilowOverlay() {
           // The bubble moved or grew under a pointer that may stand still: look again whether the pointer is on it.
           if (moved || grew) tellHover(cursor.current);
         }
-        if (!h.detached) {
+        if (g || !h.detached) {
           pos.current = next;
           if (dot.current) dot.current.style.transform = `translate(${next.x}px, ${next.y}px)`;
         }
@@ -338,7 +349,7 @@ export default function OkFilowOverlay() {
     };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); offs.forEach((o) => o()); if (leaveTimer.current) clearTimeout(leaveTimer.current); };
-  }, [reopen, tellHover]);
+  }, [reopen, tellHover, t]);
   /** Labels keep off the pill at the top of the screen. */
   const labelAvoid = useCallback(() => {
     const r = pillSpot.current?.getBoundingClientRect();
@@ -368,7 +379,7 @@ export default function OkFilowOverlay() {
     pointAvoid.current = [];
     // onto the middle of its picture (above its caption strip), so the pointer's label never covers the caption
     const pictureBottom = first.bottom - (first.bottom - first.top > TILE.text + 40 ? TILE.text : 0);
-    queue.current = [{ x: Math.round((first.left + first.right) / 2), y: Math.round((first.top + 24 + pictureBottom) / 2), label: caption }];
+    queue.current = [{ x: Math.round((first.left + first.right) / 2), y: Math.round((first.top + 24 + pictureBottom) / 2), label: caption, media: true }];
     flight.current = null;
     setLabel("");
   }, []);
@@ -496,7 +507,7 @@ export default function OkFilowOverlay() {
       {/* One drawing layer for the whole life of the overlay: an answer's marks never remount it (no hitch as they arrive). */}
       <MarksLayer sets={markSets} avoid={labelAvoid} />
       <div ref={targetEl} className="okf-point-target" aria-hidden />
-      <div ref={dot} className={`okf-buddy okf-buddy--${mode}${going ? " okf-buddy--out" : ""}${here ? "" : " okf-hidden"}`}>
+      <div ref={dot} className={`okf-buddy okf-buddy--${mode}${going ? " okf-buddy--out" : ""}${here || label ? "" : " okf-hidden"}`}>
         {going && <span className="okf-out-rings"><i /><i /><i /></span>}
         {/* A 27 px glyph outlined dark inside a light halo: it reads on white and on black. */}
         <svg className="okf-arrow" viewBox="3 2 23 23" width="36" height="36"><path className="okf-arrow-halo" d={ARROW} /><path d={ARROW} /></svg>

@@ -429,3 +429,4 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R474 (2026-11-29, X-19-6): Localize setup item names and diagnose disk exhaustion from streamed and HTTP pull errors. Check both error paths and render the affected item in five languages.
 - R475 (2026-11-29, X-19-6): Start the selected models when the tier changes after a failure. Check both a repeated selection and a changed selection against a saved failed queue.
 - R476 (2026-11-29, X-19-6): Include the global setup progress subscription and its snapshot getter in the Home preload inventory. Check the real preload subscriptions against main-process sends after rebase.
+- R477 (2026-11-29, X-19-3): Keep a grounded pointer visible across text and fit the answer beside its target. Check a point without a Windows rectangle, reduced motion and 200 seeded screen layouts.

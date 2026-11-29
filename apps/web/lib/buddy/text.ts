@@ -41,6 +41,8 @@ const en = {
   wakeCount: "Detections",
   wakeCancel: "Cancel",
   wakeWorking: "Preparing local wake word",
+  pointTarget: "Target",
+  targetMissing: "I could not find it on screen.",
   desktopOnly: "OK Filow runs in the Filow desktop app.",
   close: "Close",
   shakeToClose: "Shake the mouse to close the bubble",

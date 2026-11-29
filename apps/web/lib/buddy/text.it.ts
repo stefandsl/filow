@@ -36,6 +36,8 @@ export const it: Record<OkfKey, string> = {
   wakeCount: "Rilevamenti",
   wakeCancel: "Annulla",
   wakeWorking: "Preparazione della parola locale",
+  pointTarget: "Bersaglio",
+  targetMissing: "Non sono riuscito a trovarlo sullo schermo.",
   desktopOnly: "OK Filow funziona nell'app desktop di Filow.",
   close: "Chiudi",
   shakeToClose: "Scuoti il mouse per chiudere il fumetto",

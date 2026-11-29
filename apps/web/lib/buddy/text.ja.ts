@@ -36,6 +36,8 @@ export const ja: Record<OkfKey, string> = {
   wakeCount: "検出回数",
   wakeCancel: "キャンセル",
   wakeWorking: "ローカルのウェイクワードを準備中",
+  pointTarget: "対象",
+  targetMissing: "画面上で見つけられませんでした。",
   desktopOnly: "OK FilowはFilowのデスクトップアプリで動きます。",
   close: "閉じる",
   shakeToClose: "マウスを振って吹き出しを閉じる",

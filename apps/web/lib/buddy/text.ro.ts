@@ -36,6 +36,8 @@ export const ro: Record<OkfKey, string> = {
   wakeCount: "Detectări",
   wakeCancel: "Anulează",
   wakeWorking: "Pregătesc fraza locală",
+  pointTarget: "Element",
+  targetMissing: "Nu am găsit elementul pe ecran.",
   desktopOnly: "OK Filow funcționează în aplicația desktop Filow.",
   close: "Închide",
   shakeToClose: "Scutură mouse-ul pentru a închide balonul",

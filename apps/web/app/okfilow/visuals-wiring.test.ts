@@ -92,7 +92,7 @@ describe("the pointer", () => {
     expect(at.y).toBeGreaterThan(500);
     expect(Math.hypot(at.x - 1200, at.y - 500)).toBeLessThan(14);
     expect(overlay).toContain("const plan = planFlight(");
-    expect(overlay).toContain("const dur = plan.duration;");
+    expect(overlay).toContain('window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : plan.duration');
   });
 
   it("docks its label on the side with room", () => {
