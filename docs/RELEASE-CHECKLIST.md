@@ -8,6 +8,10 @@ The full Vitest suite also requires PowerShell 7 (`pwsh` on PATH) for the releas
 Keep release files, temporary data and caches on G:. The orchestrator copy is not updated;
 do not use its publish/finish stages for the new release path.
 
+For pointing changes, start the candidate web server on a private port and run
+`python tools/autoloop/e2e/point-answer.py http://127.0.0.1:PORT` with Python Playwright and Chromium.
+Require the panel cases and all 200 rendered card placements to pass.
+
 1. Update the package versions, browser manifest and installer notes. From the source checkout,
    run `npm install --package-lock-only --ignore-scripts` and commit the reviewed bump and lockfile on main. Use a fresh evidence directory on G:.
 2. Run the following block with the committed version. The first stage checks the clean commit,

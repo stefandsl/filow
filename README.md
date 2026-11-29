@@ -785,6 +785,8 @@ Approach an OK Filow bubble to hold it and the pointer still. Click X, press Esc
 
 Screen marks follow the spoken sentences and keep their earlier positions as an answer grows. The pointer and its label travel together through clear space; a blocked route hides the pointer instead of covering detected text. The answer bubble grows smoothly (without size animation when reduced motion is enabled). The 3D view uses surface anchors and spaced leader lanes, with readable labels in both themes; empty model margins let clicks through.
 
+When you ask about a visible table, the on-device screen helper can also read up to 60 visible cell names in row order alongside the screenshot.
+
 For a screen target, the pointer moves to a labelled box. With reduced motion it appears there immediately. The answer bubble fits beside the target. If Filow cannot locate it, the answer says so. Model leaders use wider lanes and prefer anchors inside each visible part. The light model stage has a blue-grey background, stronger shell edges and a compact shadow.
 
 ## PowerPoint add-in

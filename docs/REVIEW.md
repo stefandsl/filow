@@ -436,3 +436,10 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R481 (2026-11-29, X-19-3): Grade native pointing with independent element bounds and identify the capture, accessibility and window paths exercised. Check each recorded request and report synthetic and native results separately.
 - R482 (2026-11-29, X-19-3): Require a complete accessible name for the local answer-text shortcut. Check that a column header sharing one word with a total goes to the grounding model.
 - R483 (2026-11-29, X-19-3): Include Windows UI Automation DataItem controls in the pointing inventory. Check a worksheet month cell and column header with the Windows helper, then replay their requests.
+- R484 (2026-11-29, X-19-3): Run the rendered pointing probe as a release check. Check that each of 200 settled cards lies on the largest free side.
+- R485 (2026-11-29, X-19-3): Give the on-device picture model bounded worksheet rows in reading order. Check a shuffled inventory and grade its highest-value answer against the expected cell.
+- R486 (2026-11-29, X-19-3): Correct unrelated point snaps only with unique corroborating screen text. Check paraphrased errors, single shared words, duplicate passages and a matching tag.
+- R487 (2026-11-29, X-19-3): Ground explanations that explicitly locate a screen object. Check a file-name error and a general explanation.
+- R488 (2026-11-29, X-19-3): Preserve the answer and its voice if the optional position lookup fails. Check a grounding 503 for the original answer, a plain status and a completed turn.
+- R489 (2026-11-29, X-19-3): Localize missing-position feedback in the request language and serialize its speech after the answer. Check an Italian request with an English interface.
+- R490 (2026-11-29, X-19-3): Bound the cells emitted by each Windows accessibility tree to leave room for controls. Check a dense grid followed by a toolbar button.

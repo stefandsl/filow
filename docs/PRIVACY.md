@@ -88,6 +88,8 @@ Local AI models installed through Ollama live in Ollama's own folder (`~/.ollama
 **Your voice is not recorded to a file.** Speech is turned into text in memory and the audio is
 dropped. The live transcript of a take lives in memory and is gone when you close Filow.
 
+When you ask about a visible table, the on-device screen helper can also read up to 60 visible cell names in row order alongside the screenshot.
+
 ## When something leaves your computer
 
 Each of these happens only when you use the feature, and (except where noted) only after you said

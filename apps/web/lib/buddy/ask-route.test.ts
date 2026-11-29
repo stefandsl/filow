@@ -1,3 +1,4 @@
+import { answerTarget } from "./ground";
 import { panelQuestion } from "./phoneAsk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -10,7 +11,13 @@ vi.mock("@/lib/buddy/providers", () => ({
   resolveBuddyProvider: () => "local",
   // the setup's screen helper (T2): a local answer that reads the picture
   resolveLocalHelper: async () => ({ model: "fake-vl", pictures: true }),
-  askBuddy: async function* (_p: string, req: { language?: string }, _s?: unknown, _h?: unknown, _shape?: unknown, timing?: unknown) { asked.push(req); timed.push(timing); yield "ok"; },
+  askBuddy: async function* (_p: string, req: { language?: string; question: string }, _s?: unknown, _h?: unknown, _shape?: unknown, timing?: unknown) {
+    asked.push(req);
+    timed.push(timing);
+    const rows = [...req.question.matchAll(/At \d+,\d+: (\[.*\])/g)].map(m => JSON.parse(m[1]) as string[]);
+    const counts = rows.filter(row => Number.isFinite(Number(row[1])));
+    yield counts.length ? counts.reduce((a, b) => Number(a[1]) > Number(b[1]) ? a : b)[0] + " had the most orders." : "ok";
+  },
 }));
 
 const { POST } = await import("@/app/api/buddy/ask/route");
@@ -24,6 +31,21 @@ const ask = (question: string, language = "auto", acceptLanguage = "") =>
 
 describe("/api/buddy/ask answers in the question's language and says which", () => {
   beforeEach(() => { asked.length = 0; });
+
+  it.each([["http://127.0.0.1:49199", true], ["http://remote.example", false]])("scopes worksheet rows to the on-device picture model at %s", async (address, local) => {
+    vi.stubEnv("OLLAMA_URL", address);
+    try {
+      const cells = [["A · Month", "B · Orders"], ["February", "31"], ["March", "42"]].flatMap((row, y) =>
+        row.map((name, x) => ({ name, screen: 1, type: "DataItem", x1: 100 * x, x2: 100 * x + 90, y1: 50 * y, y2: 50 * y + 40 })));
+      const question = "Which month had the most orders?";
+      const response = await POST(new Request("http://localhost/api/buddy/ask", {
+        method: "POST", body: JSON.stringify({ question, images: [image], screens: [{index:1,width:800,height:600}], elements: cells.reverse() }),
+      }));
+      const answer = await response.text();
+      expect(answerTarget(question, answer, cells)?.name).toBe(local ? "March" : undefined);
+      if (local) expect(asked[0]).toHaveProperty("question", expect.stringMatching(/Month.*Orders[\s\S]*February.*31[\s\S]*March.*42/));
+    } finally { vi.unstubAllEnvs(); }
+  });
 
   it("sends lang with the answer and names it to the model", async () => {
     const res = await ask("Где кнопка Export в Adobe Premiere Pro?");

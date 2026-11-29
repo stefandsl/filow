@@ -114,3 +114,11 @@ The helper returned 12 table cells as DataItem controls. The revenue request rea
 The same ten point payloads went through the packaged panel's IPC bridge and Electron main process to a native overlay on a 1360 by 768 secondary display. Beginning in the panel's normal thinking state, all ten boxes appeared, eight landed on the expected element and none intersected the answer card. Injecting the first point before overlay startup finished in a separate probe lost that first mark.
 
 A separate live desktop capture scored 2/10 while a Windows shell dialog obscured the worksheet. The capture inventory contained only four of the ten expected names. That run cannot establish accuracy on an unobscured worksheet. The original trial capture inputs and contemporaneous UI Automation trees were unavailable locally. The previous 10/10 result used a common clean screenshot and names derived from the worksheet DOM. The 9/10 native Windows pass bar remains open.
+
+### Final review replay
+
+The candidate scored 9/10 using the archived frames, the recreated Windows inventory, and the same expected-element bounds and hit criteria. It placed the file-name error on the error text. For the month comparison, the local model received all four table rows, including March with 42 orders. It nevertheless answered February with 31 and marked February first. Earlier prompt variants scored 9/10 and 7/10 on this replay.
+
+In a separate Windows scan of 800 visible cells followed by a nested toolbar button, the previous helper returned 596 cells and omitted the button in 276 ms. With the per-window cap it returned 200 cells and the button in 269 ms. Both walks completed within the fixture's extended time budget.
+
+The packaged Electron panel sent those ten payloads through IPC to the native overlay on a 1360 by 768 display. All ten boxes appeared, nine landed on the expected element, and no answer card intersected its box. The separate panel probe completed a spoken answer when the grounding request returned HTTP 503. Across 200 rendered layouts in both themes, every settled card fit on the largest free side. A fresh-VM replay with contemporaneous accessibility data and scaled displays remains unverified.

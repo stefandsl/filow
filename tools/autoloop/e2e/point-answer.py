@@ -36,15 +36,19 @@ def check(page):
             const box = document.querySelector('.okf-point-target').getBoundingClientRect();
             return box.width > 0 && box.left === r.left && box.top === r.top;
         }""", arg=rect)
-        if i == 0:
-            page.clock.fast_forward(6500)
-            page.clock.run_for(50)
+        page.clock.fast_forward(6500)
+        page.clock.run_for(50)
         target = page.locator(".okf-point-target").bounding_box()
         card = page.locator(".okf-bubble").bounding_box()
         assert target and card, (i, target, card)
         assert card["width"] > 0 and card["height"] > 0
-        assert (card["x"] >= rect["right"] or card["y"] >= rect["bottom"] or
-                card["x"] + card["width"] <= x or card["y"] + card["height"] <= y), (i, rect, card)
+        # Once the flight ends the target is the only reserved rectangle.
+        sides = [(w*y, card["y"] + card["height"] <= y),
+                 (w*(h-rect["bottom"]), card["y"] >= rect["bottom"]),
+                 (h*x, card["x"] + card["width"] <= x),
+                 (h*(w-rect["right"]), card["x"] >= rect["right"])]
+        largest = max(area for area, _ in sides)
+        assert any(fits and area == largest for area, fits in sides), (i, rect, card, sides)
     # A kept pen mark can be far from the last pointer destination.
     page.set_viewport_size({"width": 1366, "height": 768})
     page.evaluate("""() => {
@@ -105,6 +109,7 @@ def check_panel(browser):
         if grounding:
             attempts.append(response)
         if grounding and response == "error":
+            page.wait_for_function("window.testSpeech?.speaking")
             route.fulfill(status=503, json={"error": "Grounding service unavailable"})
         else:
             answer = "Press Bold." if response == "named" else "This value needs attention."
@@ -124,15 +129,39 @@ def check_panel(browser):
         ("What does this error mean?", "NONE", "done", "This value needs attention."),
         ("Summarise this page", "NONE", "done", "This value needs attention."),
         ("Where is the total?", "NONE", "done", "I could not find it on screen."),
-        ("Where is Save?", "error", "error", "Grounding service unavailable"),
+        ("Where is Save?", "error", "done",
+         "This value needs attention.\n\nCould not get the screen position: Grounding service unavailable"),
+        ("Dove si trova Salva?", "NONE", "done", "Non sono riuscito a trovarlo sullo schermo."),
     ]:
         page.evaluate("delete document.documentElement.dataset.okfEnd")
         field = page.locator("input[placeholder]").first
+        if response == "error":
+            page.evaluate("""() => {
+                testStatus.typedVoice = true; testStatus.voice = 'system'; events.onConfig(testStatus);
+                window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+                const synth = window.testSpeech = {
+                    getVoices: () => [{lang:'en-US', localService:true}],
+                    speaking:false, interrupted:false, heard:[],
+                    speak(u) {
+                        this.speaking = true; u.onstart();
+                        setTimeout(() => {
+                            if (this.speaking) this.heard.push(u.text);
+                            this.speaking = false; u.onend();
+                        }, 800);
+                    },
+                    cancel() { if (this.speaking) this.interrupted = true; this.speaking = false; }
+                };
+                Object.defineProperty(window, 'speechSynthesis', {value:synth});
+            }""")
         field.fill(question)
         field.press("Enter")
         page.wait_for_function("end => document.documentElement.dataset.okfEnd === end", arg=end)
         actual = page.evaluate("lastText")
         assert expected in actual, (question, actual)
+        if response == "error":
+            assert page.evaluate("testSpeech.heard") == ["This value needs attention."]
+            assert not page.evaluate("testSpeech.interrupted")
+            page.evaluate("() => { testStatus.typedVoice = false; testStatus.voice = 'off'; events.onConfig(testStatus); }")
         if question.startswith(("What", "Summarise")):
             assert actual == expected and not attempts, (question, actual, attempts)
     page.evaluate("""shot.elements = [{name:'Bold', x1:100, x2:150, y1:200, y2:230, screen:1}]""")

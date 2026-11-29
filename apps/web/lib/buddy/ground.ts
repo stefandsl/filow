@@ -4,9 +4,9 @@
 // things on screen (UI Automation; apps/desktop/okfilow-uia.js reads them when the screenshot is taken).
 // So a point or a box the answer names is placed on the element with that name, and only when no name
 // fits is the model's own guess used, moved onto the nearest element when it fell just beside one.
-// The list never leaves this PC: it is used here, after the answer, and is not part of any prompt.
+// A bounded table excerpt also helps the on-device model read small cells in a screenshot.
 
-import { GRID, normalizePointBoxes } from "./prompt";
+import { GRID, normalizePointBoxes, type BuddyPoint } from "./prompt";
 
 /** One thing on screen: its accessible name and its rectangle on the 0-1000 grid of screen `screen` (1-based). */
 export type ScreenElement = { name: string; screen: number; x1: number; y1: number; x2: number; y2: number; type?: string };
@@ -98,7 +98,11 @@ const isExact = (label: string, e: ScreenElement): boolean => nameScore(label, e
 // "How do I start a new document?" holds the word Start and is not about the Start button. Only a
 // question that asks where a thing is, or to find, show, open or click it, is taken to name one.
 const LOCATING = /(?:^|[^\p{L}])(?:where|find|locate|show|point|open|click|press|launch|which|dov[e'’][eè]?|trova|mostra|indica|apri|clicca|premi|quale|где|найди|найти|покажи|укажи|открой|открыть|нажми|unde|găsește|gaseste|arată|arata|deschide|apasă|apasa|care)(?![\p{L}])|どこ|探し|見せ|開い|開き|押し|クリック/iu;
-export const asksWhere = (question: string): boolean => LOCATING.test(question.normalize("NFKC"));
+const SCREEN_EXPLANATION = /\bexplain (?:the|this|that) (?:error|message)\b|\bexplain\b.*\b(?:under|next to)\b/iu;
+export const asksWhere = (question: string): boolean => {
+  const normalized = question.normalize("NFKC");
+  return LOCATING.test(normalized) || SCREEN_EXPLANATION.test(normalized);
+};
 
 // ---- the thing the question itself names ----
 // "Where is Audacity?" with a 33-pixel Audacity icon in the taskbar: measured, the answering model
@@ -159,6 +163,43 @@ export function answerTarget(question: string, answer: string, elements: ScreenE
     }
   }
   return best;
+}
+
+/** Rows from visible cells in screen reading order. Keep each display separate. */
+export function tableHint(question: string, elements: ScreenElement[]): string {
+  const cells = elements.filter(e => e.type === "DataItem")
+    .sort((a, b) => a.screen - b.screen || a.y1 - b.y1 || a.x1 - b.x1).slice(0, 60);
+  const terms = new Set(words(question).filter(w => w.length > 2));
+  if (!cells.some(cell => words(cell.name).some(w => terms.has(w)))) return "";
+  const rows: string[] = [];
+  let row: string[] = [];
+  let position = "";
+  for (const [i, cell] of cells.entries()) {
+    const previous = cells[i - 1];
+    if (!previous || previous.screen !== cell.screen || previous.y1 !== cell.y1) {
+      if (row.length) rows.push(position + JSON.stringify(row));
+      if (previous?.screen !== cell.screen) rows.push(`Visible table on screen ${cell.screen} (rows):`);
+      position = `At ${Math.round((cell.x1 + cell.x2) / 2)},${Math.round((cell.y1 + cell.y2) / 2)}: `;
+      row = [];
+    }
+    row.push(cell.name);
+  }
+  if (row.length) rows.push(position + JSON.stringify(row));
+  return "\nWindows read these cells directly. Each line gives the position of its first cell and the values from left to right. Use the values to answer the question.\n" + rows.join("\n");
+}
+
+/** Prefer a unique text passage quoted in the answer when the tag landed on an unrelated control. */
+export function pointFromAnswer(point: BuddyPoint, answer: string, elements: ScreenElement[]): BuddyPoint {
+  const here = elements.filter(e => e.screen === point.screen && area(e) <= SNAP_MAX_AREA);
+  if (here.some(e => away(point.x, point.y, e) === 0 && nameScore(point.label, e.name) >= MATCH)) return point;
+  const said = new Set(words(answer));
+  const matches = here.filter(e => {
+    if (e.type !== "Text") return false;
+    const terms = [...new Set(words(e.name).filter(w => w.length >= 3))];
+    const shared = terms.filter(w => said.has(w)).length;
+    return shared >= 2 && shared >= terms.length * 0.7;
+  });
+  return matches.length === 1 ? { ...point, ...centre(matches[0]), label: matches[0].name } : point;
 }
 
 /** What the answering model is told about them, after the question. Only names the question already holds. */

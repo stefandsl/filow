@@ -14,7 +14,7 @@ import { createSpeaker } from "@/lib/buddy/voice";
 import { cloudVoiceAudio } from "@/lib/buddy/cloudVoice";
 import { createProblemReporter, plainError, practiceFailure, problemText, type ProviderProblem } from "@/lib/buddy/providerError";
 import { t as coreText } from "@filow/core";
-import { answerTarget, asksWhere } from "@/lib/buddy/ground";
+import { answerTarget, asksWhere, pointFromAnswer } from "@/lib/buddy/ground";
 import { markToDisplay, parseBuddyAnswer, pointToDisplay, type BuddyTurn } from "@/lib/buddy/prompt";
 import { missingVoiceNotice, okfText, OLLAMA_STOPPED_ANSWER, type OkfKey } from "@/lib/buddy/text";
 import { dictationText, pasteKeys, type DictationKey } from "@/lib/dictation/text";
@@ -813,6 +813,11 @@ export default function OkFilowPanel() {
           lastMarks = marks;
         }
       };
+      const parseVisualAnswer = (raw: string) => {
+        const result = parseBuddyAnswer(raw, shot.screens, shot.screens.find(s => s.cursor)?.index ?? 1, question);
+        if (result.points.length === 1) result.points[0] = pointFromAnswer(result.points[0], result.text, shot.elements ?? []);
+        return result;
+      };
       const send = async (consent: Record<string, string>, quiet?: () => void) => {
         // X-Filow-Run: the speed baseline's server marks of this answer (lib/buddy/timing.ts); a number, nothing else.
         // The saved preferences' own yes travels in its own header (the server checks both).
@@ -852,7 +857,7 @@ export default function OkFilowPanel() {
           got += decoder.decode(value, { stream: true });
           if (run.current !== id) return null;
           const partial = got.split("\n[ERROR]")[0];
-          const parsedNow = parseBuddyAnswer(partial, shot.screens, shot.screens.find((s) => s.cursor)?.index ?? 1, question);
+          const parsedNow = parseVisualAnswer(partial);
           if (parsedNow.appWordsLanguage) answerLang = parsedNow.appWordsLanguage;
           const arrived = parsedNow.text;
           // A continuation is shown after the part already there, without the sentences the model says again.
@@ -873,7 +878,7 @@ export default function OkFilowPanel() {
       const [answered, err] = raw.split("\n[ERROR] ");
       if (err) throw new Error(err.trim());
       const body = resume ? joinContinuation(resume.shown, answered.trim()) : answered;
-      const parsed = parseBuddyAnswer(answered, shot.screens, shot.screens.find((s) => s.cursor)?.index ?? 1, question);
+      const parsed = parseVisualAnswer(answered);
       // A phone's question is answered in words only: no pointer, pen, cards, drawing or 3D model (askPlan).
       const { points, marks, cards, model, drawing, media, slide } = plan.visuals ? parsed : wordsOnly(parsed);
       // The user's own files and links named in the question go in the gallery first (never a phone's: plan.visuals).
@@ -1013,20 +1018,28 @@ export default function OkFilowPanel() {
       // (not when the setup answered from text: the model saw no picture to point at)
       // (and not once the eye is closed: the grounding pass would send the screenshot again)
       const expectsPoint = asksWhere(question) || /\[POINT:[^\]]+\]/i.test(answered);
+      const answerText = okfText(requestLanguage(question, langRef.current) ?? langRef.current);
       let bubbleText = text;
+      let speakMissing = false;
       const grounding = plan.visuals && !mapped.length && !drawn.length && !cards.length && !model && !gallery.length && !slide && text && !seesText && stillSees(seeing, statusRef.current?.seeScreen)
-        ? groundAnswer(question, text, expectsPoint, images, shot, abort.signal, to, id).then(async (p) => {
+        ? groundAnswer(question, text, expectsPoint, images, shot, abort.signal, to, id).then((p) => {
             if (run.current !== id || abort.signal.aborted) return;
             if (p) {
               b.point([p], avoid);
               if (lastShown.current) lastShown.current.points = [p];
               noteVisual(id);
             } else if (p === null) {
-              bubbleText = text + "\n\n" + t("targetMissing");
+              bubbleText = text + "\n\n" + answerText("targetMissing");
               setAnswer(bubbleText);
               b.text(bubbleText);
-              await voice.finish(bubbleText);
+              speakMissing = true;
             }
+          }, (error: unknown) => {
+            if (run.current !== id || abort.signal.aborted) return;
+            const reason = plainError(error instanceof Error ? error.message : String(error));
+            bubbleText = text + "\n\n" + answerText("positionError").replace("{reason}", reason);
+            setAnswer(bubbleText);
+            b.text(bubbleText);
           })
         : Promise.resolve();
       setMode("speaking");
@@ -1036,6 +1049,7 @@ export default function OkFilowPanel() {
         answerCtx.current.gate.spoken = Infinity;
         releaseMarks();
       }
+      if (speakMissing && run.current === id && !abort.signal.aborted) await voice.finish(bubbleText);
       const ctx = answerCtx.current;
       if (run.current === id && ctx?.id === id && ctx.voiceNotice) {
         b.text(bubbleText + "\n\n" + ctx.voiceNotice);

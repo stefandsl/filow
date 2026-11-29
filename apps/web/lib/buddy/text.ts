@@ -42,6 +42,7 @@ const en = {
   wakeCancel: "Cancel",
   wakeWorking: "Preparing local wake word",
   pointTarget: "Target",
+  positionError: "Could not get the screen position: {reason}",
   targetMissing: "I could not find it on screen.",
   desktopOnly: "OK Filow runs in the Filow desktop app.",
   close: "Close",

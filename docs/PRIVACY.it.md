@@ -94,6 +94,8 @@ quella di Filow.
 **La tua voce non viene registrata in un file.** Il parlato diventa testo in memoria e l'audio viene
 scartato. La trascrizione dal vivo di una sessione resta in memoria e sparisce quando chiudi Filow.
 
+Quando fai una domanda su una tabella visibile, l’assistente schermo sul dispositivo può leggere fino a 60 celle visibili in ordine di riga insieme alla schermata.
+
 ## Quando qualcosa esce dal tuo computer
 
 Ognuna di queste cose succede solo quando usi la funzione e (salvo dove indicato) solo dopo che hai

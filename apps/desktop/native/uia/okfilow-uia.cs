@@ -86,7 +86,7 @@ public static class OkfScan {
     var clock = Stopwatch.StartNew();
     var above = new List<RECT>(); // the windows already walked: they cover what comes after
     var json = new StringBuilder("\"elements\":[");
-    int count = 0; bool partial = false;
+    int count = 0, windowCells = 0; bool partial = false;
     Action<string, string, double, double, double, double> keep = delegate(string name, string type, double x, double y, double w, double h) {
       if (count >= max || w < 6 || h < 6 || name == null) return;
       double cx = x + w / 2, cy = y + h / 2;
@@ -95,10 +95,12 @@ public static class OkfScan {
       string n = SPACES.Replace(name.Trim(), " ");
       if (n.Length == 0) return;
       if (n.Length > 80) n = n.Substring(0, 80);
+      if (type == "DataItem" && windowCells++ >= 200) return;
       if (count++ > 0) json.Append(',');
       json.Append("[\"").Append(Json(n)).Append("\",\"").Append(type).Append("\",").Append((int)x).Append(',').Append((int)y).Append(',').Append((int)w).Append(',').Append((int)h).Append(']');
     };
     foreach (Win win in Windows()) {
+      windowCells = 0;
       // OK Filow's panel and overlays are left out of the screenshot, so they hide nothing and name nothing here.
       if (skip.Contains(win.H.ToInt64())) continue;
       bool desktop = win.Cls == "Progman" || win.Cls == "WorkerW";

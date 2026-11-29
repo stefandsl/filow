@@ -13,11 +13,13 @@ import { wantsDrawing } from "@/lib/buddy/visuals";
 import { photoAnswer, photoOnly } from "@/lib/buddy/photo";
 import { isPointOnly, pointQuestion, POINTER_MAX_TOKENS, POINTER_MS, POINTING_TOTAL_MS, withPointer } from "@/lib/buddy/pointer";
 import { buddySystemPrompt, resumeQuestion } from "@/lib/buddy/prompt";
-import { ASKED_SYSTEM, askedElement, askedNames, canPick, namedInQuestion, PICK_MAX_TOKENS, PICK_MS, PICK_SYSTEM, pickedIndex, pickQuestion, plainName, sanitizeElements, screenHint, withNamedPoint, withPlacedTags } from "@/lib/buddy/ground";
+import { ASKED_SYSTEM, askedElement, askedNames, asksWhere, canPick, namedInQuestion, PICK_MAX_TOKENS, PICK_MS, PICK_SYSTEM, pickedIndex, pickQuestion, plainName, sanitizeElements, screenHint, tableHint, withNamedPoint, withPlacedTags } from "@/lib/buddy/ground";
 import { okfText } from "@/lib/buddy/text";
 import { placeholderLeaks } from "@/lib/pii/guard";
 import { FreeLlmError, freellmRecipient, requireFreeLlm } from "@/lib/freellm";
 import { createServerTiming, logServerTiming, mark as markTiming } from "@/lib/buddy/timing";
+import { OLLAMA_URL } from "@/lib/decide/clef";
+import { isLoopback } from "@/lib/buddy/media";
 import { isSimpleLocatorQuestion } from "@/lib/buddy/local-target-prompt";
 
 export const dynamic = "force-dynamic";
@@ -195,7 +197,13 @@ export async function POST(req: Request) {
   // where it is (only names the question already holds), and an answer that still points at nothing gets the point.
   // (not when an answer is carried on after Stop: its question was already asked, hint and all)
   const named = elements.length && !drawing && !carryOn && !isPointOnly(question) ? namedInQuestion(question, elements) : [];
-  const asked: BuddyAskRequest = provider === "local" && named.length ? { ...ask, question: question + screenHint(named, screens.length), knownTarget: !quoted && isSimpleLocatorQuestion(question) } : ask;
+  const localAddress = helper?.at?.base ?? OLLAMA_URL();
+  const table = provider === "local" && helper?.pictures && !helper.at?.server && !quoted && !drawing && !carryOn
+    && !isPointOnly(question) && asksWhere(plainQuestion) && URL.canParse(localAddress) && isLoopback(new URL(localAddress).hostname)
+    ? tableHint(plainQuestion, elements) : "";
+  const asked: BuddyAskRequest = provider === "local" && (named.length || table)
+    ? { ...ask, question: question + screenHint(named, screens.length) + table, knownTarget: Boolean(named.length) && !quoted && isSimpleLocatorQuestion(question) }
+    : ask;
   // Made inside the stream: a refused consent throws here and must reach the bubble as an error line.
   const pieces = () => drawing
     ? drawnAnswer((shape, signal) => askBuddy(provider, ask, signal, helper, shape), { kind: drawing, language: known ?? "auto", lang, signal: abort.signal, model: drawModel, maxTokens: provider === "local" ? undefined : DRAW_MAX_TOKENS[drawing] })

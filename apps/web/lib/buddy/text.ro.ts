@@ -37,6 +37,7 @@ export const ro: Record<OkfKey, string> = {
   wakeCancel: "Anulează",
   wakeWorking: "Pregătesc fraza locală",
   pointTarget: "Element",
+  positionError: "Nu am putut determina poziția pe ecran: {reason}",
   targetMissing: "Nu am găsit elementul pe ecran.",
   desktopOnly: "OK Filow funcționează în aplicația desktop Filow.",
   close: "Închide",

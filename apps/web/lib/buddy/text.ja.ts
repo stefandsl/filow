@@ -37,6 +37,7 @@ export const ja: Record<OkfKey, string> = {
   wakeCancel: "キャンセル",
   wakeWorking: "ローカルのウェイクワードを準備中",
   pointTarget: "対象",
+  positionError: "画面上の位置を取得できませんでした：{reason}",
   targetMissing: "画面上で見つけられませんでした。",
   desktopOnly: "OK FilowはFilowのデスクトップアプリで動きます。",
   close: "閉じる",

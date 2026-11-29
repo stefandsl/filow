@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { answerTarget } from "./ground";
+import { answerTarget, asksWhere, pointFromAnswer } from "./ground";
 import { fitTargetCard, targetCardRoom, planFlight, overlapArea } from "./pointer-flight";
 
 it("can show a point even when Windows gives no rectangle", () => {
@@ -47,4 +47,20 @@ it("keeps the answer card on screen and off the target for 200 seeded layouts", 
     expect(room.right - room.left).toBeGreaterThan(0);
     expect(room.bottom - room.top).toBeGreaterThan(0);
   }
+});
+
+it("grounds explanations of a located error without grounding general explanations", () => {
+  expect(asksWhere("Explain the error under the file name.")).toBe(true);
+  expect(asksWhere("Explain how files work.")).toBe(false);
+});
+
+it("corrects a point on an unrelated cell only for a unique strong text match", () => {
+  const point = { x: 350, y: 450, screen: 1, label: "Error message" };
+  const cell = { name: "42", type: "DataItem", screen: 1, x1: 300, x2: 400, y1: 400, y2: 500 };
+  const error = { ...cell, type: "Text", name: "Invalid file name. A slash (/) is not allowed.", y1: 650, y2: 680 };
+  const text = "The file name is invalid because a slash is not permitted.";
+  expect(pointFromAnswer(point, text, [cell, error])).toMatchObject({ x: 350, y: 665 });
+  expect(pointFromAnswer(point, "Read the file.", [cell, error])).toEqual(point);
+  expect(pointFromAnswer(point, text, [cell, error, { ...error, y1: 700, y2: 730 }])).toEqual(point);
+  expect(pointFromAnswer({ ...point, label: "42" }, text, [cell, error])).toEqual({ ...point, label: "42" });
 });
