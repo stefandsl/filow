@@ -39,7 +39,7 @@ it('uses quiet labels, keyboard focus and bounded control transitions', () => {
   for (const source of [css, readFileSync(new URL('../../desktop/welcome.css', import.meta.url), 'utf8')]) {
     postcss.parse(source).walkDecls('text-transform', d => { expect(d.value.toLowerCase()).not.toBe('uppercase'); });
     expect(source).toContain('outline: 2px solid var(--accent); outline-offset: 2px');
-    expect(source).toContain('opacity: 0.5; cursor: default');
+    expect(source).toMatch(/(?:button|\.easy-switch):disabled \{ opacity: 0\.55; cursor: not-allowed/);
     postcss.parse(source).walkDecls('transition', d => {
       if (d.value.startsWith('none')) return;
       for (const part of d.value.split(',')) expect(part.trim()).toMatch(/^(background|box-shadow|transform|opacity) 1[5-9]0ms ease-out$/);
@@ -47,6 +47,12 @@ it('uses quiet labels, keyboard focus and bounded control transitions', () => {
     expect(source).not.toContain('animation: pulse');
   }
 });
+it('keeps the reason for an unavailable Settings option readable and custom switches visibly focused', () => {
+  const declarations = (selector: string) => sheet.nodes.find(node => node.type === 'rule' && node.selector === selector)?.toString();
+  expect(declarations('.easy-choice .setup-option:has(input:disabled)')).toContain('opacity: 1');
+  expect(declarations('.easy-row.custom .easy-switch:focus-visible')).toContain('outline: 2px solid var(--home-mark)');
+});
+
 it('uses drawn icons and plain visible strings across all polish surfaces', () => {
   const paths = ['../components/Teleprompter.tsx', '../components/LangSwitch.tsx', '../components/ResourcesPanel.tsx', '../components/PairPanel.tsx', '../app/settings/local/page.tsx', '../app/mirror/page.tsx', '../../../packages/ui/src/StageView.tsx', '../../../packages/ui/src/OnScreenStrip.tsx'];
   for (const path of paths) {

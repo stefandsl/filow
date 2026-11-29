@@ -586,12 +586,33 @@ dialog.modal-bg.accessible-dialog:has(> .display-panel-sidebar) { justify-conten
 /* R1: the Screen Sense strip sticks to the bottom of the points scroller. A soft edge above it shows the
    list goes on underneath; on a phone-sized window it would cover the whole list, so there it scrolls with the page. */
 
+/* Hallmark · redesign: polish · shape: app screen · theme: Glass Gold (by request) · modes: light+dark */
 /* Easy settings (/settings): eight plain rows in one readable column. A row is its name and sentences
    on the left and its control on the right; under 600 px the control moves below the text. */
+/* Match the hub surfaces on the simple Settings page. */
+.settings:has(.easy-main) {
+  background: var(--home-ground); color: var(--home-ink);
+  --text: var(--home-ink); --muted: var(--home-muted);
+  --panel: var(--home-panel); --panel-2: var(--home-sheet);
+  --surface: var(--home-solid); --surface-2: var(--home-sheet);
+  --control-hover: var(--home-hover);
+  --border: color-mix(in srgb, var(--home-line) 60%, transparent);
+}
+.settings:has(.easy-main) > .topbar { width: 100%; max-width: 1200px; margin-inline: auto; align-items: center; }
+.easy-main .strip { border: 1px solid var(--border); border-radius: 12px; }
+.easy-main .btn { border-radius: 8px; }
+.easy-main :is(.btn, .setup-option):active { box-shadow: inset 0 0 0 1px var(--home-mark); }
+.easy-main .setup-option.on { background: var(--home-selected); outline-color: var(--home-mark); }
+.easy-main .setup-option:has(:focus-visible), .settings:has(.easy-main) :is(a,button,select,input):focus-visible {
+  outline: 2px solid var(--home-mark); outline-offset: 2px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .settings:has(.easy-main) { --panel: var(--home-solid); }
+}
 .easy-main { width: 100%; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
 .easy { display: flex; flex-direction: column; gap: 16px; }
 .easy .strip { gap: 8px; padding: 16px 20px; }
-.easy-title { font-size: var(--type-xl); font-weight: 700; margin: 0; letter-spacing: 0; }
+.easy-title { font: 500 var(--type-2xl)/1.15 var(--home-display); min-width: 0; overflow-wrap: break-word; margin: 0; letter-spacing: 0; }
 .easy-desc { margin: 0; color: var(--muted); font-size: var(--type-sm); line-height: 1.5; max-width: 60ch; overflow-wrap: anywhere; }
 .easy-note { margin: 0; color: var(--text); font-size: var(--type-sm); line-height: 1.5; max-width: 60ch; overflow-wrap: anywhere; }
 .easy-detail { margin: 0; color: var(--muted); font-size: var(--type-xs); overflow-wrap: anywhere; }
@@ -613,15 +634,17 @@ dialog.modal-bg.accessible-dialog:has(> .display-panel-sidebar) { justify-conten
 .easy-switch:checked::before { transform: translateX(20px); background: var(--action-foreground); }
 .easy-row.custom .easy-switch { background: var(--panel-2); outline: 2px dashed var(--muted); outline-offset: -2px; }
 .easy-row.custom .easy-switch::before { transform: translateX(10px); background: var(--muted); }
-.easy-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.easy-row.custom .easy-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.easy-switch:disabled { opacity: 0.5; cursor: default; }
+.easy-switch:focus-visible { outline: 2px solid var(--home-mark); outline-offset: 3px; }
+.easy-row.custom .easy-switch:focus-visible { outline: 2px solid var(--home-mark); outline-offset: 3px; }
+.easy-switch:disabled { opacity: 0.55; cursor: not-allowed; }
 .easy-choice { border: 0; margin: 0; padding: 0; min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .easy-choice legend { margin-bottom: 4px; }
 .easy-choice .setup-options { margin-top: 4px; }
 .easy .hint { font-size: var(--type-sm); line-height: 1.5; margin: 0; }
 .easy-text a, .easy-choice a:not(.btn) { display: inline-block; }
-.easy-choice .setup-option.off { cursor: default; }
+/* The explanation beside an unavailable option stays readable. */
+.easy-choice .setup-option:has(input:disabled) { opacity: 1; cursor: not-allowed; }
+.easy-choice .setup-option:has(input:disabled) input { opacity: .55; cursor: not-allowed; }
 .easy-choice .setup-option.off strong { color: var(--muted); }
 .easy-select { min-width: 12em; max-width: 100%; }
 .easy-downloads { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
@@ -630,7 +653,7 @@ dialog.modal-bg.accessible-dialog:has(> .display-panel-sidebar) { justify-conten
 .easy-offer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px; border-radius: var(--radius); background: var(--panel-2); min-width: 0; }
 .easy-offer-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .easy-offer-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--type-base); font-weight: 700; }
-.easy-offer .btn { flex: none; text-decoration: none; white-space: nowrap; }
+.easy-offer .btn { flex: 0 1 auto; text-align: center; text-decoration: none; overflow-wrap: anywhere; }
 .easy .easy-advanced { flex-direction: row; align-items: center; gap: 16px; flex-wrap: wrap; }
 .easy .easy-advanced .btn { text-decoration: none; }
 .easy-foot { margin: 0; }

@@ -1,4 +1,20 @@
 :root {
+  --home-ground: linear-gradient(145deg, #30404c, #152431);
+  --home-panel: rgba(32,49,63,.9);
+  --home-solid: #20313f;
+  --home-sheet: #273845;
+  --home-line: #657581;
+  --home-ink: #f6f7f8;
+  --home-muted: #d4c8bb;
+  --home-selected: #463d29;
+  --home-mark: var(--accent);
+  --home-shadow: none;
+  --home-hover: #334754;
+  --home-body: system-ui, sans-serif;
+  --home-display: "Palatino Linotype", Palatino, Georgia, serif;
+  --home-action-hover: #efac00;
+  --home-action-press: #dc9900;
+  --media-ground: #121212;
   /* Fixed rem scale, ratio 1.16. Point sizes are separately protected. */
   --type-xs: 0.7004rem;
   --type-sm: 0.8125rem;
@@ -38,6 +54,17 @@
   --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
 }
 :root[data-theme="light"] {
+  --home-ground: linear-gradient(145deg, #e8f0f3, #c9d8df);
+  --home-panel: rgba(247,251,252,.85);
+  --home-solid: #f7fbfc;
+  --home-sheet: #f0f6f8;
+  --home-line: #9aa9af;
+  --home-ink: #20282e;
+  --home-muted: #514a44;
+  --home-selected: #fff0c8;
+  --home-mark: #745000;
+  --home-shadow: 0 4px 16px rgba(16,34,45,.08);
+  --home-hover: #e2ebef;
   --bg: #f6f7f9;
   --surface: #ffffff;
   --surface-2: #eef1f5;

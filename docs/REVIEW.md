@@ -474,3 +474,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R519 (2026-11-29, X-19-1): Measure runner CPU activity after the HTTP abort when inference competes with speech. Check release-to-final on two available logical processors and count speculative reads before and after applying the eligibility limit.
 - R520 (2026-11-29, X-19-1): Compare first-answer latency and speech finalisation before disabling read-ahead on a processor class. Check for one idle read on two processors and an aborted signal immediately after shortcut-down, before cleanup.
 - R521 (2026-11-29, X-19-1): Reset shared runner state between capability tests. Check that bypassing the question's offload gate fails the discrete GPU case when the related suites run together.
+
+- R550 (2026-11-29, X-20c): Keep the explanation beside an unavailable Settings option at full text contrast and give custom switch focus the theme contrast token. Check both themes with Best quality unavailable and keyboard focus on a custom switch.
