@@ -23,13 +23,13 @@
 }
 .home-rail, .home-detail { padding: clamp(16px,2.5vw,32px); }
 .home-hub h1, .home-hub h2 {
-  font: 500 clamp(1.6rem,2.5vw,2.25rem)/1.1 var(--home-display);
+  font: 500 clamp(1.6rem,2.5vw,2rem)/1.1 var(--home-display);
   letter-spacing: -.025em;
   min-width: 0; overflow-wrap: break-word;
 }
 .home-rail { padding: 24px; }
 .home-rail nav > div:first-child { display: grid; gap: 4px; }
-.home-hub h1 { font-size: clamp(1.6rem,2.5vw,2rem); margin: 16px 0 24px; text-wrap: balance; }
+.home-hub h1 { margin: 16px 0 24px; text-wrap: balance; }
 .home-hub h2 { margin: 0; }
 .home-hub nav button, .home-open { transition: none; }
 .home-hub nav button {
@@ -93,6 +93,14 @@
 .home-hub a.home-open:active { background: var(--home-action-press); }
 [data-system-accent] .home-hub a.home-open:is(:hover, :active) { background: var(--accent); text-decoration: underline; }
 .home-hub :focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; box-shadow: 0 0 0 5px var(--home-gold-edge); }
+@media (min-width: 761px) and (max-height: 760px) {
+  .home-columns { padding-block: 12px; }
+  .home-rail, .home-detail { padding: 16px; }
+  .home-hub h1 { margin: 8px 0 12px; }
+  .home-hub nav button { min-height: 44px; }
+  .home-rail nav > div:first-child { gap: 2px; }
+  .home-art { padding-block: 12px; }
+}
 @media (max-width: 760px) {
   .home-hub { align-content: start; }
   .home-columns { grid-template-columns: minmax(0,1fr); padding: 16px; }

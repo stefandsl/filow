@@ -83,7 +83,7 @@ async function launch(mode) {
     const { seedProfile, NO_PUBLIC_LINK } = await import("./profile.mjs");
     seedProfile(process.cwd(), { ...NO_PUBLIC_LINK, lang: "en" }, env.FILOW_USER_DATA_DIR);
   }
-  const modes = ["first", "exercise", "pair", "prepared", "screen", "slideshow", "media", "actionfocus", "take", "offline"];
+  const modes = ["first", "exercise", "layout", "pair", "prepared", "screen", "slideshow", "media", "actionfocus", "take", "offline"];
   for (const mode of requested.length ? requested : modes) {
     if (!modes.includes(mode)) throw Error("Unknown Home check " + mode);
     await launch(mode);

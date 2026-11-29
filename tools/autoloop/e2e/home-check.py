@@ -224,7 +224,7 @@ with sync_playwright() as pw:
         p.locator("[data-home-entry=points]").wait_for()
         print("1 packaged take, synthetic audio and local service fixtures; 0 lost")
         sys.exit(0)
-    if mode != "exercise":
+    if mode not in ("exercise", "layout"):
         sys.exit(0)
     p.set_viewport_size({"width": 1280, "height": 720})
 
@@ -237,6 +237,12 @@ with sync_playwright() as pw:
             "([l,t])=>document.documentElement.lang===l && document.documentElement.dataset.theme===t",
             arg=[lang, theme],
         )
+
+    if mode == "layout":
+        from home_layout import check_home_layout
+
+        check_home_layout(p, prefs, shots)
+        sys.exit(0)
 
     def shot(name):
         p.screenshot(path=str(shots / (name + ".png")))

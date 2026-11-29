@@ -487,3 +487,8 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 
 - R560 (2026-11-29, X-19-10): Keep system speech available when the answer language has no listed voice. Check: stream answers in all five languages with only an English voice, then empty the inventory and verify the platform default receives the answer.
 - R561 (2026-11-29, X-19-10): Preserve the answer language during empty voice discovery and account for unreadable scripts with an English voice. Check the Russian and Japanese audio against an English control, the visible installation hint, and the skip reason from speaker through panel timing.
+
+- R562 (2026-11-29, X-20d): Size the Home list against the desktop content viewport. Check each guide at 1024x600 and 1250x620 in all five languages, including both utility buttons and the guide action. Below that height, scroll to the last control.
+- R563 (2026-11-29, X-20d): Preserve input modality when transferring focus from a Home row to its guide. Check that clicking Settings focuses the heading without an outline or shadow and that pressing Enter shows the keyboard outline there.
+- R564 (2026-11-29, X-20d): Keep the Home page heading at least as large as the guide heading across the fluid type scale. Compare their computed sizes at 1280, 1440 and 1920 CSS pixels.
+- R565 (2026-11-29, X-20d): Account for the vertical scrollbar when measuring horizontal overflow. Check scrollWidth against clientWidth in a short packaged window and confirm the last action scrolls fully into view.

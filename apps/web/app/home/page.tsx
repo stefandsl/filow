@@ -57,7 +57,6 @@ export default function Home() {
         if (event.pointerType !== "touch") timer.current = setTimeout(() => setPreview(entry), 200);
       }}
       onPointerLeave={() => clearTimeout(timer.current)}
-      onMouseDown={event => { if (event.button === 0) event.preventDefault(); }}
       onFocus={() => { clearTimeout(timer.current); setPreview(entry); }}
       onClick={() => {
         clearTimeout(timer.current);
