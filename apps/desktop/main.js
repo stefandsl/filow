@@ -296,6 +296,11 @@ async function computeWelcomeOffer() {
   welcomeSetup.rec = rec;
   welcomeSetup.installed = installed;
   const offer = setupOffer({ hw: info, rec, catalog: localAi.CATALOG, installed, online: !offline && net.isOnline() });
+  offer.freellmReady = false;
+  if (offer.screenChoice && offer.online && process.env.FREELLMAPI_API_KEY) {
+    const check = await require("./vendor/freellm").checkFreeLlm();
+    offer.freellmReady = check.ok && check.ready > 0;
+  }
   const choice = setupChoice(offer, rec, true, localAi.CATALOG, installed);
   if (choice) {
     const items = await setupItems(choice.models, installed.ollamaRunning);
@@ -483,7 +488,8 @@ function chooseWelcomeSetup(accept, cleanup = true, route) {
   if (welcomeSetup.choice && welcomeSetup.items) {
     settings.setupQueue = { items: welcomeSetup.items.filter(i => i.name === "ollama-installer" || welcomeSetup.choice.models.includes(i.name)), next: 0 };
   }
-  if (offer?.screenChoice && (route === "local" || (offer.online && route === "freellm"))) {
+  const localReady = welcomeSetup.installed?.ollamaModels.includes("lfm3-vl") || welcomeSetup.choice?.models.includes("lfm3-vl");
+  if (offer?.screenChoice && ((route === "local" && localReady) || (route === "freellm" && offer.freellmReady))) {
     settings.okFilow = { ...settings.okFilow, provider: route, seeScreen: "on" };
   }
   try { saveSettings(); } catch (err) { logLine(`welcome: speech setup answer not saved: ${err.message}`); }

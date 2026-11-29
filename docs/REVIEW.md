@@ -445,3 +445,10 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R490 (2026-11-29, X-19-3): Bound the cells emitted by each Windows accessibility tree to leave room for controls. Check a dense grid followed by a toolbar button.
 - R491 (2026-11-29, X-19-5): Check the local screen choice through the first-run guide on a machine that defaults to words only. Check both offered routes and submit a screen question to an isolated local endpoint after selecting the recommended route.
 - R492 (2026-11-29, X-19-5): Resolve the screen capability against the active setup when a question begins. Check a picture question on Balanced, switch the same running panel to Lite, and confirm the next screen question opens the route choice before inference.
+- R493 (2026-11-29, X-19-5): Check route availability against the authenticated router before offering screenshot consent. Check an empty profile, a disconnected router and a consented answer from an isolated router.
+- R494 (2026-11-29, X-19-5): Limit screen-answer timing estimates to measured hardware classes and the measured response stage. Check two, four, eight and unknown thread counts for the untimed fallback and the measured CPU for its warm and cold range.
+- R495 (2026-11-29, X-19-5): Offer the words-only screen choice at most once per panel session and honor the eye switch. Check Close followed by another question, explicit off, a continuation and an online route.
+- R496 (2026-11-29, X-19-5): Exercise screen questions that refer to what the speaker sees in every supported language. Check twenty phrasings per language and non-screen questions that contain a UI homonym.
+- R497 (2026-11-29, X-19-5): Save the screen route alongside the accepted setup queue. Check the saved local eye and picture-model download together.
+- R498 (2026-11-29, X-19-5): Enable a first-run local picture choice only if its model is installed or accepted for download. Check deferral with and without an installed model.
+- R499 (2026-11-29, X-19-5): Focus the screen-choice dialog when it opens and let Escape dismiss it immediately. Check keyboard dismissal and the next question in the packaged panel.

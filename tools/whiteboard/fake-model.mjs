@@ -42,7 +42,7 @@ const CLOUD = {
 };
 
 /** Starts the server; resolves with what a test needs to read and stop it. */
-export function startFakeModel(port = 4812) {
+export function startFakeModel(port = 4812, { localModel = "fake-local", routerKey } = {}) {
   const seen = [];
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -64,7 +64,7 @@ export function startFakeModel(port = 4812) {
       }
       if (url.startsWith("/api/tags")) {
         res.writeHead(200, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ models: [{ name: "fake-local" }] }));
+        return res.end(JSON.stringify({ models: [{ name: localModel }] }));
       }
       if (url.startsWith("/api/generate")) {
         res.writeHead(200, { "Content-Type": "application/json" });
@@ -89,6 +89,14 @@ export function startFakeModel(port = 4812) {
         res.write(JSON.stringify({ message: { content: answer.slice(0, half) } }) + "\n");
         // a little time between the pieces, as a real model has
         return setTimeout(() => res.end(JSON.stringify({ message: { content: answer.slice(half) }, done: true }) + "\n"), 150);
+      }
+      if (routerKey && (url === "/v1/models" || url === "/v1/chat/completions")) {
+        if (req.headers.authorization !== "Bearer " + routerKey) { res.writeHead(401); return res.end(); }
+        if (url === "/v1/models") return res.end(JSON.stringify({ data: [{ id: "fixture", execution_status: "ready" }] }));
+        const answer = "The Print button is on the toolbar.";
+        if (!body.stream) return res.end(JSON.stringify({ choices: [{ message: { content: answer } }] }));
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        return res.end(`data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\ndata: [DONE]\n\n`);
       }
       if (url.endsWith("/chat/completions")) {
         res.writeHead(200, { "Content-Type": "text/event-stream" });

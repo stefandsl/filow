@@ -880,6 +880,23 @@ describe("welcome setup step, main process", () => {
     expect(f.api.welcomeSetup.choice).toBeNull();
     expect(f.api.welcomeSetup.shown).toBe(true);
   });
+  it.each([true, false])("saves the Lite route with its accepted queue (accept=%s)", async accept => {
+    const f = fixture();
+    f.api.setLocalAiHardware({ ramGb: 8, cores: 2, freeGb: 100, gpuKind: "none",
+      recommended: { profile: "lite", models: ["lfm3-vl"], ollama: true, downloadGb: 1.5 } });
+    f.api.setWelcomeWin({ show() {} });
+    f.api.onWelcomeReady();
+    const offer = await f.api.welcomeOfferForStep();
+    expect(offer.freellmReady).toBe(false);
+    f.api.chooseWelcomeSetup(accept, true, "local");
+    if (accept) {
+      expect(f.api.settings().okFilow).toMatchObject({ provider: "local", seeScreen: "on" });
+      expect(f.api.settings().setupQueue.items).toContainEqual(expect.objectContaining({ name: "lfm3-vl" }));
+    } else {
+      expect(f.api.settings().okFilow?.seeScreen).toBeUndefined();
+      expect(f.api.settings().setupQueue).toBeUndefined();
+    }
+  });
   it("accepting the offer the step showed returns what to install", async () => {
     const f = fixture();
     f.api.setWelcomeWin({ show() {} });

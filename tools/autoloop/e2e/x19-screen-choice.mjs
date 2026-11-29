@@ -20,7 +20,10 @@ const env = { ...process.env, FILOW_USER_DATA_DIR: profile, FILOW_PORT: "51415",
 for (const dir of [env.APPDATA, env.LOCALAPPDATA, path.join(root, "Documents"), path.join(root, "Desktop")]) fs.mkdirSync(dir, { recursive: true });
 for (const key of Object.keys(env)) if (/API_KEY|^BUDDY_LOCAL_MODEL$/.test(key)) delete env[key];
 fs.copyFileSync(path.join(ROOT, "apps/desktop/build/icon.png"), path.join(root, "001.png"));
-const router = await startFakeModel(51418);
+const configured = process.argv.includes("--router");
+const routerKey = "synthetic-router-key";
+if (configured) Object.assign(env, { FREELLMAPI_API_KEY: routerKey, FREELLMAPI_BASE_URL: "http://127.0.0.1:51418/v1" });
+const router = await startFakeModel(51418, { localModel: "lfm3-vl", routerKey });
 const app = spawnTestApp(exe, ["--remote-debugging-port=51419", "--lang=en-US"], { env, stdio: "ignore", windowsHide: true });
 async function page(urlPart) {
   const found = await waitFor(async () => (await (await fetch("http://127.0.0.1:51419/json")).json())
@@ -37,9 +40,10 @@ try {
   }
   assert.ok(await waitFor(() => welcome.evaluate("document.querySelector('#screen-routes').getBoundingClientRect().height > 0"), 15000));
   assert.deepEqual(await welcome.evaluate("Array.from(document.querySelectorAll('#screen-routes input')).map(r => [r.value,r.checked,r.disabled])"),
-    [["local", true, false], ["freellm", false, false]]);
+    [["local", true, false], ["freellm", false, !configured]]);
   const copy = await welcome.evaluate("document.querySelector('#screen-routes').innerText");
-  assert.match(copy, /23/);
+  assert.equal(await welcome.evaluate("document.querySelector('#screen-free-option').getBoundingClientRect().height > 0"), configured);
+  assert.match(copy, /may take a while/);
   assert.match(copy, /FreeLLMAPI/);
   for (const theme of ["light", "dark"]) {
     const updated = await welcome.evaluate(`window.filowWelcome.updatePreferences({ theme: "${theme}" })`);
@@ -74,11 +78,25 @@ try {
   const card = '[role="dialog"][aria-labelledby="screen-route-question"]';
   assert.ok(await waitFor(() => panel.evaluate(`document.querySelector('${card}')?.innerText.includes("FreeLLMAPI")`), 15000), "missing recovery choice");
   assert.ok(!router.seen.some(call => call.user.includes("Print button")));
-  await panel.evaluate(`document.querySelector('${card} button:nth-of-type(2)').click()`);
-  assert.ok(await waitFor(() => panel.evaluate('document.querySelector(".okf-notice[role=alertdialog]")?.innerText.includes("FreeLLMAPI")'), 15000),
-    "choosing FreeLLMAPI should open its consent notice");
+  if (configured) {
+    const freeOption = `Array.from(document.querySelectorAll('${card} button')).find(b => b.textContent.includes("FreeLLMAPI"))`;
+    assert.ok(await waitFor(() => panel.evaluate(`!!(${freeOption})`), 10000));
+    await panel.evaluate(`(${freeOption}).click()`);
+    assert.ok(await waitFor(() => panel.evaluate('document.querySelector(".okf-notice[role=alertdialog]")?.innerText.includes("FreeLLMAPI")'), 15000));
+    assert.ok(!router.seen.some(call => call.url === "/v1/chat/completions"));
+    await panel.evaluate('document.querySelector(".okf-notice-send").click()');
+    assert.ok(await waitFor(() => panel.evaluate('document.querySelector(".okf-a")?.innerText.includes("Print button is on the toolbar")'), 30000));
+    assert.ok(router.seen.some(call => call.url === "/v1/chat/completions" && call.hasImage));
+  } else {
+    assert.ok(await panel.evaluate(`document.activeElement === document.querySelector('${card}')`));
+    await panel.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+    await ask("What does this say?");
+    assert.ok(await waitFor(() => panel.evaluate('document.querySelector(".okf-a")?.innerText.includes("Screen answers are off")'), 10000));
+    assert.ok(!await panel.evaluate(`!!document.querySelector('${card}')`));
+    assert.ok(!router.seen.some(call => call.user.includes("What does this say?")));
+  }
   panel.close();
-  console.log("PASS: empty profile, both choices, recommended local route, screen question received with image, words-only recovery, FreeLLMAPI consent");
+  console.log("PASS: local image and " + (configured ? "consented router answer" : "unconfigured router and one-time recovery"));
 } finally {
   if (app.pid && app.exitCode === null) await stopTree(app.pid);
   await router.stop();

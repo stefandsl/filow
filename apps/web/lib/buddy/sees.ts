@@ -38,8 +38,22 @@ export const stillSees = (took: boolean, now: SeeChoice | undefined): boolean =>
 export function asksAboutScreen(question: string): boolean {
   const text = question.normalize("NFKC");
   if (/\b(?:on (?:my|the|this) screen|this (?:window|dialog|page|error)|the error under|point (?:to|at)|schermo|schermata|ecran)\b|на экране|画面/iu.test(text)) return true;
+  // A reference to what the speaker is viewing, reading or editing in this window.
+  if (/\b(?:what (?:does this|am i looking at|is this)|read this|(?:this|that) (?:document|file|warning|message|icon)|(?:do|click|row|column) here)\b/iu.test(text)) return true;
+  if (/\b(?:dice questo|sto guardando|leggimi questo|(?:questo|questa) (?:file|documento|errore|icona|finestra|scritta)|(?:riga|colonna|faccio|clicco) qui)\b/iu.test(text)) return true;
+  if (/здесь|на что я смотрю|прочитай это|что это|(?:этот|эту|это) (?:файл|ошибку|значок|окно|сообщение)/iu.test(text)) return true;
+  if (/\b(?:aici|la ce mă uit|citește asta|ce este asta|(?:acest|această) (?:document|fișier|eroare|pictogramă|fereastră|mesaj))(?![\p{L}])/iu.test(text)) return true;
+  if (/これ(?:は|を)|ここ(?:に|を|で)|この(?:文書|エラー|アイコン|ウィンドウ|メッセージ)/u.test(text)) return true;
   // A location question alone ("Where is Rome?") still works in words-only mode.
-  return asksWhere(text) && /(?:\b(?:button|menu|tab|icon|field|toolbar|click|zoom|row|column|undo|orders|pulsante|tasto|clic|riga|colonna|butonul|pictograma|meniul)\b|кнопк|вкладк|меню|ボタン|メニュー|アイコン)/iu.test(text);
+  return asksWhere(text) && /(?:\b(?:button|menu|tab|icon|field|toolbar|click|zoom|undo|orders|pulsante|tasto|clic|scheda|campo|butonul|pictograma|meniul|bara de instrumente|fila|câmpul)\b|кнопк|вкладк|меню|панель инструментов|поле поиска|ボタン|メニュー|アイコン|ツールバー|タブ|検索欄)/iu.test(text);
+}
+
+/** The choice is offered once in the panel session, and only while the setup controls the eye. */
+export function screenQuestionAction(route: AskRoute, local: LocalScreenMode, eye: SeeChoice | undefined, asked: boolean, resumed: boolean) {
+  if (resumed || route !== "local") return "answer";
+  if (eye === "off") return "explain";
+  if (local !== "none" && (local !== "text" || eye === "on")) return "answer";
+  return asked || eye === "on" ? "explain" : "offer";
 }
 
 /** What the request carries: the user's own choice, or nothing so the server keeps the setup's pick. */

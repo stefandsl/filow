@@ -6,7 +6,7 @@ import { welcomeSteps, micErrorKind, levelFromRms, micTick, startMic, micActions
 import "./welcome.css";
 
 /** The speech-setup offer from the main process (apps/desktop/welcome-setup.js setupOffer). */
-type SetupOffer = { screenChoice?: boolean; ask: boolean; ready: boolean; downloadGb: number; needsOllama: boolean; models: string[]; device: "pc" | "mac"; ramGb: number; online: boolean; profile: string | null; unknown?: boolean; cleanup?: { id: string; bytes: number; gb: number } | null };
+type SetupOffer = { screenChoice?: boolean; freellmReady?: boolean; measuredCpu?: boolean; ask: boolean; ready: boolean; downloadGb: number; needsOllama: boolean; models: string[]; device: "pc" | "mac"; ramGb: number; online: boolean; profile: string | null; unknown?: boolean; cleanup?: { id: string; bytes: number; gb: number } | null };
 type WelcomeShortcuts = { talk: string; dictation: string };
 type WelcomeBridge = UiBridge & {
   complete: (practice?: boolean) => Promise<UiResult>;
@@ -314,7 +314,10 @@ function renderSetup() {
   setLocalizedText($("#h-setup"), tr("welcome.setupTitle", { device }), state.resolvedLang);
   if (!offer) return;
   $("#screen-routes").hidden = !offer.screenChoice;
-  $<HTMLInputElement>("#screen-free").disabled = !offer.online;
+  $("#screen-wait").textContent = tr(offer.measuredCpu ? "screenRoute.measured" : "screenRoute.wait");
+  $("#screen-free-option").hidden = !offer.freellmReady;
+  $("#screen-free-later").hidden = !!offer.freellmReady;
+  $<HTMLInputElement>("#screen-free").disabled = !offer.freellmReady;
   $("#setup-name").textContent = offer.profile ? tr("welcome.setupProfile", { name: offer.profile }) : tr("welcome.setupLocal");
   $("#setup-facts").textContent = offer.ramGb > 0 ? tr("welcome.setupMemory", { gb: offer.ramGb }) : "";
   const download = offersDownload(counted(offer));
@@ -364,7 +367,7 @@ async function finish(acceptSetup: boolean) {
   try {
     if (steps.includes("setup")) {
       const route = offer?.screenChoice ? ($<HTMLInputElement>("#screen-free").checked ? "freellm" : "local") : undefined;
-      await bridge.chooseSetup(acceptSetup, cleanupTicked, route);
+      await bridge.chooseSetup(acceptSetup, cleanupTicked, route).catch(() => undefined);
     }
     stopMic();
     const result = await bridge.complete(steps.includes("intro") && $<HTMLInputElement>("#live-practice").checked);

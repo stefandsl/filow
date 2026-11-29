@@ -34,7 +34,7 @@ import { getSetupPreference } from "@/lib/prefs";
 import { createAnswerTurn, joinContinuation, resumePlan, sentenceParts, splitSentences } from "@/lib/buddy/turn";
 import { createProgressiveSpeech, moreFollows, type ProgressiveSpeech } from "@/lib/buddy/progressive";
 import { reopenAfterSpeech } from "@/lib/buddy/reopen";
-import { asksAboutScreen, askSees, eyeToggle, screenLeaves, screenYesMissing, seesScreen, slowToSee, stillSees, wordsOnlyAfterYes, type LocalScreenMode } from "@/lib/buddy/sees";
+import { asksAboutScreen, screenQuestionAction, askSees, eyeToggle, screenLeaves, screenYesMissing, seesScreen, slowToSee, stillSees, wordsOnlyAfterYes, type LocalScreenMode } from "@/lib/buddy/sees";
 import { keyLabel, type PillAction } from "@/lib/buddy/pill";
 import { createPausableClock, marksBegun } from "@/lib/buddy/motion";
 import { drawingStarts, markSentences, marksReleased } from "@/lib/buddy/marks-sync";
@@ -219,6 +219,9 @@ export default function OkFilowPanel() {
   localScreenRef.current = localScreen;
   type ScreenRoute = "local" | "freellm";
   const [chooseScreenRoute, setChooseScreenRoute] = useState<((route: ScreenRoute | null) => void) | null>(null);
+  const screenDialog = useRef<HTMLElement>(null);
+  useEffect(() => { if (chooseScreenRoute) screenDialog.current?.focus(); }, [chooseScreenRoute]);
+  const [freeScreenReady, setFreeScreenReady] = useState(false);
   const screenLookup = useRef<{ preference: string; result: Promise<LocalScreenMode> } | null>(null);
   const readLocalScreen = useCallback(() => {
     const preference = getSetupPreference();
@@ -698,15 +701,32 @@ export default function OkFilowPanel() {
     // "Look at my screen" (lib/buddy/sees.ts): off, the question goes with the user's words only.
     // A continuation follows the eye as it is now, not as it was when the question was first asked.
     // A phone's question goes with its words only: no screenshot is taken at all (askPlan).
-    const screenQuestion = plan.capture && !resume && asksAboutScreen(question);
+    const screenQuestion = plan.capture && asksAboutScreen(question);
     const local = screenQuestion ? await readLocalScreen() : localScreenRef.current;
     if (abort.signal.aborted || run.current !== id) return;
-    if (screenQuestion && askRoute(statusRef.current) === "local" &&
-        (local === "none" || (local === "text" && statusRef.current?.seeScreen !== "on"))) {
+    const screenAction = screenQuestion ? screenQuestionAction(askRoute(statusRef.current), local,
+      statusRef.current?.seeScreen, sessionStorage.getItem("screenRouteAsked") === "1", !!resume) : "answer";
+    if (screenAction === "explain") {
+      const note = coreText("screenRoute.off", langRef.current);
+      setHeard(question);
+      setAnswer(note);
+      setError("");
+      b.text(note);
+      turn.current.end(id);
+      return setMode("idle", { holdMs: 6000 });
+    }
+    if (screenAction === "offer") {
+      setFreeScreenReady(false);
+      sessionStorage.setItem("screenRouteAsked", "1");
+      void (async () => {
+        const res = await fetch("/api/freellm/check", { method: "POST", headers: await engineHeadersRef.current(), signal: abort.signal });
+        const check = res.ok && await res.json();
+        if (!abort.signal.aborted && run.current === id) setFreeScreenReady(check.ok === true && check.ready > 0);
+      })().catch(() => {});
       setHeard(question);
       setAnswer("");
       setError("");
-      setMode("thinking");
+      setMode("idle");
       b.text(coreText("screenRoute.needed", langRef.current));
       const route = await new Promise<ScreenRoute | null>((resolve) => {
         const cancel = () => resolve(null);
@@ -1801,12 +1821,14 @@ export default function OkFilowPanel() {
       </header>
 
       {notice && <OutboundNotice notice={notice} t={t} onDecide={(d) => void out.decide(d)} />}
-      {chooseScreenRoute && <section className="okf-notice" role="dialog" aria-labelledby="screen-route-question"
+      {chooseScreenRoute && <section className="okf-notice" role="dialog" aria-labelledby="screen-route-question" tabIndex={-1} ref={screenDialog}
         onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); chooseScreenRoute(null); } }}>
         <h2 id="screen-route-question">{coreText("screenRoute.needed", lang)}</h2>
+        {localScreen !== "none" && <p>{coreText("screenRoute.wait", lang)}</p>}
+        {(!freeScreenReady || c?.offline) && <p>{coreText("screenRoute.later", lang)}</p>}
         <div className="okf-notice-actions">
           <button type="button" disabled={localScreen === "none"} onClick={() => chooseScreenRoute("local")}>{coreText("screenRoute.local", lang)}</button>
-          <button type="button" disabled={c?.offline} onClick={() => chooseScreenRoute("freellm")}>{coreText("screenRoute.free", lang)}</button>
+          {freeScreenReady && !c?.offline && <button type="button" onClick={() => chooseScreenRoute("freellm")}>{coreText("screenRoute.free", lang)}</button>}
           <button type="button" onClick={() => chooseScreenRoute(null)}>{coreText("common.close", lang)}</button>
         </div>
       </section>}

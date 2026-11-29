@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createPausableClock, overControls } from "./motion";
 import { EYE_KEYS, PAUSE_KEYS, PILL_STATUSES, isPillAction, keyLabel, pauseKeyAction, pillView, talkHeld, withKey, type PillState } from "./pill";
 import type { BuddyTurn } from "./prompt";
-import { asksAboutScreen, eyeToggle, seesScreen, stillSees } from "./sees";
+import { screenQuestionAction, asksAboutScreen, eyeToggle, seesScreen, stillSees } from "./sees";
 import { OKF_TEXT } from "./text";
 import { createAnswerTurn, cutToSentence, joinContinuation, resumePlan, splitSentences } from "./turn";
 
@@ -15,8 +15,61 @@ describe("screen questions on a words-only setup", () => {
     expect(asksAboutScreen(question)).toBe(true);
   });
 
-  it.each(["Where is Rome?", "Show me a photo of a leaf.", "Summarize my selected text."])("keeps %s in words-only mode", question => {
+  it.each([
+    "What does this say?", "What am I looking at?", "How do I insert a row here?",
+    "Read this for me.", "How do I save this document?", "Explain this warning.",
+    "What is this message?", "Which button is Save?", "Where is the menu?",
+    "Where is the toolbar?", "Show the zoom button.", "Click the tab.",
+    "Find the search field.", "Open the orders tab.", "What is on my screen?",
+    "What does this window show?", "Explain this dialog.", "What is this icon?",
+    "Where do I click?", "What should I do here?",
+    "Cosa dice questo?", "Che cosa sto guardando?", "Come inserisco una riga qui?",
+    "Leggimi questo.", "Come salvo questo file?", "Spiega questo errore.",
+    "Che significa questa icona?", "Quale pulsante devo premere?", "Dove si trova il menu?",
+    "Dove devo fare clic?", "Mostra il tasto Salva.", "Apri la scheda File.",
+    "Trova il campo Cerca.", "Indica il pulsante Annulla.", "Cosa vedi sullo schermo?",
+    "Cosa mostra questa finestra?", "Spiega questa schermata.", "Come chiudo questa finestra?",
+    "Cosa faccio qui?", "Leggi questa scritta.",
+    "Что здесь написано?", "На что я смотрю?", "Как вставить строку здесь?",
+    "Прочитай это.", "Как сохранить этот файл?", "Объясни эту ошибку.",
+    "Что означает этот значок?", "Где кнопка сохранения?", "Где меню?",
+    "Где панель инструментов?", "Покажи кнопку отмены.", "Открой вкладку.",
+    "Найди поле поиска.", "Нажми кнопку печати.", "Что на экране?",
+    "Что показывает это окно?", "Объясни это сообщение.", "Что это такое?",
+    "Куда здесь нажать?", "Что мне здесь делать?",
+    "Ce scrie aici?", "La ce mă uit?", "Cum inserez un rând aici?",
+    "Citește asta.", "Cum salvez acest document?", "Explică această eroare.",
+    "Ce înseamnă această pictogramă?", "Unde este butonul Salvare?", "Unde e meniul?",
+    "Unde este bara de instrumente?", "Arată butonul de anulare.", "Deschide fila Fișier.",
+    "Găsește câmpul de căutare.", "Apasă butonul Tipărire.", "Ce vezi pe ecran?",
+    "Ce arată această fereastră?", "Explică acest mesaj.", "Ce este asta?",
+    "Unde dau clic?", "Ce fac aici?",
+    "これは何ですか？", "ここには何と書いてありますか？", "ここに行を挿入するには？",
+    "これを読んで。", "この文書を保存するには？", "このエラーを説明して。",
+    "このアイコンは何？", "保存ボタンはどこ？", "メニューはどこ？",
+    "ツールバーはどこ？", "取り消しボタンを探して。", "タブを開いて。",
+    "検索欄はどこ？", "印刷ボタンを押して。", "画面に何が見える？",
+    "このウィンドウの意味は？", "このメッセージを説明して。", "これはどういう意味？",
+    "ここをクリックするの？", "ここで何をすればいい？",
+  ])("recognizes %s", question => expect(asksAboutScreen(question)).toBe(true));
+
+  it.each(["Where is the column of Trajan?", "Where is Rome?", "Show me a photo of a leaf.", "Summarize my selected text."])("keeps %s in words-only mode", question => {
     expect(asksAboutScreen(question)).toBe(false);
+  });
+});
+
+describe("screen route choice", () => {
+  it.each([
+    ["local", "text", "auto", false, false, "offer"],
+    ["local", "none", "auto", false, false, "offer"],
+    ["local", "text", "auto", true, false, "explain"],
+    ["local", "text", "off", false, false, "explain"],
+    ["local", "text", "on", false, false, "answer"],
+    ["local", "picture", "auto", false, false, "answer"],
+    ["local", "text", "auto", false, true, "answer"],
+    ["freellm", "text", "auto", false, false, "answer"],
+  ] as const)("handles %s %s %s asked=%s resumed=%s", (route, local, eye, asked, resumed, expected) => {
+    expect(screenQuestionAction(route, local, eye, asked, resumed)).toBe(expected);
   });
 });
 
