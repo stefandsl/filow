@@ -100,7 +100,7 @@ describe("speech model download resumes and verifies", { timeout: 20_000 }, () =
     expect(srv.requests).toBe(0);
   });
 
-  it("deletes a corrupt part that fails the hash and downloads it again", async () => {
+  it("deletes a corrupt part that fails the hash and downloads it again on Retry", async () => {
     const ud = freshUserData("corrupt");
     const s = spec();
     // Right length, wrong bytes: only the hash can tell.
@@ -108,8 +108,9 @@ describe("speech model download resumes and verifies", { timeout: 20_000 }, () =
     bad[10] ^= 0xff;
     fs.writeFileSync(partFile(ud, s), bad);
     const states = await run(ud, s);
-    expect(states.some((x) => /integrity/.test((x as { message?: string }).message || ""))).toBe(true);
-    expect(states.at(-1)?.state).toBe("ready");
+    expect(states.at(-1)).toMatchObject({ state: "error", errorKey: "speech.verifyFailed", error: expect.stringContaining("integrity") });
+    expect(fs.existsSync(partFile(ud, s))).toBe(false);
+    expect((await run(ud, s)).at(-1)?.state).toBe("ready");
     expect(srv.requests).toBe(1);
     expect(srv.seenRanges).toEqual([]);
   }, 20_000);

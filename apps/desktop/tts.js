@@ -409,7 +409,7 @@ function wavBytes(samples, sampleRate) {
  */
 function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOffline = () => false, qaDir = "", hardware, session, download, model = MODEL, onChange = () => {}, downloads = require("./model-files").createDownloads() }) {
   const stt = require("./stt");
-  const fetchModel = download || ((onStatus, signal) => stt.ensureModel(userData, onStatus, model, { signal }));
+  const fetchModel = download || ((onStatus, signal) => stt.ensureModel(userData, onStatus, model, { signal, retryIntegrity: true }));
   const tts = session || new TtsSession(userData, logLine, { model });
   const installed = () => modelReady(userData, model);
   let profile = pickProfile(hardware);

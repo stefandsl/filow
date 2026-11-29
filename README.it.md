@@ -159,9 +159,7 @@ Le modifiche durante una sessione si applicano al prossimo avvio. Web Speech usa
 Quattro secondi di silenzio digitale o la fine della traccia mostrano un avviso con il pulsante
 per scegliere un microfono, senza fermare la sessione. L'avviso scompare quando arriva audio.
 Anche un'apertura audio oltre cinque secondi viene segnalata con il tempo misurato.
-Il download del modello in streaming si interrompe dopo 30 secondi senza dati, elimina gli
-archivi parziali e riprova tre volte dopo 5, 15 e 45 secondi. L'errore finale appare nelle
-Impostazioni e in startup.log.
+Il download del modello vocale riprende dopo una perdita di connessione. Filow verifica e decomprime l’archivio sul computer. Se l’installazione fallisce, apri le Impostazioni e seleziona **Riprova**.
 
 1. **Scarica** l'installer per il tuo sistema dall'[ultima release](https://github.com/stefandsl/filow/releases/latest) (`-win-x64.exe`, `-mac-arm64.dmg` / `-mac-x64.dmg`, `-linux-x86_64.AppImage` / `.deb`). Windows mostra un avviso SmartScreen perché la build non è ancora firmata; vedi [Firma del codice](#firma-del-codice-e-lavviso-smartscreen).
 2. **Aggiungi la tua chiave**: menu → *Edit API keys (.env)* → incolla una chiave [OpenRouter](https://openrouter.ai/keys) (pochi centesimi a intervento) → riavvia.

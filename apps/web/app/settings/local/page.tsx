@@ -552,6 +552,8 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
               installed={{ ollama: status.installed.map((i) => i.name), sherpa: sherpa?.model === "ready" }}
               onGet={(m) => void getSetupModels(m)}
               busy={setupBusy}
+              onRetrySpeech={() => sherpaBridge()?.download(speechLang)}
+              speechError={sherpa?.model === "error" ? sherpa.error : undefined}
               cleanup={cleanupModel}
               onStopCleanup={modelsBridge() ? () => void modelsBridge()?.cancel("cleanup").then(readCleanupModel) : undefined}
             />
@@ -840,7 +842,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
                           <span className="chip live">{t("settings.installed")}</span>
                         ) : (
                           <button className="btn primary" disabled={sherpa?.model === "downloading" || sherpa?.model === "extracting"} onClick={() => sherpaBridge()?.download(speechLang)}>
-                            {sherpa?.model === "downloading" ? <DownloadLabel label={t("progress.speechModel")} percent={sherpa.pct ?? null} /> : sherpa?.model === "extracting" ? t("settings.starting") : sherpa?.partial ? t("settings.resumeDownload", { pct: sherpa.partial }) : t("settings.download")}
+                            {sherpa?.model === "downloading" ? <DownloadLabel label={t("progress.speechModel")} percent={sherpa.pct ?? null} /> : sherpa?.model === "extracting" ? t("settings.starting") : sherpa?.model === "error" ? t("easy.retry") : sherpa?.partial ? t("settings.resumeDownload", { pct: sherpa.partial }) : t("settings.download")}
                           </button>
                         )}
                         {(sherpa?.model === "downloading" || sherpa?.model === "extracting") && modelsBridge() && (

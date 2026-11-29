@@ -98,7 +98,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
   modules["./env-defaults.js"] = createRequire(import.meta.url)("./env-defaults.js");
   modules["./dictation-core"] = createRequire(import.meta.url)("./dictation-core.js");
   const api = runInNewContext(readFileSync(new URL("./main.js", import.meta.url), "utf8") + `
-    ;({ registerPptManifest, migrateLegacyProfile, serverHost, firewallStatus, applyOffline, loadSettings, wireScreenSense, loadEnv, aliasLegacyEnv, sttDownload, sttStatus, startOllamaInstall, localAiStatus: () => localAiState, reportProblem, openAbout: view => about().open(view), checkForUpdates,
+    ;({ registerPptManifest, migrateLegacyProfile, serverHost, firewallStatus, applyOffline, loadSettings, wireScreenSense, loadEnv, aliasLegacyEnv, sttDownload, sttDownloadForTalk, sttStatus, startOllamaInstall, localAiStatus: () => localAiState, reportProblem, openAbout: view => about().open(view), checkForUpdates,
        startupOffline: () => applyOffline(null), tunnels, stopTunnels, setRemoteShare, linkForPairing, dropInstallerChoices, setLog: text => { lastTakeLog = text; },
        setTakeLive, loadUpdater, installUpdate, setUpdateState, setMainWin: (win, shown = false) => { mainWin = win; mainWasShown = shown; }, setLang: lang => { settings.lang = lang; },
        guardNavigation, endTakeWithPage, APP_URL, publicSession: () => currentSession, setSlideShowRunning: running => { slideShow = { ...slideShow, running }; },
@@ -188,6 +188,16 @@ describe("Step 4 desktop offline seams", () => {
     const f = fixture({ FILOW_OFFLINE: "1" }); await f.api.sttDownload();
     expect(f.outbound, "offline must not enter the network model downloader").not.toHaveBeenCalled();
     expect(f.api.sttStatus()).toMatchObject({ model: "error", error: t("offline.downloadDisabled", "en") });
+  });
+  it("talk after a failed install reports the error until the user retries", async () => {
+    const f = fixture();
+    await f.api.sttDownload();
+    const attempted = f.outbound.mock.calls.length;
+    expect(attempted).toBeGreaterThan(0);
+    expect(() => f.api.sttDownloadForTalk()).toThrow(t("speech.downloadFailed", "en"));
+    expect(f.outbound).toHaveBeenCalledTimes(attempted);
+    await f.api.sttDownload();
+    expect(f.outbound.mock.calls.length).toBeGreaterThan(attempted);
   });
   // Contract: main.js offline menu: "no outbound requests" (includes main-process setup downloads).
   it("offline must block the Ollama installer downloader", async () => {

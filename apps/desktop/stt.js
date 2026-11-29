@@ -6,7 +6,6 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFile } = require("node:child_process");
 const { Worker } = require("node:worker_threads");
 const { retryDownload } = require("./stt-download");
 const { download } = require("./download");
@@ -257,12 +256,24 @@ function modelReady(userData, opts = {}) {
   return Boolean(pickInstalled(choice, installedKeys(userData)).model);
 }
 
-/** Windows ships bsdtar as tar.exe (bzip2 built in); macOS and Linux have tar with -j. Runs as a child process: a 475 MB bzip2 takes tens of seconds and must not block the app. */
-function extract(archive, into, signal) {
-  const tar = process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
+/** Decode off the UI thread. The packaged worker bundles its JS dependencies outside the asar. */
+function extract(archive, into, spec, signal) {
+  if (signal?.aborted) throw cancelError();
+  const script = __dirname.endsWith("app.asar")
+    ? path.join(__dirname + ".unpacked", "vendor", "stt-unpack.js")
+    : path.join(__dirname, "stt-unpack.js");
   return new Promise((resolve, reject) => {
-    // Stop while unpacking: the signal ends the tar process, and the caller removes what it wrote.
-    execFile(tar, ["-xjf", archive, "-C", into], { timeout: 15 * 60_000, windowsHide: true, maxBuffer: 1 << 20, signal }, (err) => (err ? reject(signal && signal.aborted ? cancelError() : err) : resolve()));
+    const worker = new Worker(script, { workerData: { archive, into, spec } });
+    const stop = () => { void worker.terminate(); };
+    let failure;
+    worker.once("error", err => { failure = err; });
+    worker.once("exit", code => {
+      signal?.removeEventListener("abort", stop);
+      if (signal?.aborted) reject(cancelError());
+      else if (failure || code) reject(failure || new Error(`archive worker exited with code ${code}`));
+      else resolve();
+    });
+    signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
@@ -300,6 +311,7 @@ async function ensureModel(userData, onStatus, spec = MODEL, opts = {}) {
   if (specInstalled(userData, spec)) return onStatus({ state: "ready", pct: 100 });
   const models = path.join(userData, "models");
   const part = partFile(userData, spec);
+  let errorKey = "speech.downloadFailed";
   try {
     fs.mkdirSync(models, { recursive: true });
     // Up to 0.9.30 the archive downloaded under its final name and a failed run left it half written.
@@ -309,35 +321,43 @@ async function ensureModel(userData, onStatus, spec = MODEL, opts = {}) {
       if (fs.existsSync(part)) fs.rmSync(legacy, { force: true });
       else fs.renameSync(legacy, part);
     }
+    const verifyPart = async () => {
+      try { await verifyArchive(part, spec.sha256); }
+      catch (err) { fs.rmSync(part, { force: true }); throw err; }
+    };
     await retryDownload(async () => {
       if (fs.existsSync(part) && fs.statSync(part).size > spec.sizeBytes) fs.rmSync(part, { force: true });
       if (!(fs.existsSync(part) && fs.statSync(part).size === spec.sizeBytes)) {
         // Resumes the part on disk; the pinned hash below makes a bad resume cost one fresh download, never a corrupt model.
         await download(spec.url, part, { onPct: (pct) => onStatus({ state: "downloading", pct }), fallbackSize: spec.sizeBytes, resume: true, signal });
       }
-      onStatus({ state: "extracting", pct: 99 });
-      try { await verifyArchive(part, spec.sha256); }
-      catch (err) { fs.rmSync(part, { force: true }); throw err; }
-      if (signal && signal.aborted) throw cancelError();
-      if (spec.bare) return installBare(part, dir, spec);
-      const extracted = path.join(models, spec.archive);
-      // A failed extraction must not contribute stale files to a later attempt.
-      fs.rmSync(extracted, { recursive: true, force: true });
-      try {
-        await extract(part, models, signal);
-        if (!spec.files.every((f) => fs.existsSync(path.join(extracted, f)))) throw new Error("archive did not contain the expected files");
-        // Test audio and unquantised copies of the model are never loaded: they only take disk space.
-        if (spec.prune) for (const entry of fs.readdirSync(extracted)) if (!spec.files.includes(entry)) fs.rmSync(path.join(extracted, entry), { recursive: true, force: true });
-        fs.rmSync(dir, { recursive: true, force: true });
-        fs.renameSync(extracted, dir);
-      } catch (err) {
-        fs.rmSync(extracted, { recursive: true, force: true });
-        throw err;
-      }
-      fs.rmSync(part, { force: true });
+      if (opts.retryIntegrity) await verifyPart();
     }, attempt => onStatus({ state: "downloading", pct: partialPct(userData, spec), message: `download attempt ${attempt}/4` }),
     (attempt, delay, err) => onStatus({ state: "downloading", pct: partialPct(userData, spec), message: `attempt ${attempt} failed: ${err.message}; retry in ${delay / 1000} s` }),
     signal, opts.retryDelays);
+    onStatus({ state: "extracting", pct: 99 });
+    errorKey = "speech.verifyFailed";
+    if (!opts.retryIntegrity) await verifyPart();
+    errorKey = "speech.installFailed";
+    if (signal?.aborted) throw cancelError();
+    if (spec.bare) installBare(part, dir, spec);
+    else {
+      const staging = path.join(models, spec.archive);
+      removeInside(models, staging);
+      fs.mkdirSync(staging);
+      try {
+        await extract(part, staging, spec, signal);
+        if (signal?.aborted) throw cancelError();
+        if (!spec.files.every(f => fs.statSync(path.join(staging, f), { throwIfNoEntry: false })?.isFile())) {
+          throw new Error("archive did not contain the expected files");
+        }
+        if (!specInstalled(userData, spec)) {
+          fs.rmSync(dir, { recursive: true, force: true });
+          fs.renameSync(staging, dir);
+        }
+      } finally { removeInside(models, staging); }
+      fs.rmSync(part, { force: true });
+    }
     onStatus({ state: "ready", pct: 100 });
   } catch (err) {
     if (isCancelled(err)) {
@@ -348,7 +368,7 @@ async function ensureModel(userData, onStatus, spec = MODEL, opts = {}) {
       return onStatus({ state: "cancelled", pct: 0 });
     }
     // The part stays (unless it failed its hash, which deleted it): the next try resumes it.
-    onStatus({ state: "error", pct: partialPct(userData, spec), error: String((err && err.message) || err) });
+    onStatus({ state: "error", pct: partialPct(userData, spec), errorKey, error: String((err && err.message) || err) });
   }
 }
 
@@ -452,7 +472,7 @@ function speechStatus(userData, { language = "auto", hardware, job } = {}) {
     model: t.state, pct: t.pct, error: t.error, partial: t.partial,
     language: lang, tier: t.tier, wanted: t.wanted, wantedLabel: t.wantedLabel, wantedStreaming: t.wantedStreaming, downloadBytes: t.downloadBytes,
     usable: t.usable, active: t.active, activeLabel: t.activeLabel, streaming: t.streaming, notes: t.notes,
-    questions: { wanted: q.wanted, wantedLabel: q.wantedLabel, state: q.state, pct: q.pct, downloadBytes: q.downloadBytes, usable: q.usable, active: q.active, notes: q.notes },
+    questions: { wanted: q.wanted, wantedLabel: q.wantedLabel, state: q.state, error: q.error, pct: q.pct, downloadBytes: q.downloadBytes, usable: q.usable, active: q.active, notes: q.notes },
   };
 }
 

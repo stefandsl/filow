@@ -28,6 +28,18 @@ describe("SetupPicker", () => {
     expect(html).toMatch(/<input type="radio"[^>]*value="auto" checked=""|<input type="radio"[^>]*checked=""[^>]*value="auto"/);
   });
 
+  it("keeps the speech installation error and Retry at the setup download button", () => {
+    const error = t("speech.installFailed", "it");
+    const html = renderToStaticMarkup(
+      <LangProvider lang="it">
+        <SetupPicker hardware={oldLaptop} gpuName="" preference="auto" installed={{ ollama: [], sherpa: false }}
+          onChange={() => {}} onGet={() => {}} busy speechError={error} onRetrySpeech={() => {}} />
+      </LangProvider>,
+    );
+    expect(plain(html)).toContain(error);
+    expect(html).toContain(`>${t("easy.retry", "it")}</button>`);
+  });
+
   it("a pinned choice is the checked one, and a heavier one says it may be slow", () => {
     const html = plain(render(oldLaptop, "advanced"));
     expect(render(oldLaptop, "advanced")).toMatch(/<input type="radio"[^>]*value="advanced" checked=""|<input type="radio"[^>]*checked=""[^>]*value="advanced"/);

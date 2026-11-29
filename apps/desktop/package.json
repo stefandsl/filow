@@ -20,7 +20,7 @@
     "predist:win": "npm run vendor",
     "predist:mac": "npm run vendor",
     "predist:linux": "npm run vendor",
-    "build:welcome": "esbuild welcome.ts --bundle --platform=browser --target=chrome130 --outfile=vendor/welcome.js && esbuild offered-choice=../../packages/core/src/offered-choice.ts i18n=../../packages/core/src/i18n/index.ts ui-preferences=../../packages/core/src/ui-preferences.ts profile=../../packages/core/src/profile.ts hardware=../../packages/core/src/hardware.ts --bundle --platform=node --format=cjs --outdir=vendor && esbuild ../web/app/theme-tokens.css --bundle --outfile=vendor/theme-tokens.css",
+    "build:welcome": "esbuild stt-unpack.js --bundle --platform=node --format=cjs --outfile=vendor/stt-unpack.js && esbuild welcome.ts --bundle --platform=browser --target=chrome130 --outfile=vendor/welcome.js && esbuild offered-choice=../../packages/core/src/offered-choice.ts i18n=../../packages/core/src/i18n/index.ts ui-preferences=../../packages/core/src/ui-preferences.ts profile=../../packages/core/src/profile.ts hardware=../../packages/core/src/hardware.ts --bundle --platform=node --format=cjs --outdir=vendor && esbuild ../web/app/theme-tokens.css --bundle --outfile=vendor/theme-tokens.css",
     "prestart": "npm run build:welcome && node native/uia/build.mjs && node native/action/build.mjs",
     "typecheck": "tsc --noEmit --strict --skipLibCheck --target es2022 --moduleResolution bundler --module esnext --jsx react-jsx welcome.ts"
   },
@@ -29,7 +29,9 @@
     "electron": "45.3.2",
     "electron-builder": "26.18.0",
     "electron-updater": "^6.8.11",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "tar": "7.5.22",
+    "unbzip2-stream": "1.4.3"
   },
   "build": {
     "beforePack": "./before-pack.js",
@@ -162,6 +164,11 @@
     ],
     "asar": true,
     "extraResources": [
+      {
+        "from": "../../node_modules",
+        "to": "licenses/stt-unpack",
+        "filter": ["unbzip2-stream/LICENSE", "tar/LICENSE*", "through/LICENSE*"]
+      },
       {
         "from": "../web/.next/standalone",
         "to": "app",
@@ -301,6 +308,7 @@
     },
     "copyright": "Copyright Ã‚Â© 2026 VoidExploit",
     "asarUnpack": [
+      "vendor/stt-unpack.js",
       "stt-worker.js",
       "tts-worker.js",
       "tts-numbers.js",

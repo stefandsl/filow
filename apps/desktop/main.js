@@ -1782,7 +1782,7 @@ function startOkFilow() {
         if (showWindow(mainWin, "main window")) mainWin.focus();
         return true;
       },
-      sttDownload: () => void sttDownload(),
+      sttDownload: sttDownloadForTalk,
       downloads: modelDownloads,
       // a question found Ollama stopped: start it in the background, so the next question is answered
       onAnswerError: (failure) => { if (localAi.isOllamaStopped(failure)) startOllamaIfWanted("OK Filow found Ollama stopped", { needed: true }); },
@@ -1814,6 +1814,12 @@ function sttStatus() {
 }
 function sttBroadcast(channel, payload) {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload);
+}
+// A talk gesture may start first-use setup. After a failure, only Retry starts another attempt.
+function sttDownloadForTalk() {
+  const status = sttStatus();
+  if (status.model === "error") throw new Error(status.error);
+  void sttDownload();
 }
 let sttDownloading = null;
 let sttStops = 0; // times the user pressed Stop: a download queued before a Stop is dropped with it
@@ -1847,7 +1853,7 @@ function sttDownload(use = "tracking") {
         sttStops += 1;
         logLine(`stt model ${s.model || key}: download stopped by the user, nothing kept on disk`);
       } else {
-        sttJob = { key, state: s.state, pct: s.pct, error: s.error || "" };
+        sttJob = { key, state: s.state, pct: s.pct, error: s.state === "error" ? sharedText(s.errorKey, menuLang()) : "" };
         logLine(`stt model ${s.model || key}: ${s.state}${s.pct ? ` ${s.pct}%` : ""}${s.message ? ` ${s.message}` : ""}${s.error ? ` ${s.error}` : ""}`);
       }
       sttBroadcast("stt:status", sttStatus());

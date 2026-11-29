@@ -21,9 +21,10 @@ export function SherpaLanguageNote({ s }: { s: SherpaStatus | null }) {
           {t(n.key, n.vars)}{" "}
           {n.key === "speech.questionsModel" && (
             <button className="btn" disabled={busy} onClick={() => sherpaBridge()?.download(s?.language, "questions")}>
-              {q?.state === "downloading" ? <DownloadLabel label={t("progress.speechModel")} percent={q.pct ?? null} /> : q?.state === "extracting" ? t("settings.starting") : t("settings.download")}
+              {q?.state === "downloading" ? <DownloadLabel label={t("progress.speechModel")} percent={q.pct ?? null} /> : q?.state === "extracting" ? t("settings.starting") : q?.state === "error" ? t("easy.retry") : t("settings.download")}
             </button>
           )}{" "}
+          {n.key === "speech.questionsModel" && q?.state === "error" && <span role="alert">{q.error}</span>}
           {n.key === "speech.questionsModel" && busy && modelsBridge() && (
             <StopButton name={q?.wantedLabel ?? ""} onStop={() => void modelsBridge()?.cancel("speech")} />
           )}

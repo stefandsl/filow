@@ -14,6 +14,8 @@ export type SetupPickerProps = {
   /** starts the one-time downloads; undefined while one runs */
   onGet?: (models: SetupModel[]) => void;
   busy?: boolean;
+  speechError?: string;
+  onRetrySpeech?: () => void;
   /**
    * S1-mini by Superwhisper as the desktop app reports it (dictation status, cleanupState): runtime in this
    * build, file on this computer, a download running. Absent in the browser: the line is not shown.
@@ -30,7 +32,7 @@ const round = (n: number) => Math.round(n * 10) / 10;
  * answers together (packages/core/src/profile.ts). Native radio buttons in a fieldset, so arrow keys
  * move between the options and a screen reader reads the group name, each option and its text.
  */
-export function SetupPicker({ hardware, gpuName, preference, onChange, installed, onGet, busy, cleanup, onStopCleanup }: SetupPickerProps) {
+export function SetupPicker({ hardware, gpuName, preference, onChange, installed, onGet, busy, speechError, onRetrySpeech, cleanup, onStopCleanup }: SetupPickerProps) {
   const t = useT();
   const id = useId();
   // The cleanup model's line is ticked unless the user unticks it: every setup gets it, whatever the tier.
@@ -54,6 +56,7 @@ export function SetupPicker({ hardware, gpuName, preference, onChange, installed
   const script = scriptModel({ ...hardware, installed: installed.ollama });
   const scriptMissing = script && !installed.ollama.some((n) => n === script.name || n === `${script.name}:latest`) ? [script] : [];
   const missing = [...missingModels(setup.choices, installed), ...scriptMissing];
+  const installError = missing.some(m => m.runtime === "sherpa") ? speechError : undefined;
   const list = (ms: SetupModel[]) => ms.map((m) => t(`setup.model.${m.name}` as I18nKey)).join(", ");
   const gb = (ms: SetupModel[]) => round(ms.reduce((s, m) => s + m.downloadGb, 0));
   const forTake = missing.filter((m) => m.use === "take");
@@ -111,7 +114,12 @@ export function SetupPicker({ hardware, gpuName, preference, onChange, installed
             <input type="checkbox" checked={cleanupTicked} onChange={(e) => setCleanupTicked(e.target.checked)} /> {t("setup.cleanup", { size: cleanupSize })}
           </label>
         ))}
-        {toGet.length > 0 && onGet && (
+        {installError && (
+          <span className="chip err" role="alert">{installError}</span>
+        )}
+        {installError && onRetrySpeech ? (
+          <button type="button" className="btn primary" onClick={onRetrySpeech}>{t("easy.retry")}</button>
+        ) : toGet.length > 0 && onGet && (
           <button type="button" className="btn primary" disabled={busy} onClick={() => onGet(toGet)}>
             {busy ? t("setup.getting") : t("setup.get")}
           </button>

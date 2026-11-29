@@ -29,7 +29,7 @@ export type SherpaStatus = {
   streaming?: boolean;
   notes?: SherpaNote[];
   /** The model for OK Filow questions, when it differs from the one for following a talk. */
-  questions?: { wanted: string; wantedLabel: string; state: SherpaStatus["model"]; pct: number; downloadBytes: number; usable: boolean; active: string | null; notes: SherpaNote[] };
+  questions?: { wanted: string; wantedLabel: string; state: SherpaStatus["model"]; error?: string; pct: number; downloadBytes: number; usable: boolean; active: string | null; notes: SherpaNote[] };
 };
 
 export type SherpaStart = { loadMs: number; model?: string; streaming?: boolean; notes?: SherpaNote[]; language?: string };
