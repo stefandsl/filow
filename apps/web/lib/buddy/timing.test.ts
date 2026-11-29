@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { imageBatchMs, startImageTiming } from "./ollama-image-timing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { askOllama, type BuddyAskRequest, type LocalHelper } from "./providers";
 import { createServerTiming, logServerTiming, mark, serverTimingLine, takeOllamaDone, type ServerTiming } from "./timing";
@@ -24,10 +27,10 @@ describe("server timing (the speed baseline's server marks)", () => {
 
   it("writes whole milliseconds from `received`, Ollama's own durations and counts, the image count and the model", () => {
     const t = createServerTiming("7", 1000)!;
-    Object.assign(t.marks, { helperResolved: 1210.4, ollamaSent: 1230, ollamaFirstByte: 4120 });
+    Object.assign(t.marks, { helperResolved: 1210.4, ollamaSent: 1230, answerSent: 1310, ollamaFirstByte: 4120 });
     takeOllamaDone(t, { load_duration: 0, prompt_eval_duration: 2_710_000_000, prompt_eval_count: 1840, eval_count: 96 });
     Object.assign(t, { images: 1, model: "lfm3-vl" });
-    expect(serverTimingLine(t)).toBe("okfilow: server run 7 main: received 0, helperResolved 210, ollamaSent 230, ollamaFirstByte 3120 ms; load 0, promptEval 2710 ms, prompt 1840 tok, eval 96 tok; images 1; model lfm3-vl");
+    expect(serverTimingLine(t)).toBe("okfilow: server run 7 main: received 0, helperResolved 210, ollamaSent 230, answerSent 310, ollamaFirstByte 3120 ms; queueWaitMax 100 ms, load 0, promptEval 2710 ms, prompt 1840 tok, eval 96 tok; images 1; model lfm3-vl");
   });
 
   it("never lets a word through: strings, unknown names, non-finite values and odd model names are dropped", () => {
@@ -85,4 +88,49 @@ describe("askOllama marks the request it sends and what Ollama says", () => {
     for await (const piece of askOllama(req, undefined, helper)) said += piece;
     expect(said).toBe("Hi");
   });
+});
+
+it("attributes the image batch only to a single matching runner task", () => {
+  const log = [
+    "slot launch_slot_: id  0 | task 21 | processing task, is_child = 0",
+    "slot encode_mtmd_: id  0 | task 21 | encoding mtmd batch from idx = 1637, n_chunks = 1",
+    "image decoded (batch 1/1) in 477 ms",
+    "slot print_timing: id  0 | task 21 | prompt eval time =    3389.82 ms / 903 tokens",
+  ].join("\n");
+  expect(imageBatchMs(log, 3389.816)).toBe(477);
+  expect(imageBatchMs(log, 3370)).toBeUndefined();
+  expect(imageBatchMs(log + "\n" + log, 3389.82)).toBeUndefined();
+  expect(imageBatchMs(log.replace("task 21 | prompt", "task 22 | prompt"), 3389.82)).toBeUndefined();
+});
+
+it.skipIf(process.platform !== "win32")("samples local slot and image stages, then matches the reply to the log", async () => {
+  const temp = path.resolve("tmp");
+  fs.mkdirSync(temp, { recursive: true });
+  const dir = fs.mkdtempSync(path.join(temp, "runner-timing-"));
+  const file = path.join(dir, "Ollama", "server.log");
+  fs.mkdirSync(path.dirname(file));
+  fs.writeFileSync(file, "older task\n");
+  vi.stubGlobal("__filowPerfLog", vi.fn());
+  vi.stubEnv("LOCALAPPDATA", dir);
+  vi.useFakeTimers();
+  try {
+    expect(startImageTiming("http://elsewhere.invalid:11434")).toBeUndefined();
+    const probe = startImageTiming("http://127.0.0.1:11434")!;
+    const sent = Date.now();
+    try {
+      fs.appendFileSync(file, "slot launch_slot_: id  0 | task 21 | processing task, is_child = 0\n");
+      vi.advanceTimersByTime(40);
+      fs.appendFileSync(file, "slot encode_mtmd_: id  0 | task 21 | encoding mtmd batch from idx = 1637\n");
+      vi.advanceTimersByTime(80);
+      fs.appendFileSync(file, "decoding image batch 1/1, n_tokens_batch = 144\n");
+      vi.advanceTimersByTime(40);
+    } finally { probe.stop(); }
+    fs.appendFileSync(file, "image decoded (batch 1/1) in 477 ms\nslot print_timing: id  0 | task 21 | prompt eval time = 3389.82 ms\n");
+    expect(await probe.finish(3389.82, sent)).toEqual({ slotObservedMs: 40, imageEncodeEstMs: 80, imageBatchMs: 477 });
+    expect(await probe.finish(123, sent)).toBeUndefined();
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,6 @@
-﻿import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { POST as learn } from "@/app/api/buddy/memory/route";
-import { localRunnerOptions, prepareLocalChat } from "./local-runner";
+import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
 import { localJson } from "@/lib/whiteboard/local";
 import { askOllama, warmLocalModel, type LocalHelper } from "./providers";
 vi.mock("@/lib/sysinfo", () => ({
@@ -271,4 +271,37 @@ it("starts one prefix when a different question arrives during the idle read", a
   expect(fetch).toHaveBeenCalledTimes(2);
   finish(Response.json({ done: true }));
   await refresh;
+});
+
+it.each([
+  [1500, 996, 7, 1], // 511 tokens since the saved checkpoint
+  [1500, 996, 8, 2],
+  [1500, 995, 7, 2],
+  [1500, undefined, 7, 2],
+])("reuses the completed checkpoint for prompt %s, cached %s, generated %s", async (prompt, cached, generated, calls) => {
+  const fetch = vi.fn(async () => Response.json({ prompt_eval_count: 1000 }));
+  vi.stubGlobal("fetch", fetch);
+  const base = "http://localhost:12491";
+  const prepare = (turn?: LocalChatTurn) => prepareLocalChat("lfm3-vl", base, turn, "shared", {}, AbortSignal.timeout(1000));
+  await prepare();
+  const turn: LocalChatTurn = { question: "a".repeat(540), imageCount: 0 };
+  await prepare(turn);
+  turn.completed!(prompt, cached, generated);
+  await prepare({ ...turn });
+  expect(fetch).toHaveBeenCalledTimes(calls);
+});
+
+it("ignores a late checkpoint observation after a different prompt", async () => {
+  const fetch = vi.fn(async () => Response.json({ prompt_eval_count: 1000 }));
+  vi.stubGlobal("fetch", fetch);
+  const base = "http://localhost:12492";
+  const prepare = (system: string, turn?: LocalChatTurn) =>
+    prepareLocalChat("lfm3-vl", base, turn, system, {}, AbortSignal.timeout(1000));
+  await prepare("shared");
+  const a: LocalChatTurn = { question: "a".repeat(540), imageCount: 0 };
+  await prepare("shared", a);
+  await prepare("other", { ...a });
+  a.completed!(1500, 996, 7);
+  await prepare("shared", { ...a });
+  expect(fetch).toHaveBeenCalledTimes(3);
 });

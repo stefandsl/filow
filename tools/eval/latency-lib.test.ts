@@ -32,6 +32,7 @@ describe("the timing lines", () => {
     expect(t).toEqual({ run: "7", kind: "voice", end: "done", t0: 1731456000123, marks: { micOpen: -2410, release: 0, voice: 4790, mark: 3990 }, counts: { afterStop: 0 } });
     const s = parseServer("okfilow: server run 7 main: received 0, helperResolved 210, ollamaSent 230, ollamaFirstByte 3120 ms; load 0, promptEval 2710 ms, prompt 1840 tok, eval 96 tok; images 1; model lfm3-vl");
     expect(s).toMatchObject({ run: "7", role: "main", marks: { received: 0, helperResolved: 210, ollamaSent: 230, ollamaFirstByte: 3120 }, loadMs: 0, promptEvalMs: 2710, promptTokens: 1840, evalTokens: 96, images: 1, model: "lfm3-vl" });
+    expect(parseServer("okfilow: server run 7 main: received 0 ms; queueWaitMax 40 ms, slotObserved 35 ms, imageEncodeEst 690 ms, imageBatch 720 ms, load 3; images 1; model lfm3-vl")).toMatchObject({ queueWaitMaxMs: 40, slotObservedMs: 35, imageEncodeEstMs: 690, imageBatchMs: 720 });
     expect(parseServer("okfilow: server run 7g ground: received 0 ms; ; images 0; model -")).toMatchObject({ run: "7g", role: "ground" });
   });
 

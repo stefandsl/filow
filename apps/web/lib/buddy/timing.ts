@@ -7,8 +7,8 @@
 export type ServerTiming = {
   /** The panel's run id (X-Filow-Run), "7" for the answer, "7g" for its grounding request. */
   run: string;
-  marks: { received?: number; helperResolved?: number; ollamaSent?: number; ollamaFirstByte?: number };
-  ollama: { loadMs?: number; promptEvalMs?: number; promptTokens?: number; evalTokens?: number };
+  marks: { received?: number; helperResolved?: number; ollamaSent?: number; answerSent?: number; ollamaFirstByte?: number };
+  ollama: { slotObservedMs?: number; imageEncodeEstMs?: number; imageBatchMs?: number; loadMs?: number; promptEvalMs?: number; promptTokens?: number; evalTokens?: number };
   images?: number;
   model?: string;
 };
@@ -53,11 +53,20 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 export function serverTimingLine(t: ServerTiming): string {
   const run = RUN.test(String(t.run)) ? String(t.run) : "-";
   const base = finite(t.marks.received) ? t.marks.received : null;
-  const marks = (["received", "helperResolved", "ollamaSent", "ollamaFirstByte"] as const)
+  const marks = (["received", "helperResolved", "ollamaSent", "answerSent", "ollamaFirstByte"] as const)
     .filter((k) => base !== null && finite(t.marks[k]))
     .map((k) => `${k} ${Math.round((t.marks[k] as number) - (base as number))}`);
   const o = t.ollama ?? {};
+  // The public API includes slot contention in the time outside prompt evaluation
+  // along with transport and streaming overhead. This is an upper bound.
+  const { answerSent, ollamaFirstByte } = t.marks;
+  const queueMax = finite(answerSent) && finite(ollamaFirstByte) && finite(o.promptEvalMs)
+    ? Math.max(0, Math.ceil(ollamaFirstByte - answerSent - o.promptEvalMs)) : undefined;
   const work = [
+    finite(queueMax) ? `queueWaitMax ${queueMax} ms` : "",
+    finite(o.slotObservedMs) ? `slotObserved ${Math.round(o.slotObservedMs)} ms` : "",
+    finite(o.imageEncodeEstMs) ? `imageEncodeEst ${Math.round(o.imageEncodeEstMs)} ms` : "",
+    finite(o.imageBatchMs) ? `imageBatch ${Math.round(o.imageBatchMs)} ms` : "",
     finite(o.loadMs) ? `load ${Math.round(o.loadMs)}` : "",
     finite(o.promptEvalMs) ? `promptEval ${Math.round(o.promptEvalMs)} ms` : "",
     finite(o.promptTokens) ? `prompt ${Math.round(o.promptTokens)} tok` : "",

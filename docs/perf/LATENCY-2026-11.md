@@ -206,3 +206,31 @@ to 10.9 s with facts in the system message. At `4bbdb584` the VM session reporte
 correctness scores were 4.56/5 with facts in the question and 3.38/5 with
 facts in the system prompt (16 English answers per layout). These VM
 measurements were not rerun. Packaged voice on the two-vCPU VM remains unverified.
+
+## X-19-11. Time before the first streamed line
+
+The ten paired English screen questions used the production local chat and panel warm-up code, lfm3-vl on Ollama 0.40.18, one CPU slot, two inference threads and batch 512. Windows affinity mask 0x14 restricted the private server, its child runner, the client and its Nemotron worker to logical processors 2 and 4. Each turn cancelled the panel warm-up opportunity on key-down, replayed the same 2.12 s voice clip in paced 20 ms blocks, waited for the worker's stop acknowledgement and sent the frozen question text with one changing 512 by 288 JPEG. Two questions had empty history. Eight included a synthetic prior exchange large enough to trigger the conservative byte estimate. The arms ran in five-question blocks in base, candidate, candidate, base order against the same installed model. A separate observer sampled the base runner log using the candidate's method.
+
+| Median milliseconds | Base d7b261f1 | Candidate |
+|---|---:|---:|
+| First byte from receipt | 4302 | 4308 |
+| First byte minus prompt evaluation, paired within each request | 136 | 34 |
+| Preparation before the answer request | 110 | 6 |
+| Queue wait upper bound after answer dispatch | 35 | 22 |
+| Estimated image encoding within prompt evaluation | 1233 | 1268 |
+| Image batch decode within prompt evaluation | 1389 | 1393 |
+| Total prompt evaluation | 4167 | 4274 |
+| First streamed line to first visible content | 0 | 0 |
+| Speech release to stop acknowledgement | 533 | 481 |
+| First byte with empty history (2 turns) | 3490 | 3490 |
+| First byte with history (8 turns) | 4527 | 4393 |
+
+The history turns sent eight extra system-only requests on the base and zero on the candidate. The runner restored the 1634-token checkpoint from the 1638-token system request. A completed answer can now confirm that its cached prefix reached that checkpoint and its remaining prompt and generated tokens fit in one batch. The following eligible question can reuse it. Missing counters, a different system prompt or an overflowing tail retain the previous refresh behavior.
+
+The server records answer dispatch separately from preparation. The queue upper bound includes transport and stream delivery. On a local Windows desktop, the server samples the runner log every 40 ms until headers arrive. Slot observation includes sampling delay. Image encoding is the interval between the image-encode and batch-decode log records. The decoder supplies its own duration. Encoding and decoding both occur inside prompt evaluation. Matching requires one runner task, one image batch and agreement with the HTTP prompt duration. The table has image-encoding estimates for ten base and eight candidate turns. Each row is an independent median.
+
+The panel starts its single speculative read while idle. Key-down cancels it. In a cold collision control, a question sent immediately on key-down reached the only slot after 4.56 s with cancellation and 15.74 s with the read left running. The cancelled task released the slot after 4.49 s and 512 tokens. In a separate paced speech replay the slot was idle by the time the question arrived, but rebuilding the interrupted prefix took 11.13 s. Bypassing that rebuild moved the work into the question. First byte took 14.83 s with the retry and 14.79 s without. The candidate keeps the abort and retry chain.
+
+All twenty paired streams returned visible content on their first line with thinking disabled. The instrumented host met the 600 ms gap threshold on both arms. The packaged two-vCPU VM and its reported 0.4 to 4.6 s gap still need a replay.
+
+An additional alternating control repeated four turn classes twice per arm. Median first byte in ms (base to candidate) was 3339 to 3422 for the first short question, 3904 to 3890 with a remembered fact, 6894 to 6635 for history exceeding one batch and 3263 to 3231 on the following short turn. The first short control used the same cached token count on both arms. Its median prompt evaluation increased by 84 ms and accounted for the observed difference. Speech finalisation across the control was 343 to 324 ms. The strict requirement that every class be at least as fast remains unmet.

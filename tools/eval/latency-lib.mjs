@@ -11,7 +11,7 @@ const NUM = "-?\\d+";
 /** `okfilow: timings run 7 voice done t0 1731456000123: micOpen -2410, release 0, ... ms; afterStop 0` */
 export const TIMINGS_LINE = new RegExp(`^okfilow: timings run (\\d+g?|-) (voice|typed|warm) (done|stopped|superseded|error|agent|whiteboard|dismissed) t0 (\\d+): ((?:[a-zA-Z]+ ${NUM}(?:, )?)*) ms(?:; ((?:[a-zA-Z]+ \\d+(?:, )?)+))?$`);
 /** `okfilow: server run 7 main: received 0, ... ms; load 0, promptEval 2710 ms, prompt 1840 tok, eval 96 tok; images 1; model lfm3-vl` */
-export const SERVER_LINE = new RegExp(`^okfilow: server run (\\d+g?|-) (main|ground): ((?:[a-zA-Z]+ ${NUM}(?:, )?)*) ms; ((?:load ${NUM}(?:, )?)?(?:promptEval ${NUM} ms(?:, )?)?(?:prompt ${NUM} tok(?:, )?)?(?:eval ${NUM} tok)?); images (\\d+); model ([a-z0-9.:_-]{1,40})$`);
+export const SERVER_LINE = new RegExp(`^okfilow: server run (\\d+g?|-) (main|ground): ((?:[a-zA-Z]+ ${NUM}(?:, )?)*) ms; ((?:queueWaitMax ${NUM} ms(?:, )?)?(?:slotObserved ${NUM} ms(?:, )?)?(?:imageEncodeEst ${NUM} ms(?:, )?)?(?:imageBatch ${NUM} ms(?:, )?)?(?:load ${NUM}(?:, )?)?(?:promptEval ${NUM} ms(?:, )?)?(?:prompt ${NUM} tok(?:, )?)?(?:eval ${NUM} tok)?); images (\\d+); model ([a-z0-9.:_-]{1,40})$`);
 
 /** The message of a startup.log line (after its ISO time stamp). */
 export const message = (line) => String(line).replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /, "");
@@ -30,8 +30,8 @@ export function parseServer(line) {
   const m = SERVER_LINE.exec(message(line));
   if (!m) return null;
   const work = {};
-  for (const [, k, v] of m[4].matchAll(/(load|promptEval|prompt|eval) (-?\d+)/g)) work[k] = Number(v);
-  return { run: m[1], role: m[2], marks: pairs(m[3]), loadMs: work.load, promptEvalMs: work.promptEval, promptTokens: work.prompt, evalTokens: work.eval, images: Number(m[5]), model: m[6] };
+  for (const [, k, v] of m[4].matchAll(/(queueWaitMax|slotObserved|imageEncodeEst|imageBatch|load|promptEval|prompt|eval) (-?\d+)/g)) work[k] = Number(v);
+  return { run: m[1], role: m[2], marks: pairs(m[3]), queueWaitMaxMs: work.queueWaitMax, slotObservedMs: work.slotObserved, imageEncodeEstMs: work.imageEncodeEst, imageBatchMs: work.imageBatch, loadMs: work.load, promptEvalMs: work.promptEval, promptTokens: work.prompt, evalTokens: work.eval, images: Number(m[5]), model: m[6] };
 }
 
 /** Every new `okfilow: timings` and `okfilow: server` line holds numbers and fixed names only (the grammar above). */

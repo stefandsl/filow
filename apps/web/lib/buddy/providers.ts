@@ -1,3 +1,4 @@
+import { startImageTiming } from "./ollama-image-timing";
 import { withLocalDate } from "../../../desktop/prompt-date";
 // OK Filow answer providers. Local: the screen helper the setup for this computer chose
 // (packages/core/src/profile.ts), in Ollama; nothing leaves the PC. Cloud: OpenRouter multimodal,
@@ -23,7 +24,7 @@ import { parseBuddyAnswer } from "./prompt";
 import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
 export { LOCAL_CONTEXT } from "./local-runner";
-import { localRunnerOptions, prepareLocalChat } from "./local-runner";
+import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
 import { isSmallScreenHelper, localTargetPrompt } from "./local-target-prompt";
 import { memoryBlock } from "./memory";
 
@@ -350,6 +351,9 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + (factsWithQuestion ? "" : memory), requestDate);
   const headers = { "Content-Type": "application/json", ...chosen.at?.headers };
   const timeout = AbortSignal.timeout(180_000);
+  if (timing?.marks.ollamaFirstByte !== undefined) timing = null;
+  let readImageTime: ReturnType<typeof startImageTiming>;
+  const turn: LocalChatTurn = { question, history, imageCount: images.length, screens: req.screens };
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let res: Response;
   try {
@@ -358,8 +362,12 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     const reusable = isSmallScreenHelper(model) && !shape && !targetPrompt && pictures && !chosen.at?.server && !isPointOnly(req.question)
       && !isPhoneQuestionForModel(req.question) && req.screens.every(screen => Number.isInteger(screen.index))
       && !(await detectedGpu()).ollama;
-    const sizing = await prepareLocalChat(model, base, { question, history, imageCount: images.length, screens: req.screens },
+    const sizing = await prepareLocalChat(model, base, turn,
       reusable ? system : undefined, headers, requestSignal);
+    if (timing && !chosen.at?.server && images.length === 1) {
+      readImageTime = startImageTiming(base);
+    }
+    if (timing) timing.marks.answerSent = Date.now();
     res = await fetch(`${base}/api/chat`, {
       method: "POST", headers, signal: requestSignal,
       body: JSON.stringify({
@@ -390,7 +398,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     if (chosen.at?.server) throw new Error(`Your server ${chosen.at.server.name} does not answer. Check that it is on and Ollama runs there, or choose another model for OK Filow in Settings > Advanced.`, { cause: e });
     // The desktop shell reads "is not running" (localai.js OLLAMA_STOPPED) and starts an installed Ollama in the background.
     throw new Error(`Ollama, which runs OK Filow's answers on this PC, is not running. If it is installed, Filow is starting it now: ask again in a minute. If not, install it in Settings > Local models, or set "Answers from" to FreeLLMAPI or Cloud in the OK Filow panel.`, { cause: e });
-  }
+  } finally { readImageTime?.stop(); }
   if (res.status === 404) throw new Error(`The screen helper for this computer's setup is not downloaded yet. Get it in Settings > Local models with "Download now", or set "Answers from" to FreeLLMAPI or Cloud in the OK Filow panel.`);
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 300)}`);
   if (!res.body) return;
@@ -407,7 +415,14 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     if (json.error) throw new Error(`Ollama: ${json.error}`);
     if (json.message?.content) { received = true; yield json.message.content; }
     if (json.done) {
-      takeOllamaDone(timing, json as Record<string, unknown>);
+      const done = json as Record<string, unknown>;
+      turn.completed?.(done.prompt_eval_count, done.prompt_eval_cached_count, done.eval_count);
+      if (timing) {
+        takeOllamaDone(timing, done);
+        if (readImageTime && timing.ollama.promptEvalMs !== undefined && timing.marks.answerSent !== undefined) {
+          Object.assign(timing.ollama, await readImageTime.finish(timing.ollama.promptEvalMs, timing.marks.answerSent));
+        }
+      }
       return;
     }
   }
