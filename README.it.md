@@ -301,6 +301,8 @@ I modelli Ollama più grandi vengono tolti se il disco resterebbe con meno di 3 
 
 ### Primo avvio
 
+All’avvio normale, la Home mostra nove strumenti e guide. Scegli **Punti chiave**, poi **Apri il gobbo**. Quando il gobbo è inattivo, il collegamento **Home** permette di tornare alla lista. La configurazione dei modelli accettati e la pratica in sospeso si aprono per prime.
+
 1. Avvia l'app. Mostra un avviso che nessuna chiave OpenRouter è impostata.
 2. Menu **Filow → Apri la cartella di configurazione**. Trovi una cartella con due file:
    - `.env` – incolla qui le tue chiavi (stesso formato di `.env.example`)

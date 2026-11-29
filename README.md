@@ -297,6 +297,8 @@ The biggest Ollama models are dropped when the disk would end up with less than 
 
 ### First start
 
+On an ordinary desktop launch, Home shows nine tools and guides. Choose **Talking points**, then **Open the prompter**. The idle prompter header has a **Home** link. Accepted model setup and pending practice open first.
+
 1. Launch the app. It shows a notice that no OpenRouter key is set.
 2. Menu **Filow → Open config folder**. You get a folder with two files:
    - `.env` – paste your keys here (same format as `.env.example`)

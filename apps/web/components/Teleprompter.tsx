@@ -631,6 +631,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
     <div className="app prompter" {...displayAttributes(display)} data-take={eng.recording ? "live" : undefined}>
       <header className="topbar">
         <div className="logo"><Wordmark height={28} /></div>
+        {!eng.recording && !editing && !pendingImport && !starting && !startDialog && <a className="chip" href="/home">{t("home.title")}</a>}
         {okfHere && !eng.recording && <a className="chip" href="/tour">{t("tour.practice")}</a>}
         {dailyHere && !eng.recording && <a className="btn" href="/day-by-day">{lessonText("daily.title", lang)}</a>}
         <span className="subtitle">{t("app.tagline")}</span><span className="spacer" />

@@ -2803,18 +2803,13 @@ async function main() {
     if (settings.punctuationModelWanted) wantPunctuationModel("still pending");
     if (choices && choices.ollama) void startOllamaInstall();
     else startOllamaIfWanted("Filow opened");
-    const setupPage =
-      choices && Array.isArray(choices.models) && choices.models.length
-        ? `${APP_URL}/settings/local?auto=${encodeURIComponent(choices.models.join(","))}${choices.ollama ? "&ollama=1" : ""}`
-        : APP_URL;
-    if (settings.practicePending && setupPage !== APP_URL) {
-      settings.practiceNext = setupPage.slice(APP_URL.length);
+    const { page, saveNext } = require("./tour").launchPage(choices, settings.practicePending, settings.practiceNext);
+    if (saveNext) {
+      settings.practiceNext = saveNext;
       saveSettings();
     }
-    const practiceNext = typeof settings.practiceNext === "string" && settings.practiceNext.startsWith("/settings/local?auto=") ? settings.practiceNext : "/";
-    const firstPage = settings.practicePending ? `${APP_URL}/tour?next=${encodeURIComponent(practiceNext)}` : setupPage;
     stage("loading first page");
-    await win.loadURL(firstPage);
+    await win.loadURL(APP_URL + page);
     stage("first page loaded");
     splashStatus(st("ready"), true);
     const wait = Math.max(400, SPLASH_MIN_MS - (Date.now() - splashShownAt));

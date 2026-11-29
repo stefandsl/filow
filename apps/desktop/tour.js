@@ -24,4 +24,13 @@ function createPractice({ draw, clear }) {
     },
   };
 }
-module.exports = { practiceMark, createPractice };
+/** Choose the launch route after Welcome has resolved the accepted setup work. */
+function launchPage(choices, pending, next) {
+  const setup = Array.isArray(choices?.models) && choices.models.length
+    ? `/settings/local?auto=${encodeURIComponent(choices.models.join(","))}${choices.ollama ? "&ollama=1" : ""}`
+    : undefined;
+  if (!pending) return { page: setup ?? "/home" };
+  const previous = typeof next === "string" && next.startsWith("/settings/local?auto=") ? next : "/";
+  return { page: `/tour?next=${encodeURIComponent(setup ?? previous)}`, saveNext: setup };
+}
+module.exports = { practiceMark, createPractice, launchPage };
