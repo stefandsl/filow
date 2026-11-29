@@ -758,7 +758,7 @@ OK Filow is a helper in the desktop app that sees the screen under your mouse an
 with a dot that can point at what it talks about. Gestures (any other key while a chord is down
 cancels it):
 
-- **Hold Ctrl+Alt** and speak to ask about what is on screen (the chord can be changed in its settings).
+- **Hold Ctrl+Alt** and speak to ask about what is on screen (the chord can be changed in its settings). A small indicator acknowledges the press. Wait for the listening state before speaking. Releasing early or using another shortcut withdraws the indicator.
 - **Hold Ctrl+Win** to dictate into the field that has focus, in any app; **tap Ctrl+Win twice** for hands-free.
 - **Tap Ctrl twice** to open a text box and type the question instead.
 

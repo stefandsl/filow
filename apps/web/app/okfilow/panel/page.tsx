@@ -1,4 +1,5 @@
 "use client";
+import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mic-meter";
 // OK Filow panel: settings + the "brain" (hold-to-talk -> speech-to-text on this PC ->
 // screenshots -> /api/buddy/ask streamed -> voice + pointing). Lives in a hidden desktop window.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1342,12 +1343,13 @@ export default function OkFilowPanel() {
       micOpenMs.current = got.openMs;
       const ctx = new AudioContext({ sampleRate: 16000 });
       const src = ctx.createMediaStreamSource(stream);
+      const meter = createMicMeter();
       const node = floatMicNode(ctx, src, (samples, peak) => {
+        const level = meter(centeredRms(samples), samples.length * 1000 / ctx.sampleRate);
         if (recognizerReady) b.stt.feed(samples);
         else if (queued.length < 512) queued.push(samples); // 51.2 s while a model loads
-        const level = Math.min(1, peak * 2.5);
         b.level(level);
-        micTick.current(level, performance.now());
+        micTick.current(Math.min(1, peak * 2.5), performance.now());
       }, () => {
         // The microphone is open: from here the pointer says so, and what is said is heard.
         setMode("listening", { purpose: why });

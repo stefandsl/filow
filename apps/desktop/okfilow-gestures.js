@@ -42,6 +42,13 @@ function createGestures(o) {
   let activeSecond = false; // the running dictation began right after a brief press
   let arming = null; // { kind, timer, since }
   let suppressed = false;
+  let rightAlt = false;
+  let previewTimer;
+  function clearPreview() {
+    if (previewTimer !== undefined) ct(previewTimer);
+    previewTimer = undefined;
+    o.preview?.(null);
+  }
   let ctrlTap = { since: 0, clean: false, last: 0 };
   // When the last short tap of each chord ended: two close together are a double tap.
   const lastTap = { dictate: 0, talk: 0 };
@@ -63,7 +70,7 @@ function createGestures(o) {
   };
 
   function disarm() {
-    if (arming) ct(arming.timer);
+    if (arming) { ct(arming.timer); clearPreview(); }
     arming = null;
   }
 
@@ -97,6 +104,7 @@ function createGestures(o) {
       }
     }
     if (arming && want !== arming.kind) {
+      if (cause === "down" && !want) suppressed = true;
       const a = arming;
       disarm();
       // A short tap (keys let go, not another modifier added). Two taps of the dictation chord start
@@ -110,16 +118,20 @@ function createGestures(o) {
         } else lastTap[a.kind] = now();
       }
     }
-    if (want && want !== "dictate-toggle" && !active && !arming) {
+    if (!suppressed && want && want !== "dictate-toggle" && !active && !arming) {
       const kind = want;
       const since = now();
       // Dictation: does this press begin right after a brief one? (Then it is the second of a pair.)
       const second = kind === "dictate" && lastTap.dictate > 0 && since - lastTap.dictate < DOUBLE_GAP_MS;
+      // Right Alt with Ctrl is also how Windows delivers AltGr. Keep its normal hold
+      // semantics, but never flash a preview while the next character is being composed.
+      if (o.preview && !(rightAlt && down.ctrl)) previewTimer = st(() => o.preview(kind), 12);
       arming = { kind, since, second, timer: st(() => { arming = null; active = kind; activeSince = since; activeSecond = second; o.emit(`${kind}:start`); }, ARM_MS) };
     }
   }
 
-  function keydown(mod) {
+  function keydown(mod, isRightAlt = false) {
+    if (isRightAlt) rightAlt = true;
     if (!mod) {
       // Another key: whatever chord is down was a shortcut, not a question.
       ctrlTap.clean = false;
@@ -140,6 +152,7 @@ function createGestures(o) {
   function keyup(mod) {
     if (!mod || !down[mod]) return;
     down[mod] = false;
+    if (mod === "alt") rightAlt = false;
     if (mod === "ctrl" && ctrlTap.clean && now() - ctrlTap.since < TAP_MS) {
       if (now() - ctrlTap.last < DOUBLE_MS) { ctrlTap.last = 0; o.emit("text:open"); }
       else ctrlTap.last = now();
@@ -164,6 +177,8 @@ function createGestures(o) {
    * reach the hook, so the caller resets on lock, unlock, suspend and resume.
    */
   function reset() {
+    rightAlt = false;
+    clearPreview();
     for (const m of MODS) down[m] = false;
     suppressed = false;
     ctrlTap = { since: 0, clean: false, last: 0 };
@@ -176,8 +191,13 @@ function createGestures(o) {
     if (toggled) { toggled = false; o.emit("dictate:cancel"); }
   }
 
-  /** The mouse button counts as "another key" only for the Ctrl double-tap. */
-  function mousedown() { ctrlTap.clean = false; ctrlTap.last = 0; }
+  /** Do not arm from modifiers used to click. */
+  function mousedown() {
+    ctrlTap.clean = false;
+    ctrlTap.last = 0;
+    // A drag after a confirmed hold belongs to the highlighter.
+    if (!active && MODS.some(m => down[m])) keydown(null);
+  }
 
   return {
     keydown, keyup, mousedown, reset, escape, endToggle,

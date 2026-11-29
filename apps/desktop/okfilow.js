@@ -3,7 +3,7 @@
 // bubble, pointing), a small panel window that is also the "brain" (mic, speech-to-text, the
 // /api/buddy/ask call, the voice), a tray icon, the hold-to-talk hotkey and the screenshots.
 // Screenshots stay in memory; every OK Filow window is excluded from capture.
-const { app, BrowserWindow, Tray, Menu, screen, desktopCapturer, ipcMain, globalShortcut: electronShortcuts, nativeImage, shell, systemPreferences } = require("electron");
+const { app, BaseWindow, View, BrowserWindow, Tray, Menu, screen, desktopCapturer, ipcMain, globalShortcut: electronShortcuts, nativeImage, shell, systemPreferences } = require("electron");
 const { globalInputOff, shortcutsFor, REFUSED_INSERT } = require("./global-input");
 /** Test isolation (global-input.js): no hook, no global shortcut, no typing into other windows, no focus taken. */
 const INPUT_OFF = globalInputOff();
@@ -254,7 +254,10 @@ function createOkFilow(deps) {
   /** Content protection keeps OK Filow out of screenshots and recordings unless the user allows them. */
   const hidden = () => !QA_VISIBLE && !cfg().allowScreenshots;
   const allWindows = () => [panel, modelWin, boardWin, ...overlays.values()].filter((w) => w && !w.isDestroyed());
-  const protectAll = (on) => { for (const w of allWindows()) w.setContentProtection(on); };
+  const protectAll = (on) => {
+    for (const w of allWindows()) w.setContentProtection(on);
+    previewWindow?.setContentProtection(on);
+  };
   /**
    * Our windows' main frames, still showing our own pages (they cannot navigate away, but check
    * anyway). Takes the IPC event, not event.sender: the frame that sent it is checked too.
@@ -535,7 +538,7 @@ function createOkFilow(deps) {
       const mark = window && localMark(practiceNow, window.getBounds());
       if (mark) e.sender.send("okfilow:draw", [mark]);
     }
-    // (the first question builds the overlays: the text sent while they loaded is given now)
+    // Replay text sent before the renderer subscribed.
     if (bubble.text()) e.sender.send("okfilow:text", bubble.text());
     lastCursor = "";
   });
@@ -702,6 +705,7 @@ function createOkFilow(deps) {
         w = new BrowserWindow({
           ...d.bounds,
           frame: false,
+          thickFrame: false, // A non-resizable HUD needs no native window animation.
           transparent: true,
           resizable: false,
           movable: false,
@@ -737,6 +741,41 @@ function createOkFilow(deps) {
         w.setBounds(d.bounds);
       }
     }
+  }
+
+  // Paint the provisional glyph with native views. A hidden full-display web
+  // surface can take several frames to present after its renderer has painted.
+  let previewWindow = null;
+  const previewBars = [];
+  function buildPreview() {
+    previewWindow = new BaseWindow({
+      width: 42, height: 28, show: false, frame: false, thickFrame: false,
+      focusable: false, resizable: false, skipTaskbar: true, hasShadow: false,
+      roundedCorners: true, backgroundColor: "#19191c",
+    });
+    previewWindow.setIgnoreMouseEvents(true);
+    previewWindow.setAlwaysOnTop(true, "screen-saver");
+    previewWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    previewWindow.setContentProtection(hidden());
+    for (const [x, height] of [[11, 8], [19, 16], [27, 10]]) {
+      const bar = new View();
+      bar.setBounds({ x, y: (28 - height) / 2, width: 4, height });
+      bar.setBackgroundColor(cfg().color);
+      bar.setBorderRadius(2);
+      previewWindow.contentView.addChildView(bar);
+      previewBars.push(bar);
+    }
+  }
+  function preview(kind) {
+    if (!previewWindow || previewWindow.isDestroyed()) return;
+    if (!kind) {
+      if (previewWindow.isVisible()) previewWindow.hide();
+      return;
+    }
+    if (held || outbound.active() || !(kind === "dictate" ? dictation.cfg().enabled : cfg().enabled)) return;
+    const b = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds;
+    previewWindow.setPosition(b.x + Math.round((b.width - 42) / 2), b.y + 12);
+    showWindow(previewWindow, "shortcut indicator", true);
   }
 
   function showOverlays() {
@@ -867,6 +906,7 @@ function createOkFilow(deps) {
       clearTimeout(fadeTimer);
       showOverlays();
     } else scheduleFade();
+    preview(null);
   }
 
   // ---- panel (also the brain) ----
@@ -937,6 +977,7 @@ function createOkFilow(deps) {
     const { dictation: dictationOn, ...rest } = patch || {};
     if (typeof dictationOn === "boolean") dictation.configure({ enabled: dictationOn });
     const c = setCfg(rest);
+    if (patch?.color) for (const bar of previewBars) bar.setBackgroundColor(c.color);
     if (bareChanged) void wake?.setBare(c.wakeSensitivity, c.wakeBare);
     else wake?.reconcile();
     // OK Filow or its eye turned on: the screen names helper is ready by the next question
@@ -944,6 +985,7 @@ function createOkFilow(deps) {
     protectAll(hidden());
     if (c.showAlways && c.enabled) showOverlays();
     else if (mode === "idle" && !outbound.active()) hideOverlays();
+    if (patch?.enabled === false || dictationOn === false) preview(null);
     if (!c.enabled && (mode === "listening" || mode === "opening")) release();
     if (!c.enabled && handsFree) { handsFree = false; sendPanel("okfilow:handsfree", false); }
     refreshTray();
@@ -1120,7 +1162,7 @@ function createOkFilow(deps) {
   /** The overlays catch the mouse only while the talk chord is held, so a drag marks instead of clicking. */
   function setOverlayMouse(capture) {
     if (QA_SCREEN) return;
-    // Remembered: overlays created or shown later (the first press creates them) must get it too.
+    // Overlays created for a new display must get the current mouse policy too.
     mouseCaught = capture;
     for (const w of overlays.values()) applyMouse(w);
     if (QA_SHOTS) logLine(`okfilow qa mouse ${capture ? "caught" : "through"} on ${overlays.size} overlay(s), visible=${visible}`);
@@ -1204,8 +1246,8 @@ function createOkFilow(deps) {
       case "talk:start": return press("talk");
       case "dictate:start": return press("dictate");
       case "dictate:handsfree": return press("dictate", true);
-      case "talk:end": case "dictate:end": return release();
-      case "talk:cancel": case "dictate:cancel": return cancel();
+      case "talk:end": case "dictate:end": preview(null); return release();
+      case "talk:cancel": case "dictate:cancel": preview(null); return cancel();
       case "handsfree:toggle":
         if (!cfg().enabled) return;
         handsFree = !handsFree;
@@ -1365,13 +1407,13 @@ function createOkFilow(deps) {
         // Null while dictation is off or its keys clash with the talk keys (Settings says so).
         dictate: () => dictation.activeChord(cfg().hotkey, { qaKeys: QA_KEYS }),
         dictateMode: () => dictation.cfg().mode,
-        emit: onGesture,
+        preview, emit: onGesture,
       });
       uIOhook.on("keydown", (e) => {
         // Windows injects a keycode-0 "mask" key while Win is held (so Start does not open): not a key press.
         if (!e.keycode) return;
         const k = map[e.keycode] || null;
-        gestures.keydown(k);
+        gestures.keydown(k, process.platform === "win32" && e.keycode === K.AltRight);
         if (!k) dictation.userMoved(); // the caret may have moved: no joining space before the next dictation
         // Hands-free dictation: after the user's own Enter or Tab the next phrase starts without a space.
         if (phraseRun && (e.keycode === K.Enter || e.keycode === K.NumpadEnter || e.keycode === K.Tab)) phraseRun.moved();
@@ -1633,7 +1675,9 @@ function createOkFilow(deps) {
     if (type === "down" && key === "eye") return void control("eye", "key");
     if (type === "down" && key === "pause") return void control(pauseKeyAction(mode, pill), "key");
     if (key === "eye" || key === "pause") return;
-    if (type === "down") gestures.keydown(mod);
+    if (key === "altgr" && type === "down") gestures.keydown("alt", true);
+    else if (key === "altgr" && type === "up") gestures.keyup("alt");
+    else if (type === "down") gestures.keydown(mod);
     else if (type === "up") gestures.keyup(mod);
   });
   /** A click on a control of the pill (an overlay), or the same from the panel's row. */
@@ -2015,6 +2059,7 @@ function createOkFilow(deps) {
     if (qaScreen) logLine(`okfilow: qa screen: ${qaScreen.count} picture(s), overlays off`);
     buildTray();
     buildPanel();
+    if (!QA_SCREEN) { buildOverlays(); buildPreview(); }
     startHook();
     bindPillKeys();
     // The screen names helper is ready before the first question (about 0.1 s to start; Windows only).
@@ -2024,9 +2069,9 @@ function createOkFilow(deps) {
       if (purpose === "dictate" && (!d.enabled || !dictation.activeChord(cfg().hotkey, { qaKeys: QA_KEYS }))) cancel();
       sendPanel("okfilow:config", status());
     });
-    screen.on("display-added", () => visible && buildOverlays());
-    screen.on("display-removed", () => buildOverlays());
-    screen.on("display-metrics-changed", () => buildOverlays());
+    for (const event of ["display-added", "display-removed", "display-metrics-changed"]) {
+      screen.on(event, () => { if (!QA_SCREEN) buildOverlays(); });
+    }
     // A display change (docking, a remote session taking over) is another moment the hook may register again.
     for (const ev of ["display-added", "display-removed", "display-metrics-changed"]) screen.on(ev, () => hookRetry.nudge());
     if (cfg().enabled && cfg().showAlways) showOverlays();
@@ -2039,6 +2084,8 @@ function createOkFilow(deps) {
     }
   }
   function dispose() {
+    gestures?.reset();
+    if (previewWindow && !previewWindow.isDestroyed()) previewWindow.destroy();
     clearInterval(wakeTimer); clearTimeout(wakeQuestionTimer); wake.stop();
     const power = require("electron").powerMonitor;
     power.removeListener("lock-screen", lockWake); power.removeListener("suspend", lockWake);

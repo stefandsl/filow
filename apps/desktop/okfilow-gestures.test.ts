@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
-type G = { keydown(m: string | null): void; keyup(m: string | null): void; mousedown(): void };
+type G = { keydown(m: string | null, rightAlt?: boolean): void; keyup(m: string | null): void; mousedown(): void };
 const { createGestures } = require("./okfilow-gestures.js") as {
-  createGestures: (o: { talk: () => string; dictate: () => string | null; emit: (e: string) => void }) => G;
+  createGestures: (o: { talk: () => string; dictate: () => string | null; emit: (e: string) => void; preview?: (kind: string | null) => void }) => G;
 };
 
 describe("OK Filow gestures", () => {
@@ -16,6 +16,47 @@ describe("OK Filow gestures", () => {
     g = createGestures({ talk: () => "ctrl+alt", dictate: () => "ctrl+meta", emit: (e) => events.push(e) });
   });
   afterEach(() => vi.useRealTimers());
+
+  const withPreview = () => createGestures({
+    talk: () => "ctrl+alt", dictate: () => "ctrl+meta",
+    preview: kind => events.push(kind ? "preview" : "retract"), emit: ev => events.push(ev),
+  });
+
+  it.each(["tap", "arrow", "delete", "mouse", "shift"])("retracts on %s without starting a turn", cause => {
+    const keys = withPreview();
+    keys.keydown("ctrl"); keys.keydown("alt");
+    vi.advanceTimersByTime(60);
+    expect(events).toEqual(["preview"]);
+    if (cause === "tap") keys.keyup("alt");
+    else if (cause === "mouse") keys.mousedown();
+    else keys.keydown(cause === "shift" ? "shift" : null);
+    vi.advanceTimersByTime(500);
+    expect(events).toEqual(["preview", "retract"]);
+  });
+
+  it("previews before dispatching the confirmed press to the microphone and recognizer", () => {
+    const keys = withPreview();
+    keys.keydown("ctrl"); keys.keydown("alt");
+    vi.advanceTimersByTime(249);
+    expect(events).toEqual(["preview"]);
+    vi.advanceTimersByTime(1);
+    expect(events).toEqual(["preview", "talk:start"]);
+  });
+
+  it.each([["Italian", "@#[]{}"], ["Romanian", "ăâîșț€"]])("keeps %s AltGr typing invisible", (_, chars) => {
+    const keys = withPreview();
+    for (let i = 0; i < 36; i++) {
+      const altFirst = i % 2 === 0;
+      if (altFirst) keys.keydown("alt", true);
+      keys.keydown("ctrl");
+      if (!altFirst) keys.keydown("alt", true);
+      vi.advanceTimersByTime([12, 50, 95, 180, 228, 33][i % chars.length]);
+      keys.keydown(null);
+      keys.keyup(null); keys.keyup("alt"); keys.keyup("ctrl");
+      vi.advanceTimersByTime(520);
+    }
+    expect(events.filter(e => e !== "retract")).toEqual([]);
+  });
 
   it("talk starts only after the chord is held, and ends on release", () => {
     g.keydown("ctrl"); g.keydown("alt");

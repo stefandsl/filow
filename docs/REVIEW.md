@@ -456,3 +456,6 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R501 (2026-11-29, X-19-5): Limit implicit display references to standalone requests or concrete screen context. Check at least ten ordinary questions per language alongside the positive examples.
 - R502 (2026-11-29, X-19-5): Disclose the image-model prerequisite when the router model list reports readiness without input capabilities. Check the option wording during setup and recovery.
 - R503 (2026-11-29, X-19-5): Show a screen-answer time estimate only for a measured screenshot workload. Check a CPU with only a text benchmark receives the untimed message.
+- R504 (2026-11-29, X-19-8): Keep provisional shortcut feedback independent of microphone and recognizer startup. Check a tap, early click, foreign chord, both Windows AltGr event orders and the 249/250 ms boundary.
+- R505 (2026-11-29, X-19-8): Compute display loudness around the microphone frame mean and keep adaptive gain out of speech decisions. Check a constant bias, quiet and hot syllables, and the Welcome sound threshold.
+- R506 (2026-11-29, X-19-8): Measure painted shortcut feedback on the cursor display with a window-specific ink color and a monotonic clock. Check a cold first press and 29 repeats against the packaged parent and candidate.

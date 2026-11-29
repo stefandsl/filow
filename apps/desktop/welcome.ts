@@ -2,6 +2,7 @@ import { mountIcons } from "../web/components/icons";
 import { t, LANG_LABELS, acceptUiSnapshot, themeFollowing, resolveUiLanguage, type I18nKey, type UiBridge, type UiPatch, type UiSnapshot, type UiResult } from "../../packages/core/src/index";
 import { applyUiPreferences } from "../web/lib/applyUiPreferences";
 import { selectIntroCaptions, selectIntroMedia, resolveIntroCaptionText } from "./intro-captions";
+import { centeredRms, createMicMeter } from "../../packages/core/src/mic-meter";
 import { welcomeSteps, micErrorKind, levelFromRms, micTick, startMic, micActionsShown, micFocusMove, micDeviceChange, offersDownload, offerGb, escapeAction, segmentJaPhrases, revealScrollTop, scrollBehaviorForMotion, type MicState, type StepId } from "./welcome-flow";
 import "./welcome.css";
 
@@ -287,17 +288,17 @@ async function startMicCheck() {
   analyser.fftSize = 2048;
   ctx.createMediaStreamSource(stream).connect(analyser);
   const frame = new Float32Array(analyser.fftSize);
+  const meter = createMicMeter();
   let last = performance.now(), raf = 0, shown = 0;
   const tick = (now: number) => {
     if (openingMic && ctx.state === "running" && track?.readyState === "live") { openingMic = false; renderMic(); }
     if (openingMic) { raf = requestAnimationFrame(tick); return; }
     analyser.getFloatTimeDomainData(frame);
-    let sum = 0;
-    for (const v of frame) sum += v * v;
-    const level = levelFromRms(Math.sqrt(sum / frame.length));
+    const rms = centeredRms(frame);
+    const level = meter(rms, now - last);
     shown = Math.max(level, shown * 0.85); // fast attack, slow release: readable, not jittery
     setLevel(shown);
-    const next = micTick(mic, level, Math.min(200, now - last));
+    const next = micTick(mic, levelFromRms(rms), Math.min(200, now - last));
     last = now;
     if (next.status !== mic.status) setMic(next); else mic = next;
     raf = requestAnimationFrame(tick);
