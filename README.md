@@ -284,7 +284,7 @@ The Windows installer guides you through the licence and installation folder in 
 
 #### Local AI chosen from your hardware
 
-The welcome guide recommends a setup from the RAM, graphics hardware and free disk on this computer. Review the download size and the optional English dictation model, then select **Download and continue**. Filow downloads the selected files in sequence while you use the main window. The progress bar shows the combined percentage, transferred size and estimated time left. If a transfer fails, choose **Try again** to resume. Filow remembers completed downloads across restarts. On macOS, Filow unpacks Ollama.app in `~/Applications`.
+The welcome guide recommends a setup from the RAM, graphics hardware and free disk on this computer. Review the download size and the optional English dictation model, then select **Download and continue**. Filow downloads the selected files in sequence while you use the main window. The progress bar shows the combined percentage, transferred size and estimated time left. Choose **Stop** to cancel the current download and clear the remaining queue. If a transfer fails, choose **Try again** to resume. Filow remembers completed downloads across restarts. On macOS, Filow unpacks Ollama.app in `~/Applications`.
 
 The total includes the Ollama installer on Windows or macOS when it is needed. On Linux, install Ollama using the command in local model settings if your setup needs it.
 

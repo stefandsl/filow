@@ -246,6 +246,7 @@ contextBridge.exposeInMainWorld("filow", {
     quote: names => ipcRenderer.invoke("setup:quote", names),
     status: () => ipcRenderer.invoke("setup:status"),
     retry: () => ipcRenderer.invoke("setup:retry"),
+    cancel: () => ipcRenderer.invoke("setup:cancel"),
     start: names => ipcRenderer.invoke("setup:start", names),
     subscribe: fn => {
       const listener = (_event, state) => fn(state);

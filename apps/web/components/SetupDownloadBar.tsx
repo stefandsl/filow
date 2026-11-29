@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { t, type Lang } from "@filow/core";
+import { t, type I18nKey, type Lang } from "@filow/core";
 import { desktopBridge, type SetupDownloadStatus } from "@/lib/sessionUrl";
 import { localAiText } from "@/lib/localAiStatus";
 import { useUiLang } from "./LangSwitch";
@@ -30,7 +30,7 @@ export function SetupProgressView({ lang, state }: { lang: Lang; state: SetupDow
   const duration = seconds !== null && seconds > 0 && seconds <= 86400 ? new Intl.NumberFormat(lang, {
     style: "unit", unit: seconds >= 3600 ? "hour" : "minute", maximumFractionDigits: 1,
   }).format(seconds >= 3600 ? seconds / 3600 : Math.ceil(seconds / 60)) : null;
-  const name = state.name === "s1-mini" ? t("catalog.s1-mini", lang) : state.name;
+  const name = t(`catalog.${state.name}` as I18nKey, lang);
   const runtime = state.runtime;
   const cause = runtime ? localAiText({ ...runtime, pct: 0, error: "", version: "" }, (key, vars) => t(key, lang, vars))
     : t(state.errorKey || "setup.itemFailed", lang, { name });
@@ -45,6 +45,7 @@ export function SetupProgressView({ lang, state }: { lang: Lang; state: SetupDow
       <progress aria-label={t("setup.label", lang)} value={state.percent} max={100} />
       <span>{percent} · {mb.format(state.loaded / 1e6)} / {mb.format(state.total / 1e6)}</span>
       {!state.failed && duration && <span>{t("setup.remaining", lang, { duration })}</span>}
+      <button className="btn" onClick={() => void desktopBridge()?.setupDownloads?.cancel()}>{t("settings.stop", lang)}</button>
       {state.failed && <button className="btn" onClick={() => void desktopBridge()?.setupDownloads?.retry()}>{t("easy.retry", lang)}</button>}
     </aside>
   );

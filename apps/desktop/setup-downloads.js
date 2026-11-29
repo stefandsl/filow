@@ -72,19 +72,32 @@ async function waitForPull(request, wait = () => new Promise(resolve => setTimeo
   for (;;) {
     const response = await request();
     if (response.status !== 409) return response;
+    const detail = await response.clone().json().catch(() => null);
+    if (detail?.error !== "model_busy") return response;
     await response.body?.cancel();
     await wait();
   }
 }
 
+function pullFailure(message) {
+  const error = Error(message);
+  if (/ENOSPC|no space left|not enough (?:free )?(?:disk )?space|disk (?:is )?full/i.test(message)) error.key = "setup.diskFull";
+  return error;
+}
+
 async function pullModel(response, progress, missing) {
-  if (!response.ok || !response.body) throw Error(`Model request failed (${response.status})`);
+  if (!response.ok || !response.body) {
+    const detail = await response.json().catch(() => null);
+    const error = pullFailure(detail?.error || `Model request failed (${response.status})`);
+    if (!error.key && response.status === 409) error.key = "setup.pullConflict";
+    throw error;
+  }
   const decoder = new TextDecoder(), layers = new Map();
   let pending = "", success = false;
   function line(text) {
     if (!text.trim()) return;
     const event = JSON.parse(text);
-    if (event.error) throw Error(event.error);
+    if (event.error) throw pullFailure(event.error);
     if (event.status === "success") success = true;
     if (event.digest && (!missing || missing.includes(event.digest)) && Number.isFinite(event.completed)) {
       layers.set(event.digest, event.completed);

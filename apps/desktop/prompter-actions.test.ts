@@ -72,9 +72,9 @@ it("inventories main-window sends, broadcasts and routed prompter commands", () 
   // Draft/stop, audio and daily speech belong to a specific ongoing operation.
   const commands = ["lesson:board", "okfilow:phoneAskOff", "screen:hotkey", "session:needCode"];
   const snapshots = ["localai:status", "offline", "points:changed", "remote:status", "screen:settings",
-    "slideshow", "stt:status", "ui:preferencesChanged", "update:status", "window:fullScreen"];
+    "setup:progress", "slideshow", "stt:status", "ui:preferencesChanged", "update:status", "window:fullScreen"];
   const getters = ["localai:status", "offline:get", "points:status", "remote:status", "screen:settings",
-    "slideshow:state", "stt:status", "ui:getPreferences", "update:status", "window:isFullScreen"];
+    "setup:status", "slideshow:state", "stt:status", "ui:getPreferences", "update:status", "window:isFullScreen"];
   for (const getter of getters) expect(preload).toContain(`ipcRenderer.invoke("${getter}")`);
   const owned = ["daily:speech", "lesson:draft", "lesson:stopped", "stt:result"];
   const inventory = [...commands, ...snapshots, ...owned].sort();

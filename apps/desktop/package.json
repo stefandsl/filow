@@ -318,7 +318,7 @@
       "owner": "stefandsl",
       "repo": "filow-releases"
     },
-    "copyright": "Copyright Ãƒâ€šÃ‚Â© 2026 VoidExploit",
+    "copyright": "Copyright © 2026 VoidExploit",
     "asarUnpack": [
       "vendor/stt-unpack.js",
       "stt-worker.js",

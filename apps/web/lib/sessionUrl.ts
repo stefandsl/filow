@@ -34,6 +34,7 @@ export type DesktopBridge = {
     quote(names: string[]): Promise<number>;
     status(): Promise<SetupDownloadStatus | null>;
     retry(): Promise<void>;
+    cancel(): Promise<void>;
     start(names: string[]): Promise<boolean>;
     subscribe(fn: (state: SetupDownloadStatus | null) => void): () => void;
   };

@@ -37,7 +37,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     setMenuBarVisibility() {} isDestroyed() { return false; } isMinimized() { return false; } focus() {} restore() {} close() {}
   }
   let requestFilter!: (details: { url: string }, cb: (r: unknown) => void) => void;
-  const outbound = vi.fn(() => { throw new Error("fake network boundary: no bytes sent"); });
+  const outbound = vi.fn<(...args: any[]) => any>(() => { throw new Error("fake network boundary: no bytes sent"); });
   const menu = vi.fn();
   const quitAndInstall = vi.fn(), updaterLoad = vi.fn(), clearDownloadedCache = vi.fn(async () => {});
   const showItemInFolder = vi.fn();
@@ -74,6 +74,8 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     "./page-permissions": { createPagePermissions: () => ({}) },
     "./ports": { takenPorts: async () => [] },
     "./account": { createAccount: () => ({}), buildAccountOrigin: () => "", signalledFetch: () => outbound },
+    "./tour": createRequire(import.meta.url)("./tour.js"),
+    "./prompter-actions": createRequire(import.meta.url)("./prompter-actions.js"),
     "./setup-downloads": createRequire(import.meta.url)("./setup-downloads.js"),
     "./stt-download": { idleTimeout: () => ({ stop() {} }), retryDownload: (operation: () => unknown) => operation() },
     "./integrity": { sha256File: async () => "" },
@@ -117,6 +119,13 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
         setTimeout = (fn, delay) => { if (delay !== STARTUP_WATCHDOG_MS) fn(); };
         await main();
       },
+       interceptSetupTransfer: hooks => {
+         sttDownload = hooks.speech;
+         sttStatus = () => ({ model: "missing" });
+         s1Runtime = () => ({ fetchModel: hooks.cleanup });
+         models = () => ({ cancel: hooks.cancel });
+         startOllamaInstall = async () => { localAiState = { state: "ready" }; };
+       },
        resumeSetup, registerPptManifest, migrateLegacyProfile, serverHost, firewallStatus, applyOffline, loadSettings, wireScreenSense, loadEnv, aliasLegacyEnv, sttDownload, sttDownloadForTalk, sttStatus, startOllamaInstall, localAiStatus: () => localAiState, reportProblem, openAbout: view => about().open(view), checkForUpdates,
        startupOffline: () => applyOffline(null), tunnels, stopTunnels, setRemoteShare, linkForPairing, dropInstallerChoices, setLog: text => { lastTakeLog = text; },
        setTakeLive, loadUpdater, installUpdate, setUpdateState, setMainWin: (win, shown = false) => { mainWin = win; mainWasShown = shown; }, setLang: lang => { settings.lang = lang; },
@@ -739,7 +748,7 @@ describe("first-run dialogs after the welcome", () => {
     expect(size).toBeGreaterThan(484219808);
     expect(f.outbound).not.toHaveBeenCalled();
     const failure = { name: names[0], percent: 0, loaded: 0, total: size, seconds: null, failed: true, errorKey: "speech.verifyFailed" };
-    f.api.patchSettings({ setupQueue: { items: [{ name: names[0], bytes: size }], next: 0, failure } });
+    f.api.patchSettings({ setupQueue: { items: names.map(name => ({ name, bytes: size / 2 })), next: 0, failure } });
     await f.api.resumeSetup();
     expect(f.ipcHandlers["setup:status"](event)).toEqual(failure);
     expect(await f.ipcHandlers["setup:start"](event, names)).toBe(false);
@@ -748,6 +757,56 @@ describe("first-run dialogs after the welcome", () => {
     await vi.waitFor(() => expect(f.ipcHandlers["setup:status"](event)).toMatchObject({
       name: names[0], failed: true, errorKey: "offline.downloadDisabled",
     }));
+    expect(await f.ipcHandlers["setup:start"](event, ["s1-mini"])).toBe(true);
+    await vi.waitFor(() => expect(f.ipcHandlers["setup:status"](event)).toMatchObject({ name: "s1-mini", failed: true }));
+  });
+
+  it.each([
+    ["nemotron-streaming", "speech"], ["s1-mini", "cleanup"], ["gemma4:e2b", "pull"],
+  ])("stops an active %s and discards subsequent transfers", async (name, id) => {
+    const f = fixture();
+    const frame = { url: f.api.APP_URL };
+    const win = { webContents: { mainFrame: frame, isDestroyed: () => false, send: vi.fn() }, isDestroyed: () => false };
+    const event = { sender: win.webContents, senderFrame: frame };
+    f.api.setMainWin(win);
+    f.api.wireScreenSense();
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const transfer = vi.fn(() => pending);
+    const cancel = vi.fn(finish);
+    f.api.interceptSetupTransfer({ cancel, speech: transfer, cleanup: transfer });
+    if (id === "pull") {
+      f.outbound.mockImplementation((_url: string, options: RequestInit) => {
+        options.signal!.addEventListener("abort", finish);
+        return transfer().then(() => { throw Error("aborted pull"); });
+      });
+    }
+    f.api.patchSettings({ setupQueue: { items: [name, "s1-mini"].map(name => ({ name, bytes: 10 })), checked: true, next: 0 } });
+    const running = f.api.resumeSetup();
+    await vi.waitFor(() => expect(transfer).toHaveBeenCalledOnce());
+    if (id === "pull") await f.ipcHandlers["setup:cancel"](event);
+    else await f.ipcHandlers["models:cancel"](event, id);
+    await running;
+    expect(transfer).toHaveBeenCalledOnce();
+    if (id !== "pull") expect(cancel).toHaveBeenCalledWith(id);
+    expect(f.api.settings().setupQueue).toBeUndefined();
+    expect(f.ipcHandlers["setup:status"](event)).toBeNull();
+  });
+
+  it("stops a queue while its live quote is pending, without starting a transfer", async () => {
+    const f = fixture();
+    const frame = { url: f.api.APP_URL };
+    const win = { webContents: { mainFrame: frame, isDestroyed: () => false, send: vi.fn() }, isDestroyed: () => false };
+    const event = { sender: win.webContents, senderFrame: frame };
+    f.api.setMainWin(win);
+    f.api.wireScreenSense();
+    f.api.patchSettings({ setupQueue: { items: [{ name: "lfm3-vl", bytes: 10 }], next: 0 } });
+    const running = f.api.resumeSetup();
+    await f.ipcHandlers["setup:cancel"](event);
+    await running;
+    expect(f.api.settings().setupQueue).toBeUndefined();
+    expect(f.ipcHandlers["setup:status"](event)).toBeNull();
+    expect(f.outbound).toHaveBeenCalledTimes(1);
   });
 
   it("the welcome answered the speech setup: offerLocalAi asks nothing and returns that answer", async () => {

@@ -22,6 +22,9 @@ describe("SetupPicker", () => {
   it.each(["en", "it", "ru", "ro", "ja"] as const)("localizes setup failures, percentages and realistic remaining time in %s", lang => {
     const state = { name: "s1-mini", loaded: 1000, total: 2000, seconds: 7200, percent: 50 };
     const view = (changes = {}) => plain(renderToStaticMarkup(<SetupProgressView lang={lang} state={{ ...state, ...changes }} />));
+    expect(view()).toContain(t("settings.stop", lang));
+    expect(view({ failed: true, name: "nemotron-streaming" })).toContain(t("catalog.nemotron-streaming", lang));
+    expect(view({ failed: true, name: "ollama-installer" })).not.toContain("ollama-installer");
     expect(view()).toContain(new Intl.NumberFormat(lang, { style: "unit", unit: "hour" }).format(2).replace(/\s+/g, " "));
     expect(view()).toContain(new Intl.NumberFormat(lang, { style: "percent" }).format(.5).replace(/\s+/g, " "));
     expect(view({ seconds: 2348474 })).not.toContain("2348474");

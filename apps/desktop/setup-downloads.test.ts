@@ -14,6 +14,30 @@ const hardware = {
 };
 
 describe("accepted desktop setup", () => {
+  it("ships a positive offline size for every Ollama asset", async () => {
+    const { CATALOG, OLLAMA_DOWNLOADS } = createRequire(import.meta.url)("./localai.js");
+    const names = Object.keys(CATALOG).filter(name => CATALOG[name].ollama);
+    for (const [platform, installerUrl] of Object.entries(OLLAMA_DOWNLOADS)) {
+      // Quote each model independently so shared layers cannot hide a missing pin.
+      for (const name of names) {
+        const items = await quoteSetup([name], { catalog: CATALOG, platform, installerUrl, hasBlob: () => false });
+        expect(items).toHaveLength(2);
+        for (const item of items) expect(item.bytes).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("keeps the copyright in its published spelling", () => {
+    expect(createRequire(import.meta.url)("./package.json").build.copyright).toBe("Copyright © 2026 VoidExploit");
+  });
+
+  it("reports a full disk from either form of Ollama failure", async () => {
+    for (const status of [200, 502]) {
+      await expect(pullModel(Response.json({ error: "write: no space left on device" }, { status }), vi.fn()))
+        .rejects.toMatchObject({ key: "setup.diskFull" });
+    }
+  });
+
   it("quotes the bytes the queue needs, counting shared and already present layers once", async () => {
     const items = await quoteSetup(["nemotron-streaming", "helper", "writer", "s1-mini"], hardware);
     const bytes = 320000000 + sizes.speechBytes + 120000256 + 900000000 + sizes.cleanupBytes;
@@ -71,11 +95,19 @@ describe("accepted desktop setup", () => {
   });
 
   it("waits for a concurrent Settings pull and then finishes the queued pull", async () => {
-    const request = vi.fn().mockResolvedValueOnce(new Response(null, { status: 409 })).mockResolvedValueOnce(new Response("ok"));
+    const request = vi.fn().mockResolvedValueOnce(Response.json({ error: "model_busy" }, { status: 409 })).mockResolvedValueOnce(new Response("ok"));
     const wait = vi.fn();
     const response = await createRequire(import.meta.url)("./setup-downloads.js").waitForPull(request, wait);
     expect(await response.text()).toBe("ok");
     expect(wait).toHaveBeenCalledOnce();
+  });
+
+  it("reports an unrelated conflict without waiting for a Settings pull", async () => {
+    const request = vi.fn(() => Response.json({ error: "conflict" }, { status: 409 }));
+    const wait = vi.fn();
+    const response = await createRequire(import.meta.url)("./setup-downloads.js").waitForPull(request, wait);
+    expect(wait).not.toHaveBeenCalled();
+    await expect(pullModel(response, vi.fn())).rejects.toMatchObject({ key: "setup.pullConflict" });
   });
 
   it("uses received layer counts and requires the final success record", async () => {

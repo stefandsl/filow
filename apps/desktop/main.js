@@ -645,8 +645,11 @@ function wireScreenSense() {
   wireStt();
   wireModels();
   appHandle("setup:status", event => event.sender === mainWin?.webContents ? setupProgress : null);
+  appHandle("setup:cancel", event => {
+    if (event.sender === mainWin?.webContents) cancelSetup();
+  });
   appHandle("setup:retry", event => {
-    if (event.sender === mainWin?.webContents && settings.setupQueue) void resumeSetup(true);
+    if (event.sender === mainWin?.webContents && settings.setupQueue && !preparingSetup) void resumeSetup(true);
   });
   appHandle("setup:quote", async (event, names) => {
     if (event.sender !== mainWin?.webContents || !validSetupNames(names)) throw Error("Denied");
@@ -658,10 +661,16 @@ function wireScreenSense() {
   });
   appHandle("setup:start", async (event, names) => {
     if (event.sender !== mainWin?.webContents || !validSetupNames(names)) throw Error("Denied");
-    if (settings.setupQueue || preparingSetup) return false;
+    if (setupController || preparingSetup) return false;
+    const previous = settings.setupQueue;
+    if (previous) {
+      const selected = previous.names || previous.items.map(item => item.name).filter(name => name !== "ollama-installer");
+      if (!previous.failure || (selected.length === names.length && names.every(name => selected.includes(name)))) return false;
+    }
     preparingSetup = true;
     try {
       const items = await setupItems(names);
+      if (settings.setupQueue !== previous) return false;
       settings.setupQueue = { items, next: 0 };
       saveSettings();
       void resumeSetup();
@@ -1844,14 +1853,14 @@ function showSetupProgress(state) {
   setupProgress = state;
   if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("setup:progress", state);
 }
-let setupProgress = null, setupRunning = false, preparingSetup = false;
+let setupProgress = null, setupController = null, preparingSetup = false;
 
 function validSetupNames(names) {
   return Array.isArray(names) && names.length > 0 && names.every(n => typeof n === "string" &&
     (n === CLEANUP_MODEL || n === "nemotron-streaming" || Object.hasOwn(localAi.CATALOG, n) && localAi.CATALOG[n].ollama));
 }
 
-async function setupItems(names, running, live = false) {
+async function setupItems(names, running, live = false, signal) {
   const catalog = localAi.CATALOG;
   const needsRuntime = names.some(n => catalog[n]?.ollama);
   const modelsDir = process.env.OLLAMA_MODELS || path.join(os.homedir(), ".ollama", "models");
@@ -1860,7 +1869,7 @@ async function setupItems(names, running, live = false) {
     catalog, speechBytes: sttStatus().downloadBytes, cleanupBytes: require("./s1-runtime").MODEL.bytes,
     installerUrl: needsInstaller && localAi.OLLAMA_DOWNLOADS[process.platform],
     platform: process.platform,
-    request: live ? (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(12000) }) : null,
+    request: live ? (url, options) => fetch(url, { ...options, signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]) }) : null,
     hasBlob: (digest, size) => {
       try { return fs.statSync(path.join(modelsDir, "blobs", digest.replace(":", "-"))).size === size; }
       catch { return false; }
@@ -1868,31 +1877,48 @@ async function setupItems(names, running, live = false) {
   });
 }
 
-async function transferSetupItem(item, progress) {
+function cancelSetup() {
+  if (!settings.setupQueue) return;
+  setupController?.abort();
+  const id = activeTransfer?.downloadId;
+  delete settings.setupQueue;
+  showSetupProgress(null);
+  saveSettings();
+  if (id) models().cancel(id);
+}
+
+async function transferSetupItem(item, progress, signal) {
+  signal.throwIfAborted();
   if (offline) throw Object.assign(Error("offline"), { key: "offline.downloadDisabled" });
   activeTransfer = { name: item.name, progress };
   if (item.name === "nemotron-streaming") {
     if (sttStatus().model === "ready") return;
+    activeTransfer.downloadId = "speech";
     await sttDownload().catch(error => { throw Object.assign(error, { key: sttJob?.errorKey || "speech.downloadFailed" }); });
     if (sttStatus().model !== "ready") throw Object.assign(Error("speech download interrupted"), { key: sttJob?.errorKey || "speech.downloadFailed" });
   } else if (item.name === CLEANUP_MODEL) {
+    activeTransfer.downloadId = "cleanup";
     if (!await s1Runtime().fetchModel()) throw Error("cleanup download interrupted");
     delete settings.cleanupModelWanted;
   } else {
     if (item.name !== "ollama-installer" && !(Object.hasOwn(localAi.CATALOG, item.name) && localAi.CATALOG[item.name].ollama)) throw Error("Invalid setup item");
+    activeTransfer.downloadId = "ollama-installer";
     await startOllamaInstall({ resume: true });
+    activeTransfer.downloadId = null;
+    signal.throwIfAborted();
     if (localAiState.state !== "ready") {
       const { state, code, command } = localAiState;
       throw Object.assign(Error("Ollama unavailable"), { runtime: { state, code, command } });
     }
     if (item.name === "ollama-installer") return;
     const response = await setupDownloads.waitForPull(async () => {
+      signal.throwIfAborted();
       if (offline) throw Object.assign(Error("offline"), { key: "offline.downloadDisabled" });
       const secret = process.env.ACCESS_PASSWORD;
       const token = secret && require("./vendor/setup-auth").mintEngineToken(secret, "desktop-setup", 60000);
       return fetch(APP_URL + "/api/local/pull", {
         method: "POST", headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
-        body: JSON.stringify({ name: item.name }), redirect: "error",
+        body: JSON.stringify({ name: item.name }), signal, redirect: "error",
       });
     });
     await setupDownloads.pullModel(response, progress, item.missing);
@@ -1901,13 +1927,15 @@ async function transferSetupItem(item, progress) {
 
 async function resumeSetup(retry = false) {
   const queue = settings.setupQueue;
-  if (setupRunning || !queue) return;
+  if (setupController || !queue) return;
   if (queue.failure && !retry) { showSetupProgress(queue.failure); return; }
   delete queue.failure;
-  setupRunning = true;
+  setupController = new AbortController();
+  const { signal } = setupController;
   try {
     if (!queue.items) {
       queue.items = await setupItems(queue.names);
+      signal.throwIfAborted();
       delete queue.names;
       saveSettings();
     }
@@ -1917,20 +1945,25 @@ async function resumeSetup(retry = false) {
       showSetupProgress({ name: queue.items[0]?.name, percent: 0, loaded: 0, total: setupDownloads.totalBytes(queue.items), seconds: null });
       try {
         const names = queue.items.map(item => item.name).filter(name => name !== "ollama-installer");
-        queue.items = await setupItems(names, !queue.items.some(item => item.name === "ollama-installer"), true);
+        queue.items = await setupItems(names, !queue.items.some(item => item.name === "ollama-installer"), true, signal);
         queue.checked = true;
       } catch { /* The transfer reports its own result. */ }
     }
-    await setupDownloads.runQueue(queue, transferSetupItem, () => saveSettings(), showSetupProgress);
+    signal.throwIfAborted();
+    await setupDownloads.runQueue(queue, async (item, progress) => {
+      await transferSetupItem(item, bytes => { if (!signal.aborted) progress(bytes); }, signal);
+      signal.throwIfAborted();
+    }, () => saveSettings(), showSetupProgress);
     delete settings.setupQueue;
     saveSettings();
   } catch (error) {
+    if (signal.aborted || quitting) return;
     queue.failure = { name: queue.names?.[0] || queue.items?.[queue.next]?.name, loaded: 0, percent: 0, total: 0, seconds: null, ...setupProgress,
       failed: true, errorKey: error.key || "setup.itemFailed", runtime: error.runtime };
     showSetupProgress(queue.failure);
     saveSettings();
     logLine(`setup download stopped: ${error.message}`);
-  } finally { activeTransfer = null; setupRunning = false; }
+  } finally { activeTransfer = null; setupController = null; }
 }
 function sttBroadcast(channel, payload) {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload);
@@ -2072,7 +2105,13 @@ function wireModels() {
   appHandle("models:status", () => models().status());
   // Settings > Advanced changes where tasks run only with this (apps/web/lib/modelRoles/desktopAuth.ts)
   appHandle("desktop:token", () => desktopToken());
-  appHandle("models:cancel", (_e, id) => models().cancel(String(id)));
+  appHandle("models:cancel", (_e, id) => {
+    if (activeTransfer?.downloadId && activeTransfer.downloadId === id) {
+      cancelSetup();
+      return { ok: true, stopped: true };
+    }
+    return models().cancel(String(id));
+  });
   appHandle("models:delete", (_e, id) => models().remove(String(id)));
 }
 

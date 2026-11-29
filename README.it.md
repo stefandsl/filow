@@ -288,7 +288,7 @@ Il programma di installazione di Windows mostra la licenza e la cartella di inst
 
 #### AI locale scelta in base all'hardware
 
-La guida di benvenuto consiglia una configurazione in base a RAM, grafica e spazio libero. Controlla la dimensione del download e il modello opzionale per la dettatura in inglese, poi scegli **Scarica e continua**. Filow scarica i file in sequenza mentre usi la finestra principale. La barra mostra la percentuale complessiva, la quantità di dati trasferiti e il tempo residuo stimato. Se un trasferimento si interrompe, scegli **Riprova**. Filow ricorda i download completati anche dopo il riavvio. Su macOS Filow estrae Ollama.app in `~/Applications`.
+La guida di benvenuto consiglia una configurazione in base a RAM, grafica e spazio libero. Controlla la dimensione del download e il modello opzionale per la dettatura in inglese, poi scegli **Scarica e continua**. Filow scarica i file in sequenza mentre usi la finestra principale. La barra mostra la percentuale complessiva, la quantità di dati trasferiti e il tempo residuo stimato. Scegli **Ferma** per annullare il download corrente e svuotare la coda. Se un trasferimento si interrompe, scegli **Riprova**. Filow ricorda i download completati anche dopo il riavvio. Su macOS Filow estrae Ollama.app in `~/Applications`.
 
 Il totale include il programma di installazione di Ollama su Windows o macOS quando serve. Su Linux, se la configurazione richiede Ollama, usa il comando nelle impostazioni dei modelli locali.
 

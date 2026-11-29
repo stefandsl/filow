@@ -423,3 +423,9 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R468 (2026-11-29, X-19-6): Use the same byte quote for the active tier in Settings and onboarding, including optional cleanup and the runtime installer. Check all tiers and toggle cleanup.
 - R469 (2026-11-29, X-19-6): Exercise first-page startup with Windows integration available. Check native dialog counts without a key, add-in registration or firewall rule after the welcome.
 - R470 (2026-11-29, X-19-6): Keep both branches’ checks and assign unique review rule numbers when rebasing concurrent fixes. Check the combined welcome bundle and the appended rule sequence.
+- R471 (2026-11-29, X-19-6): Preserve upstream review text and publish the intended Unicode copyright. Check the upstream file prefix byte for byte and the copyright in desktop metadata.
+- R472 (2026-11-29, X-19-6): A user stop cancels the active setup transfer and discards the saved queue. Check Stop during the quote and the transfer, including the individual model control, and verify no failure or next download.
+- R473 (2026-11-29, X-19-6): Pin an offline size for every supported installer and Ollama catalogue entry. Check each model independently on each installer platform without network access.
+- R474 (2026-11-29, X-19-6): Localize setup item names and diagnose disk exhaustion from streamed and HTTP pull errors. Check both error paths and render the affected item in five languages.
+- R475 (2026-11-29, X-19-6): Start the selected models when the tier changes after a failure. Check both a repeated selection and a changed selection against a saved failed queue.
+- R476 (2026-11-29, X-19-6): Include the global setup progress subscription and its snapshot getter in the Home preload inventory. Check the real preload subscriptions against main-process sends after rebase.
