@@ -93,7 +93,9 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 
 ### List and Dashboard
 
-**Layout choice remains owner decision pending.** The reference opens in List, Glass light, with Tactile controls. Choose Dashboard under Layout to compare the same seven capabilities. Its design controls sit below the cards. Theme and language stay in the top bar. Both layouts support Frost light and dark, Onyx and the earlier palettes.
+**Design decision, 29 November 2026.** Both layouts use Glass Gold with Flat components. The prototype opens in List. The product launch default remains open. Recommend List for first launch because it puts the first guide and its action beside the seven familiar Welcome entries, even on a fresh profile. Dashboard gives returning users direct access to recent work, tasks and device status.
+
+Layout, Scheme and Components stay together in the header in both views. Theme and language buttons name their destination. Earlier schemes live under Other schemes. Dashboard aligns each name, promise, state and Open action across the seven rows. Hairlines separate the rows. At 1280 × 720 the three smaller cards show their actions together.
 
 | Home card | State and ownership in the app | Action and empty state |
 |---|---|---|
@@ -103,7 +105,7 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 | Today | Return a read-only count from the desktop daily store, scoped to the local calendar date, where `due` matches today and `done` is false. Refresh on task change, focus and local midnight. The task page already reads these fields through `DailyView`. | View tasks opens the existing Day-by-day page. Zero shows “All done for today”. An unavailable store shows an unavailable state. Opening Home must not create a daily capture session. |
 | Tip | Use the localized Talking points guide, its three steps and its existing player state. No model call or activity history is needed. | Play guide opens the same preview and starts its clip. Keep subtitles and keyboard controls available. |
 
-The greeting uses the device's local hour, with morning before noon, afternoon before 18:00 and evening thereafter. The prototype labels the illustrative script, count, device readings and row states as sample data. Destination dialogs illustrate where actions lead. Prompter, Whiteboard, Day-by-day and Settings in the top bar use the destinations in §2. Help remains available beside the layout controls.
+The greeting uses the device's local hour, with morning before noon, afternoon before 18:00 and evening thereafter. The prototype labels the illustrative script, count, device readings and row states as sample data. Destination dialogs illustrate where actions lead. Prompter, Whiteboard, Day-by-day and Settings in the top bar use the destinations in §2. Help remains available below the Dashboard cards.
 
 | Decision factor | List | Dashboard |
 |---|---|---|
@@ -111,11 +113,33 @@ The greeting uses the device's local hour, with morning before noon, afternoon b
 | Clicks from Home to start a ready take | Two with Talking points selected. Open the prompter, then choose Start. Selecting another row first adds one. | Two via the row's Open or the Prompter tab, then Start. Resume also opens the prompter idle. |
 | Density | Two main panels and a component demonstration strip. One capability's status and steps at a time. | Five cards, seven row states and five navigation destinations. Below 900 CSS pixels the cards stack and reaching Today or Tip requires more scrolling. |
 
-Frost uses a cool grey-blue backdrop (#EDF1F6 to #D3DFE8), near-white cards and #375FBF for the active navigation pill. Frost dark runs from #202C40 to #12151C with #222B39 surfaces and #A8C2FF active ink or fill. Onyx inherits its graphite surfaces and selected accent. Dashboard card surfaces use 84% opacity and an 8 px blur. The guide uses 94%. Reduced transparency flattens these surfaces. The mic arc and job ring carry textual readings. Sample status, device and task labels are localized in the prototype.
+Frost uses a cool grey-blue backdrop (#EDF1F6 to #D3DFE8), near-white cards and #375FBF for the active navigation pill. Frost dark runs from #202C40 to #12151C with #222B39 surfaces and #A8C2FF active ink or fill. Onyx inherits its graphite surfaces and selected accent. Archived Dashboard card surfaces use 84% opacity and an 8 px blur. The guide uses 94%. Reduced transparency flattens these surfaces. The mic arc and job ring carry textual readings. Sample status, device and task labels are localized in the prototype.
 
-### Palette candidates
+### Glass Gold
 
-**Palette choice: owner decision pending.** The prototype opens in Glass light with Tactile components. The Flat setting retains the earlier palette comparison. Onyx adds a graphite dark option. Glass and Royal share the two-panel layout and have matching dark themes. Club, Estate and Library remain available in the selector.
+Use the Filow action token `--accent: #FFB600` with `--on-accent: #111111` from `apps/web/app/theme-tokens.css`. Reserve the solid fill for one primary action per panel. Play guide and other secondary actions use ink and an outline. Hover deepens the fill to #EFAC00 and press to #DC9900. Use a #FFF0C8 selection tint in light, #463D29 in dark, with a gold leading bar. Keep body copy in ink. On light, bronze #745000 supplies the selected icon and completed check. Dark surfaces support gold icons or text.
+
+The light ground grades from #E8F0F3 to #C9D8DF with translucent #F7FBFC panels. Dark grades from #30404C to #152431 with #20313F panels. Keep the broad soft shadows, quiet hairlines, serif tagline and titles, and system sans body. The gradient carries through the tinted panels without a live blur. Give functional gold marks a #604810 edge or track. Pair Ready with a dot, Downloading with a ring and numeric progress, and Needs setup with a hollow neutral marker. Use warm grey for status labels (#63594F light, #D4C8BB dark) and reserve red (#A43532 light, #FFB4AA dark) for errors.
+
+Measured WCAG relative luminance ratios, rounded to two decimals. The illustration sheet was sampled from each rendered theme (#F0F6F8 and #273845). Other pairs use the opaque foreground and adjacent token colors.
+
+| Gold use and contrast pair | Light | Dark |
+|---|---:|---:|
+| Primary ink on gold, resting / hover / pressed | 10.74 / 9.51 / 7.73 | 10.74 / 9.51 / 7.73 |
+| Selected label ink on selection tint | 13.95 | 9.87 |
+| Selected capability icon on tint, bronze / gold respectively | 6.42 | 6.09 |
+| Completed check on illustration sheet, bronze / gold respectively | 6.66 | 6.87 |
+| Gold focus ring against its outer edge | 4.91 | 4.91 |
+| Gold progress ring, mic arc and slider fill against track | 4.91 | 4.91 |
+| Gold Ready dot and Downloading segment against rim | 4.91 | 4.91 |
+| Gold leading bar against edge / directly against selection tint | 4.91 / 1.55 | 4.91 / 6.09 |
+| Decorative gold rule against illustration sheet | 1.61 | 6.87 |
+
+The dark edge makes the bar and state indicators legible on light tints. The thin illustration rule carries no state. Gold-bearing text and icons reach at least 6.09:1 on the tested pairs.
+
+### Archived palette candidates
+
+The switcher preserves the earlier studies. Their original tokens and measurements follow.
 
 | Scheme | Gradient start / end | Solid surface | Selected row | Ink / muted | Primary / on primary | Accent | Setup | Control edge |
 |---|---|---|---|---|---|---|---|---|
@@ -198,7 +222,22 @@ Implement WCAG 1.4.13: keep the preview across the gap and while pointer or focu
 
 ## 7. Baseline and performance budget
 
-### Prototype hover timing
+### Glass Gold hover timing
+
+The earlier Glass light run recorded a single 166.7 ms interval. On the same headless Chromium build, DevTools LayerTree reported three backdrop-filter layers in the earlier List and zero in Glass Gold. Neither view loaded an image resource. Both draw the logo and previews inline. A replay of the earlier design peaked at 16.9 ms with blur enabled and 16.9 ms with blur disabled. Backdrop compositing was present and removable. The historical frame has no trace to establish its exact cause.
+
+On Glass Gold the panels tint a static gradient directly. Hover updates the guide and selection without rebuilding header controls or Dashboard copy. At 1280 × 720, move the pointer over all seven capability rows twice, dwell 270 ms per row and record successive requestAnimationFrame timestamps from before the first move through the last dwell.
+
+| Layout and theme | Intervals | Median ms | p95 ms | Maximum ms |
+|---|---:|---:|---:|---:|
+| List light | 243 | 16.7 | 16.8 | 16.9 |
+| List dark | 242 | 16.7 | 16.8 | 16.9 |
+| Dashboard light | 242 | 16.7 | 16.8 | 16.8 |
+| Dashboard dark | 241 | 16.7 | 16.8 | 16.8 |
+
+In the English 1280 × 720 Dashboard, the bottom actions ended at 644 CSS px in the resting view. Every capability preview kept the actions within 711 px in English and 692 px in Italian. Playwright found matching x coordinates for the four columns across all seven rows. The two themes passed the sampled axe WCAG A/AA checks in both layouts. Packaged two-core timing and physical display latency remain open.
+
+### Archived prototype hover timing
 
 On Windows, headless Chromium 156.0.8078.4 at 1280 × 720, use Playwright to move the mouse across all seven rows in order three times. Hold each hover for 430 ms to include the 200 ms intent and 180 ms transition. Verify the detail title after each move. Collect consecutive `requestAnimationFrame` timestamp differences throughout each sweep with all three backdrop filters active. Report nearest-rank p95 and frames divided by elapsed seconds.
 
@@ -209,7 +248,7 @@ On Windows, headless Chromium 156.0.8078.4 at 1280 × 720, use Playwright to mov
 | Royal light | 577 | 16.7 | 16.8 | 16.9 | 59.94 |
 | Royal dark | 573 | 16.7 | 16.8 | 17.0 | 59.94 |
 
-The first Glass light sweep averaged 59.94 fps at 12 px blur. The final candidate uses 8 px across both palettes. The host still measured slightly below 60 fps, including one 34.6 ms Glass light interval. Physical display presentation and two-core packaged performance remain open.
+The first Glass light sweep averaged 59.94 fps at 12 px blur. The archived Glass and Royal candidates use 8 px. The host still measured slightly below 60 fps, including one 34.6 ms Glass light interval. Physical display presentation and two-core packaged performance remain open.
 
 ### Tactile hover and press timing
 
