@@ -93,7 +93,7 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 
 ### Palette candidates
 
-**Palette choice: owner decision pending.** The prototype opens in Glass light. Glass and Royal share the two-panel layout and have matching dark themes. Club, Estate and Library remain available in the selector.
+**Palette choice: owner decision pending.** The prototype opens in Glass light with Tactile components. The Flat setting retains the earlier palette comparison. Onyx adds a graphite dark option. Glass and Royal share the two-panel layout and have matching dark themes. Club, Estate and Library remain available in the selector.
 
 | Scheme | Gradient start / end | Solid surface | Selected row | Ink / muted | Primary / on primary | Accent | Setup | Control edge |
 |---|---|---|---|---|---|---|---|---|
@@ -104,7 +104,7 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 
 Glass and Royal use a 125-degree sRGB gradient. Mix the solid surface with transparency at 60% opacity for navigation, 86% for the article and 68% for the header. Blur the backdrop by 8 px. The preview card is opaque (46% gradient start mixed with surface). Under `@supports not (backdrop-filter: blur(1px))`, reduced transparency or forced colors, all three frosted elements use the solid surface. Both media preferences disable filtering. Forced colors also delegates colors to the system and outlines the selected row.
 
-Use the local body stack `system-ui, "Segoe UI Variable", "SF Pro Text", sans-serif` and `ui-serif, Georgia, Cambria, serif` for the tagline and card title. The 152 × 56 px inline wordmark comes from `brand/svg/filow-wordmark-currentcolor.svg`. The Glass light comparison screenshot substitutes plain 700-weight system text in the same 56 px line box. Space the layout in 8 px increments, with 48 px rows, 16 px panel corners, 12 px preview corners and 8 px selection corners. Use one soft shadow for each elevation (panels 0/8/24 at 14% and preview 0/4/12 at 12%). Animate the selection fill and leading edge over 180 ms after the 200 ms hover intent. With reduced motion both settle immediately.
+Use the local body stack `system-ui, "Segoe UI Variable", "SF Pro Text", sans-serif` and `ui-serif, Georgia, Cambria, serif` for the tagline and card title. The 152 × 56 px inline wordmark comes from `brand/svg/filow-wordmark-currentcolor.svg`. The Glass light comparison screenshot substitutes plain 700-weight system text in the same 56 px line box. Space the layout in 8 px increments, with 48 px rows, 16 px panel corners, 12 px preview corners and 8 px selection corners. Use one soft shadow for each elevation (panels 0/8/24 at 14% and preview 0/4/12 at 12%). Update ink and fill together after the 200 ms hover intent. Ease the selection shadow over 180 ms. With reduced motion both settle immediately.
 
 #### Earlier comparison palettes
 
@@ -143,6 +143,31 @@ For Club, Estate and Library, ratios use WCAG sRGB relative luminance from the r
 
 Ink includes headings, controls and row names on surface or selection, and the reversed caption (ground on ink). Muted copy and ready status use surface. Setup status uses alert on surface. Buttons and completed checks use surface on primary. Accent covers step numbers, icons, the selected-row edge, the sheet rule and the offset focus ring against ground, surface and selection. Neutral control edges use border against ground and surface. The primary fill itself has the primary/surface boundary ratio.
 
+### Tactile component tokens
+
+Component style and palette are independent. Glass light uses the cool grey surface `#EFF2F5` over `#E9EEF3` to `#D2DBE4`. Onyx uses ground `#17181B`, raised surface `#202226`, ink `#EEEDEB` and muted ink `#BEC0C4`. Onyx fixes the theme to dark and restores the previous theme on exit. Glass offers Blue and Ember (Ember is `#AC381C` in light and `#FFA184` in dark). Onyx offers Ember `#FF976E` and Violet `#C0A4FF`. The prototype remembers each accent during the visit.
+
+| Token | Construction |
+|---|---|
+| Edge | Solid 1 px line, 75% scheme border mixed with 25% text in sRGB. Use the scheme accent on a selected edge. |
+| Raised | Light at (-2, -2), blur 5 px. Shade at (+2, +3), blur 6 px. Inset 1 px light top edge. Light mode mixes 16% surface with white for the highlight and uses the border at 44% opacity for shade. |
+| Pressed | Inset (+1, +2), blur 4 px in shade, and inset (-1, -1), blur 2 px in light. Translate a pressed button by 1 px. |
+| Dark relief | Use the same offsets. Mix 93% surface with white for the highlight and black at 38% opacity for shade. |
+| Shape and type | Panel radius 28 px, preview 15 px, pills 24 to 40 px, round player and slider thumbs. Instrument labels are 10 to 12 px uppercase with letter spacing of 0.11 to 0.15 em. Numeric readings use tabular figures. |
+| State | Reserve accent for selection, focus, on-state and measured progress. Keep idle glyphs, headings, dividers and shadows neutral. |
+
+| Component | Interaction and states |
+|---|---|
+| Capability and utility rows | The previewed row raises, with a leading mark and accented icon. Hover waits 200 ms. Focus previews immediately. Click or tap pins and focuses the instructions. Escape restores the pinned preview. |
+| Primary, secondary and icon buttons | Solid ink identifies the primary action. Secondary and circular player controls use the surface fill. Hover strengthens the edge, press insets the face, and keyboard focus draws a 3 px offset ring. Disabled buttons use muted ink and a dashed edge. |
+| Palette, theme and language | Three adjoining segments. Each has its own hit area. Native selects expose component style and the available accent choices. The disabled theme segment identifies dark-only Onyx. |
+| Status chip | Ready and Needs setup pair text with distinct marks. The chip is a readout. |
+| Guide | The circular button and detail action operate one player. The thin arc follows its three beats. Scrubbing pauses and selects a beat. Completion holds the final frame until replay. |
+| Microphone and download | The microphone arc has 17 ticks and a numeric dB readout. Gain drives the simulated level. The download fixture displays 68% and 24 seconds remaining. Bind the product readout to the job contract in §9. |
+| Switch and slider | The caption switch exposes its checked state and moves the thumb. Gain and scrub use native range keyboard input and a 40 px tall hit area around the thin track. The gain percentage and meter update together. |
+
+Reduced motion removes transitions. Forced colors removes elevation and restores system control boundaries. On the 1280 × 720 Chromium prototype, all visible buttons, selects and ranges met 40 × 40 CSS px. Across 28 style, scheme and accent combinations the lowest sampled control edge was **3.27:1** (Flat, Club light) and **4.27:1** within Tactile (Glass dark). These lower bounds use resolved edge and accent colors against surface, current-row fill and the composited panel endpoints. The lowest body, muted or status text ratio on the sampled panel grounds was **5.64:1**. Axe returned zero A/AA violations across those combinations.
+
 ### Applying the chosen palette
 
 A separate app-wide slice can transfer the approved light/dark pair into `apps/web/app/theme-tokens.css`. Map ground, surface, selection, ink, muted ink, alert and border to `--bg`, `--surface`, `--row-current`, `--text`, `--muted`, `--warn` and `--border`. Alias `--panel` and `--sidebar` to surface, and `--surface-2`, `--panel-2` and `--control-hover` to selection. Map primary to `--action-background` and the corresponding on-primary ink to `--action-foreground`. Use the scheme accent for selected edges and `--accent-ring`. Preserve the distinct brand gold in Glass. Audit existing accent-filled controls and their `--on-accent` before switching them. Add `--display` for headings and keep `--font` for body text. Exercise semantic success/error states, focus rings and existing accent/gradient consumers on each app surface before rollout. The candidate selector belongs to the comparison prototype.
@@ -163,6 +188,23 @@ On Windows, headless Chromium 156.0.8078.4 at 1280 × 720, use Playwright to mov
 | Royal dark | 573 | 16.7 | 16.8 | 17.0 | 59.94 |
 
 The first Glass light sweep averaged 59.94 fps at 12 px blur. The final candidate uses 8 px across both palettes. The host still measured slightly below 60 fps, including one 34.6 ms Glass light interval. Physical display presentation and two-core packaged performance remain open.
+
+### Tactile hover and press timing
+
+Headless Chromium 156.0.8078.4, Windows, 1280 × 720. Sample consecutive `requestAnimationFrame` timestamps while Playwright moves through the seven capability rows twice (270 ms dwell), then during 14 caption switch presses (90 ms down and 90 ms released). The intervals include input, rendering and host scheduling.
+
+| Palette | Interaction | Frames | Median ms | p95 ms | Max ms |
+|---|---|---:|---:|---:|---:|
+| Glass light | hover | 233 | 16.7 | 16.8 | 166.7 |
+| Glass light | press | 181 | 16.7 | 16.9 | 17.1 |
+| Glass dark | hover | 244 | 16.7 | 16.9 | 17.1 |
+| Glass dark | press | 181 | 16.7 | 16.9 | 17.7 |
+| Royal light | hover | 243 | 16.7 | 16.9 | 17.1 |
+| Royal light | press | 178 | 16.7 | 16.9 | 17.0 |
+| Onyx dark | hover | 246 | 16.7 | 16.9 | 18.4 |
+| Onyx dark | press | 181 | 16.7 | 16.8 | 17.0 |
+
+The slowest sampled interval was 166.7 ms in the Glass light hover run. These figures describe browser frame cadence on this host. Native input-to-display latency and the packaged two-core budget still require measurement.
 
 ### Desktop measurement
 
