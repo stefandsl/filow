@@ -1,14 +1,72 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Filow | Home</title>
 <style>
-*{box-sizing:border-box}body{--bg:#f6f5ef;--surface:#fffefa;--ink:#20231f;--muted:#596056;--line:#c9cdc1;--active:#e4eadb;--accent:#38563b;--focus:#2b7047;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif}body.dark{--bg:#171b18;--surface:#222722;--ink:#f1f2e9;--muted:#b4bdb0;--line:#454c43;--active:#324035;--accent:#c0d7ac;--focus:#b9e1a3;color-scheme:dark}
-button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:3px}header{border-bottom:1px solid var(--line);background:var(--surface)}.bar,main{max-width:1380px;margin:auto;padding-inline:clamp(20px,5vw,76px)}.bar{height:64px;display:flex;align-items:center;gap:16px}.brand svg{width:83px;height:32px;display:block}.crumb{border-left:1px solid var(--line);padding-left:16px;font-weight:600}.bar button,.secondary{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:600}.bar button:first-of-type{margin-left:auto}main{display:grid;grid-template-columns:minmax(270px,.75fr) minmax(380px,1.25fr);gap:clamp(24px,5vw,86px);padding-block:clamp(20px,4vh,54px)}h1,h2,h3,p{margin:0}h1,h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.047em;line-height:1.02}h1{font-size:clamp(36px,3.9vw,64px);margin-bottom:22px}h1 span{display:block;color:var(--accent)}.list{display:grid;gap:2px}.row{display:flex;align-items:center;gap:13px;min-height:42px;background:transparent;border:0;border-radius:8px;padding:7px 12px;text-align:start;font-weight:600;width:100%}.row[aria-pressed=true]{background:var(--active);color:var(--accent)}.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}.arrow{margin-left:auto;color:var(--muted)}.utility{display:flex;border-top:1px solid var(--line);margin-top:13px;padding-top:9px}.utility .row{width:auto;font-size:14px}.utility .arrow{display:none}
-article{align-self:start;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}.art{position:relative;isolation:isolate;background:#eac87e;color:#283328;min-height:180px;height:clamp(180px,28vh,310px);display:grid;place-items:center;overflow:hidden;background-image:radial-gradient(#966f3840 .9px,transparent 1px);background-size:10px 10px}.art:before,.art:after{content:"";position:absolute;z-index:-1;width:340px;aspect-ratio:1;border:1px solid #a17543;border-radius:50%;left:-220px;top:24%;box-shadow:0 0 0 14px #eac87e,0 0 0 15px #bc965d,0 0 0 29px #eac87e,0 0 0 30px #bc965d,0 0 0 44px #eac87e,0 0 0 45px #bc965d}.art:after{left:auto;right:-245px;top:-100%}.sheet{width:min(74%,390px);background:#fffaf0;color:#283328;border:1px solid #9f8a63;border-radius:12px;padding:14px 20px;box-shadow:5px 6px 0 #c9ab73}.sheethead{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}.rule{height:1px;background:#d4c9b2;margin:8px 0}.point{display:flex;gap:10px;align-items:center;font-size:14px;padding:2px}.check{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid #808475;border-radius:50%;line-height:1}.done .check{background:#38563b;color:white}.details{padding:clamp(18px,2.4vw,36px)}h2{font-size:clamp(32px,3.5vw,56px)}.promise{color:var(--muted);margin:6px 0 18px}ol{padding-left:24px;margin:10px 0 19px}li{padding:3px 0 3px 4px}li::marker{color:var(--accent);font-weight:700}.primary{border:0;background:var(--ink);color:var(--surface);border-radius:8px;padding:10px 16px;font-weight:600}.actions{display:flex;flex-wrap:wrap;gap:8px}.status{font-size:13px;font-weight:650;color:var(--accent);margin-bottom:6px}.utility,.bar,.details{position:relative}dialog{max-width:min(420px,90vw);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:24px}dialog::backdrop{background:#12171280}dialog p{margin:14px 0}.caption{position:absolute;bottom:4px;padding:2px 8px;background:#242d24;color:white;border-radius:4px;font-size:13px}.caption:empty{display:none}[hidden]{display:none!important}#detail:focus{outline:3px solid var(--focus);outline-offset:3px}
+:root {
+  /* Fixed rem scale, ratio 1.16. Point sizes are separately protected. */
+  --type-xs: 0.7004rem;
+  --type-sm: 0.8125rem;
+  --type-base: 0.9425rem;
+  --type-md: 1.0933rem;
+  --type-lg: 1.2682rem;
+  --type-xl: 1.4711rem;
+  --type-2xl: 1.7065rem;
+  --type-3xl: 1.9795rem;
+  --type-4xl: 2.2962rem;
+  --type-5xl: 2.6636rem;
+  --type-6xl: 3.0898rem;
+  --bg: #121212;
+  --surface: #1a1a1a;
+  --surface-2: #222222;
+  --sidebar: #1a1a1a;
+  --row-current: #222222;
+  --border: #2c2c2c;
+  --text: #f3f3f1;
+  --muted: #a3a3a3;
+  --accent: #ffb600;
+  --on-accent: #111111;
+  --panel: var(--surface);
+  --panel-2: var(--surface-2);
+  --action-background: var(--accent);
+  --action-foreground: var(--on-accent);
+  --accent-ring: #ffb600;
+  --accent-2: #ff6500;
+  --gold: #ffe000;
+  --brand-gradient: linear-gradient(135deg, #ffe000 0%, #ffb600 48%, #ff6500 100%);
+  --ok: #4ad67a;
+  --warn: #ffa6a6;
+  --control-hover: #2c2c2c;
+  --radius: 10px;
+  --radius-badge: 8px;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef1f5;
+  --sidebar: #eef1f5;
+  --row-current: #fff8e1;
+  --border: #e2e5ea;
+  --text: #111318;
+  --muted: #5c6270;
+  --accent: #ffb600;
+  --on-accent: #111111;
+  --ok: #14562b;
+  --warn: #87281e;
+  --control-hover: #e2e5ea;
+}
+
+:root { color-scheme:dark; --ring:var(--accent-ring); --art-ground:color-mix(in srgb,var(--accent) 12%,var(--panel)); }
+:root[data-theme="light"] { color-scheme:light; --ring:color-mix(in srgb,var(--accent-ring) 45%,black); }
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:var(--type-base)/1.5 var(--font)}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,summary:focus-visible{outline:3px solid var(--ring);outline-offset:3px}header{border-bottom:1px solid var(--border);background:var(--surface)}.bar,main{max-width:1380px;margin:auto;padding-inline:clamp(20px,5vw,76px)}.bar{min-height:64px;flex-wrap:wrap;display:flex;align-items:center;gap:16px}.brand svg{width:144px;height:auto;margin-bottom:18px;display:block}.crumb{font-weight:600}.bar button,.secondary{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-badge);padding:8px 14px;font-weight:600}.bar button:first-of-type{margin-left:auto}main{display:grid;grid-template-columns:minmax(270px,.75fr) minmax(380px,1.25fr);gap:clamp(24px,5vw,86px);padding-block:clamp(20px,4vh,54px)}h1,h2,h3,p{margin:0}h1,h2{font-family:var(--font);font-weight:650;letter-spacing:-.047em;line-height:1.02}h1{font-size:var(--type-3xl);margin-bottom:22px}h1 span{display:block;color:var(--text)}.list{display:grid;gap:2px}.row{display:flex;align-items:center;gap:13px;min-height:42px;background:transparent;border:0;border-radius:var(--radius-badge);padding:7px 12px;text-align:start;font-weight:600;width:100%}.row[aria-pressed=true]{background:var(--row-current);color:var(--text);box-shadow:inset 3px 0 var(--accent)}.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}.utility{display:flex;border-top:1px solid var(--border);margin-top:13px;padding-top:9px}.utility .row{width:auto;font-size:14px}
+article{align-self:start;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}.art{position:relative;isolation:isolate;background:var(--art-ground);color:var(--text);min-height:180px;height:clamp(180px,28vh,310px);display:grid;place-items:center;overflow:hidden;background-image:radial-gradient(var(--border) .9px,transparent 1px);background-size:10px 10px}.art:before,.art:after{content:"";position:absolute;z-index:-1;width:340px;aspect-ratio:1;border:1px solid var(--border);border-radius:50%;left:-220px;top:24%;box-shadow:0 0 0 14px var(--art-ground),0 0 0 15px var(--border),0 0 0 29px var(--art-ground),0 0 0 30px var(--border),0 0 0 44px var(--art-ground),0 0 0 45px var(--border)}.art:after{left:auto;right:-245px;top:-100%}.sheet{width:min(74%,390px);background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:12px;padding:14px 20px;box-shadow:5px 6px 0 var(--border)}.sheethead{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13px}.rule{height:1px;background:var(--border);margin:8px 0}.point{display:flex;gap:10px;align-items:center;font-size:14px;padding:2px}.check{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid var(--muted);border-radius:50%;line-height:1}.done .check{background:var(--accent);color:var(--on-accent)}.details{padding:clamp(18px,2.4vw,36px)}h2{font-size:var(--type-3xl)}.promise{color:var(--muted);margin:6px 0 18px}ol{padding-left:24px;margin:10px 0 19px}li{padding:3px 0 3px 4px}li::marker{color:var(--ring);font-weight:700}.primary{border:0;background:var(--action-background);color:var(--action-foreground);border-radius:var(--radius-badge);padding:10px 16px;font-weight:600}.actions{display:flex;flex-wrap:wrap;gap:8px}.status{font-size:13px;font-weight:650;color:var(--muted);margin-bottom:6px}.utility,.bar,.details{position:relative}dialog{max-width:min(420px,90vw);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:24px}dialog::backdrop{background:#12171280}dialog p{margin:14px 0}.caption{position:absolute;bottom:4px;padding:2px 8px;background:var(--text);color:var(--bg);border-radius:4px;font-size:13px}.caption:empty{display:none}[hidden]{display:none!important}#detail:focus{outline:3px solid var(--ring);outline-offset:3px}
 @media(min-width:1500px){main{padding-top:6vh}.row{min-height:52px}.details{padding:32px}.art{height:285px}}
 @media(max-width:760px){main{display:block}.bar{gap:8px}.bar button{padding:7px 9px}.list{grid-template-columns:repeat(auto-fit,minmax(142px,1fr))}.utility{margin-bottom:14px}h1 span{display:inline}.art{height:180px}}
+main>section{align-self:start;background:var(--panel);border-radius:var(--radius);padding:20px}.row .icon{color:var(--ring)}
 </style>
-<header><div class="bar"><span class="brand" role="img" aria-label="Filow"><svg xmlns="http://www.w3.org/2000/svg" width="900" height="328" viewBox="0 0 900 328" role="img" aria-label="Filow framed custom wordmark"><title>Filow framed custom wordmark</title><defs><linearGradient id="icon-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="330" y2="330"><stop offset="0" stop-color="#FFE000"/><stop offset="0.48" stop-color="#FFB600"/><stop offset="1" stop-color="#FF6500"/></linearGradient><linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE000"/><stop offset="0.48" stop-color="#FFB600"/><stop offset="1" stop-color="#FF6500"/></linearGradient></defs><rect x="8" y="8" width="883" height="312" rx="38" fill="none" stroke="currentColor" stroke-width="10"/><g transform="translate(11 0) scale(1)"><path d="M 145 53.968 L 97.500 54.500 89 57.463 C 78.318 61.187, 65.305 69.781, 57.155 78.494 C 50.025 86.115, 42.986 97.635, 39.762 106.958 C 37.502 113.494, 37.500 113.563, 37.500 179 L 37.500 244.500 40.150 249.500 C 43.590 255.990, 50.727 263.148, 56.732 266.131 C 60.696 268.101, 63.017 268.497, 70.500 268.481 C 78.282 268.464, 80.177 268.104, 84.500 265.817 C 90.920 262.422, 96.299 256.815, 99.194 250.500 C 101.339 245.821, 101.504 244.026, 101.769 222.547 C 102.079 197.469, 102.382 196.035, 108.321 191.605 C 111.033 189.581, 112.519 189.481, 146.821 189 L 182.500 188.500 187.899 185.510 C 194.994 181.581, 200.632 174.164, 202.107 166.821 C 203.776 158.511, 201.991 151.408, 196.734 145.435 C 189.204 136.881, 190.260 137.047, 143.188 137.022 L 101.876 137 105.188 132.331 C 110.847 124.353, 123.156 112.463, 131.099 107.302 C 135.278 104.587, 142.478 101.078, 147.099 99.506 C 155.127 96.773, 156.543 96.621, 179 96.072 C 194.412 95.696, 203.218 95.086, 204.586 94.301 C 205.734 93.643, 208.261 91.347, 210.201 89.199 C 215.001 83.886, 216.719 76.789, 215.030 69.246 C 214.078 64.989, 212.838 62.785, 209.539 59.486 C 206.282 56.230, 204.055 54.963, 200.090 54.113 C 197.236 53.501, 194.361 53.098, 193.701 53.218 C 193.040 53.338, 171.125 53.675, 145 53.968" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(11 0) scale(1)"><path d="M 235.165 99.076 C 231.464 100.925, 227.621 103.846, 225.526 106.403 C 218.692 114.743, 218.998 111.176, 219.022 182.218 C 219.043 244.066, 219.119 246.665, 221.019 250.852 C 224.269 258.015, 228.635 262.662, 235.196 265.940 C 240.083 268.382, 242.593 269, 247.622 269 C 256.158 269, 263.495 266.128, 268.674 260.760 C 277.088 252.037, 276.500 257.917, 276.500 182.500 L 276.500 115.500 274.292 111.372 C 271.350 105.873, 263.969 99.518, 258.266 97.575 C 255.724 96.709, 250.871 96, 247.482 96 C 242.602 96, 240.039 96.640, 235.165 99.076" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(10 0) scale(1)"><path d="M 246.015 29.212 C 246.007 31.254, 245.083 35.375, 243.963 38.369 C 241.171 45.831, 235.133 51.316, 227.926 52.936 C 219.291 54.877, 219.137 55.155, 225.903 56.584 C 234.819 58.468, 239.602 61.889, 242.661 68.570 C 244.026 71.553, 245.403 76.502, 245.719 79.568 C 246.086 83.121, 246.598 84.663, 247.132 83.821 C 247.593 83.094, 247.976 81.343, 247.985 79.928 C 248.010 75.745, 250.840 68.649, 254.027 64.784 C 257.856 60.138, 264.230 57.094, 272.174 56.118 C 278.892 55.293, 278.818 55.242, 267.727 53.009 C 264.135 52.285, 260.357 50.645, 257.727 48.666 C 252.970 45.087, 248.009 36.382, 247.985 31.571 C 247.976 29.882, 247.533 27.825, 247 27 C 246.278 25.883, 246.027 26.447, 246.015 29.212" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(15 0) scale(1)"><path d="M 313.723 54.066 C 304.824 55.511, 296.828 61.812, 292.867 70.500 C 291.148 74.271, 291.043 79.450, 291.022 161.054 L 291 247.607 293.557 252.739 C 296.582 258.808, 302.506 264.452, 308.754 267.216 C 312.268 268.770, 314.814 269.119, 320.377 268.811 C 324.625 268.576, 329.097 267.641, 331.457 266.496 C 336.663 263.969, 342.788 257.602, 345.401 252 C 347.482 247.538, 347.500 246.763, 347.500 161 C 347.500 64.502, 348.002 71.435, 340.411 63.033 C 333.656 55.556, 324.173 52.370, 313.723 54.066" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(35 0) scale(1)"><path d="M 580.920 92.063 C 574.834 93.023, 569.301 95.986, 564.860 100.665 C 559.898 105.893, 557.877 110.266, 557.255 117.119 C 556.794 122.212, 557.284 124.466, 561.296 135.707 C 563.807 142.743, 570.130 160.875, 575.346 176 C 591.176 221.894, 599.020 243.276, 601.760 248 C 605.777 254.925, 613.701 262.707, 619.752 265.667 C 627.471 269.444, 638.321 270.018, 646.147 267.065 C 653.290 264.369, 659.744 258.710, 664.767 250.736 C 666.928 247.306, 671.051 238.200, 673.929 230.500 C 676.807 222.800, 679.870 215.712, 680.736 214.750 C 681.692 213.687, 683.751 213, 685.981 213 C 690.687 213, 693.055 215.617, 695.422 223.434 C 701.530 243.612, 713.087 259.978, 725.500 266.031 C 729.116 267.794, 732.636 268.571, 738.214 268.839 C 747.628 269.290, 754.857 267.258, 762.274 262.077 C 770.096 256.612, 774.218 249.883, 779.378 234.150 C 781.841 226.643, 791.134 198.450, 800.028 171.500 C 815.142 125.704, 816.167 122.124, 815.695 116.750 C 814.486 102.983, 801.791 92.072, 786.928 92.022 C 778.740 91.995, 772.423 94.091, 767.188 98.571 C 761.745 103.230, 759.310 107.436, 757.626 115.088 C 756.507 120.169, 746.424 149.679, 740.872 164.120 C 739.085 168.769, 732.016 170.506, 728.136 167.250 C 726.820 166.145, 723.604 158.498, 719.411 146.500 C 715.759 136.050, 712.099 124.800, 711.278 121.500 C 710.457 118.200, 709.358 113.785, 708.834 111.688 C 707.691 107.109, 702.020 100.561, 696.963 97.981 C 687.844 93.329, 675.408 94.926, 667.894 101.715 C 662.972 106.161, 661.475 108.950, 659.613 117.145 C 657.158 127.943, 644.327 164.373, 642.141 166.750 C 639.663 169.444, 635.973 169.650, 633.200 167.250 C 631.898 166.123, 628.298 156.848, 623.089 141.204 C 618.640 127.841, 614.996 116.141, 614.990 115.204 C 614.970 111.687, 610.147 103.356, 605.843 99.406 C 599.082 93.199, 590.239 90.594, 580.920 92.063" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><path fill="currentColor" fill-rule="evenodd" d="M 402.5 184.5 a 84 84 0 1 0 168 0 a 84 84 0 1 0 -168 0 M 444.5 184.5 a 42 42 0 1 0 84 0 a 42 42 0 1 0 -84 0"/><path d="M382.5 190 C382.5 245 404.5 283 438.5 283 C462.5 283 477.5 295 486.5 309 C495.5 295 510.5 283 534.5 283 C568.5 283 590.5 245 590.5 190" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="382.5" cy="190" r="8" fill="currentColor"/><circle cx="590.5" cy="190" r="8" fill="currentColor"/><path d="M486.5 309V320" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="crumb">Home</span><button id="theme"></button><button id="language"></button></div></header>
-<main><section><h1 id="tag"></h1><nav aria-label="Home"><div class="list"></div><div class="utility"></div></nav></section>
+<header><div class="bar"><span class="crumb">Home</span><button id="theme"></button><button id="language"></button></div></header>
+<main><section><span class="brand" role="img" aria-label="Filow"><svg xmlns="http://www.w3.org/2000/svg" width="900" height="328" viewBox="0 0 900 328" role="img" aria-label="Filow framed custom wordmark"><title>Filow framed custom wordmark</title><defs><linearGradient id="icon-gradient" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="330" y2="330"><stop offset="0" stop-color="#FFE000"/><stop offset="0.48" stop-color="#FFB600"/><stop offset="1" stop-color="#FF6500"/></linearGradient><linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE000"/><stop offset="0.48" stop-color="#FFB600"/><stop offset="1" stop-color="#FF6500"/></linearGradient></defs><rect x="8" y="8" width="883" height="312" rx="38" fill="none" stroke="currentColor" stroke-width="10"/><g transform="translate(11 0) scale(1)"><path d="M 145 53.968 L 97.500 54.500 89 57.463 C 78.318 61.187, 65.305 69.781, 57.155 78.494 C 50.025 86.115, 42.986 97.635, 39.762 106.958 C 37.502 113.494, 37.500 113.563, 37.500 179 L 37.500 244.500 40.150 249.500 C 43.590 255.990, 50.727 263.148, 56.732 266.131 C 60.696 268.101, 63.017 268.497, 70.500 268.481 C 78.282 268.464, 80.177 268.104, 84.500 265.817 C 90.920 262.422, 96.299 256.815, 99.194 250.500 C 101.339 245.821, 101.504 244.026, 101.769 222.547 C 102.079 197.469, 102.382 196.035, 108.321 191.605 C 111.033 189.581, 112.519 189.481, 146.821 189 L 182.500 188.500 187.899 185.510 C 194.994 181.581, 200.632 174.164, 202.107 166.821 C 203.776 158.511, 201.991 151.408, 196.734 145.435 C 189.204 136.881, 190.260 137.047, 143.188 137.022 L 101.876 137 105.188 132.331 C 110.847 124.353, 123.156 112.463, 131.099 107.302 C 135.278 104.587, 142.478 101.078, 147.099 99.506 C 155.127 96.773, 156.543 96.621, 179 96.072 C 194.412 95.696, 203.218 95.086, 204.586 94.301 C 205.734 93.643, 208.261 91.347, 210.201 89.199 C 215.001 83.886, 216.719 76.789, 215.030 69.246 C 214.078 64.989, 212.838 62.785, 209.539 59.486 C 206.282 56.230, 204.055 54.963, 200.090 54.113 C 197.236 53.501, 194.361 53.098, 193.701 53.218 C 193.040 53.338, 171.125 53.675, 145 53.968" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(11 0) scale(1)"><path d="M 235.165 99.076 C 231.464 100.925, 227.621 103.846, 225.526 106.403 C 218.692 114.743, 218.998 111.176, 219.022 182.218 C 219.043 244.066, 219.119 246.665, 221.019 250.852 C 224.269 258.015, 228.635 262.662, 235.196 265.940 C 240.083 268.382, 242.593 269, 247.622 269 C 256.158 269, 263.495 266.128, 268.674 260.760 C 277.088 252.037, 276.500 257.917, 276.500 182.500 L 276.500 115.500 274.292 111.372 C 271.350 105.873, 263.969 99.518, 258.266 97.575 C 255.724 96.709, 250.871 96, 247.482 96 C 242.602 96, 240.039 96.640, 235.165 99.076" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(10 0) scale(1)"><path d="M 246.015 29.212 C 246.007 31.254, 245.083 35.375, 243.963 38.369 C 241.171 45.831, 235.133 51.316, 227.926 52.936 C 219.291 54.877, 219.137 55.155, 225.903 56.584 C 234.819 58.468, 239.602 61.889, 242.661 68.570 C 244.026 71.553, 245.403 76.502, 245.719 79.568 C 246.086 83.121, 246.598 84.663, 247.132 83.821 C 247.593 83.094, 247.976 81.343, 247.985 79.928 C 248.010 75.745, 250.840 68.649, 254.027 64.784 C 257.856 60.138, 264.230 57.094, 272.174 56.118 C 278.892 55.293, 278.818 55.242, 267.727 53.009 C 264.135 52.285, 260.357 50.645, 257.727 48.666 C 252.970 45.087, 248.009 36.382, 247.985 31.571 C 247.976 29.882, 247.533 27.825, 247 27 C 246.278 25.883, 246.027 26.447, 246.015 29.212" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(15 0) scale(1)"><path d="M 313.723 54.066 C 304.824 55.511, 296.828 61.812, 292.867 70.500 C 291.148 74.271, 291.043 79.450, 291.022 161.054 L 291 247.607 293.557 252.739 C 296.582 258.808, 302.506 264.452, 308.754 267.216 C 312.268 268.770, 314.814 269.119, 320.377 268.811 C 324.625 268.576, 329.097 267.641, 331.457 266.496 C 336.663 263.969, 342.788 257.602, 345.401 252 C 347.482 247.538, 347.500 246.763, 347.500 161 C 347.500 64.502, 348.002 71.435, 340.411 63.033 C 333.656 55.556, 324.173 52.370, 313.723 54.066" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><g transform="translate(35 0) scale(1)"><path d="M 580.920 92.063 C 574.834 93.023, 569.301 95.986, 564.860 100.665 C 559.898 105.893, 557.877 110.266, 557.255 117.119 C 556.794 122.212, 557.284 124.466, 561.296 135.707 C 563.807 142.743, 570.130 160.875, 575.346 176 C 591.176 221.894, 599.020 243.276, 601.760 248 C 605.777 254.925, 613.701 262.707, 619.752 265.667 C 627.471 269.444, 638.321 270.018, 646.147 267.065 C 653.290 264.369, 659.744 258.710, 664.767 250.736 C 666.928 247.306, 671.051 238.200, 673.929 230.500 C 676.807 222.800, 679.870 215.712, 680.736 214.750 C 681.692 213.687, 683.751 213, 685.981 213 C 690.687 213, 693.055 215.617, 695.422 223.434 C 701.530 243.612, 713.087 259.978, 725.500 266.031 C 729.116 267.794, 732.636 268.571, 738.214 268.839 C 747.628 269.290, 754.857 267.258, 762.274 262.077 C 770.096 256.612, 774.218 249.883, 779.378 234.150 C 781.841 226.643, 791.134 198.450, 800.028 171.500 C 815.142 125.704, 816.167 122.124, 815.695 116.750 C 814.486 102.983, 801.791 92.072, 786.928 92.022 C 778.740 91.995, 772.423 94.091, 767.188 98.571 C 761.745 103.230, 759.310 107.436, 757.626 115.088 C 756.507 120.169, 746.424 149.679, 740.872 164.120 C 739.085 168.769, 732.016 170.506, 728.136 167.250 C 726.820 166.145, 723.604 158.498, 719.411 146.500 C 715.759 136.050, 712.099 124.800, 711.278 121.500 C 710.457 118.200, 709.358 113.785, 708.834 111.688 C 707.691 107.109, 702.020 100.561, 696.963 97.981 C 687.844 93.329, 675.408 94.926, 667.894 101.715 C 662.972 106.161, 661.475 108.950, 659.613 117.145 C 657.158 127.943, 644.327 164.373, 642.141 166.750 C 639.663 169.444, 635.973 169.650, 633.200 167.250 C 631.898 166.123, 628.298 156.848, 623.089 141.204 C 618.640 127.841, 614.996 116.141, 614.990 115.204 C 614.970 111.687, 610.147 103.356, 605.843 99.406 C 599.082 93.199, 590.239 90.594, 580.920 92.063" stroke="none" fill="currentColor" fill-rule="evenodd"/></g><path fill="currentColor" fill-rule="evenodd" d="M 402.5 184.5 a 84 84 0 1 0 168 0 a 84 84 0 1 0 -168 0 M 444.5 184.5 a 42 42 0 1 0 84 0 a 42 42 0 1 0 -84 0"/><path d="M382.5 190 C382.5 245 404.5 283 438.5 283 C462.5 283 477.5 295 486.5 309 C495.5 295 510.5 283 534.5 283 C568.5 283 590.5 245 590.5 190" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="382.5" cy="190" r="8" fill="currentColor"/><circle cx="590.5" cy="190" r="8" fill="currentColor"/><path d="M486.5 309V320" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h1 id="tag"></h1><nav aria-label="Home"><div class="list"></div><div class="utility"></div></nav></section>
 <article id="detail" tabindex="-1" aria-labelledby="title"><div class="art" aria-hidden="true"><div class="sheet"><div class="sheethead"></div><div class="rule"></div><div id="scene"></div></div><div class="caption"></div></div>
 <div class="details"><p class="status"></p><h2 id="title"></h2><p class="promise"></p><strong id="how"></strong><ol id="steps"></ol><div class="actions"><button class="primary" id="open"></button><button class="secondary" id="play"></button></div></div></article></main>
 <dialog><h2></h2><p></p><button class="primary" id="close"></button></dialog>
@@ -63,8 +121,8 @@ const cards=[
   "buddy",
   "OK Filow",
   "OK Filow",
-  "Ask about your selection or screen",
-  "Fai una domanda sulla selezione o sullo schermo",
+  "OK Filow points and draws",
+  "OK Filow indica e disegna",
   "Open OK Filow",
   "Apri OK Filow",
   "Select text or enable a screen-capable setup.",
@@ -78,8 +136,8 @@ const cards=[
   "board",
   "Whiteboard",
   "Lavagna",
-  "Build a visual explanation step by step",
-  "Segui una spiegazione visiva passo passo",
+  "Step-by-step whiteboard",
+  "Lavagna passo passo",
   "Open the board",
   "Apri la lavagna",
   "Open a whiteboard.",
@@ -108,8 +166,8 @@ const cards=[
   "daily",
   "Day-by-day",
   "Giorno per giorno",
-  "Keep a daily list of tasks",
-  "Tieni un elenco delle attività quotidiane",
+  "Daily tasks in Day-by-day",
+  "Lista Giorno per giorno",
   "Open my list",
   "Apri la mia lista",
   "Choose today or tomorrow.",
@@ -152,17 +210,20 @@ const cards=[
 ];
 const paths=["M4 6l2 2 3-4 M12 6h8 M4 13l2 2 3-4 M12 13h8 M4 20h16","M3 4h18v13H3z M12 17v4 M8 21h8","M7 2h10q1 0 1 2v16q0 2-1 2H7q-1 0-1-2V4q0-2 1-2z M10 18h4","M3 5h18v12H9l-5 4v-4H3z M8 11h1m3 0h1m3 0h1","M3 4h18v13H3z M7 14l3-4 3 2 4-5 M10 21l2-4 2 4","M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3","M3 6h18v15H3z M7 3v6m10-6v6 M3 11h18 M7 15h3m3 0h3","M3 6h18M3 17h18M7 3v6m9 5v6","M12 2a10 10 0 1 0 .1 0 M9 9a3 3 0 1 1 4 3c-1 1-1 1-1 3m0 3v.1"];
 const $=s=>document.querySelector(s);
-let it=0,current=0,pinned=0,timer,hover,playing=false,frame=0,suppress=false;
+let it=0,current=0,pinned=0,timer,hover,playing=false,frame=0;
 const tr=(en,italian)=>it?italian:en;
 const icon=i=>'<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="'+paths[i]+'"/></svg>';
 const rows=cards.map((c,i)=>{
  const b=document.createElement('button');
- b.innerHTML=icon(i)+'<span class="name"></span><span class="arrow" aria-hidden="true">›</span>';
+ b.innerHTML=icon(i)+'<span class="name"></span>';
  b.className='row'; b.setAttribute('aria-controls','detail');
  (i<7?$('.list'):$('.utility')).append(b);
- b.onpointerenter=e=>{clearTimeout(hover);if(e.pointerType==='mouse'&&!suppress)hover=setTimeout(()=>select(i),200)};
- b.onpointerleave=()=>{clearTimeout(hover);suppress=false};
- b.onfocus=()=>{if(!suppress)select(i)};
+ b.onpointerenter=e=>{clearTimeout(hover);if(e.pointerType==='mouse')hover=setTimeout(()=>select(i),200)};
+ b.onpointerleave=()=>{clearTimeout(hover)};
+ // A pointer focuses the detail on click. An earlier focus preview could resize
+ // the page between touchend and click, moving the trigger out from under the tap.
+ b.onmousedown=e=>{if(e.button===0)e.preventDefault()};
+ b.onfocus=()=>{clearTimeout(hover);select(i)};
  b.onclick=()=>{pinned=i;select(i);$('#detail').focus()};
  return b;
 });
@@ -171,7 +232,7 @@ function select(i){if(i!==current){stop();frame=0;current=i}render()}
 function render(){
  const c=cards[current];document.documentElement.lang=it?'it':'en';
  $('#tag').innerHTML=tr('Speak freely. <span>Stay on point.</span>','Parla liberamente. <span>Resta sul punto.</span>');
- $('#theme').textContent=document.body.classList.contains('dark')?tr('Light','Chiaro'):tr('Dark','Scuro');
+ $('#theme').textContent=document.documentElement.dataset.theme!=='light'?tr('Light','Chiaro'):tr('Dark','Scuro');
  $('#language').textContent=tr('Italiano','English');
  rows.forEach((b,i)=>{const name=b.querySelector('.name');if(name.textContent!==cards[i][1+it])name.textContent=cards[i][1+it];b.setAttribute('aria-pressed',String(i===current));if(i===current)b.setAttribute('aria-describedby','steps');else b.removeAttribute('aria-describedby')});
  $('#title').textContent=c[1+it];$('.promise').textContent=c[3+it];
@@ -182,17 +243,16 @@ function render(){
  $('.status').textContent=[1,2,5].includes(current)?tr('◌  Needs setup','◌  Da configurare'):tr('●  Ready','●  Pronto');
  $('.sheethead').innerHTML=icon(current)+c[1+it];
  const points=it?['Il problema','La proposta','Il prossimo passo']:['The problem','The proposal','The next step'];
- $('#scene').innerHTML=(current?how:points).map((s,i)=>'<div class="point '+(i<(current?0:frame)?'done':'')+'"><span aria-hidden="true" class="check">'+(i<(current?0:frame)?'✓':'')+'</span>'+s+'</div>').join('');
- $('.caption').textContent=playing?how[frame]:'';
- $('#play').hidden=current!==0;
- $('#play').textContent=playing?tr('Ⅱ Pause','Ⅱ Pausa'):tr('▷ Play guide','▷ Avvia guida');
+ $('#scene').innerHTML=(current?how:points).map((s,i)=>'<div class="point '+(i<frame?'done':'')+'"><span aria-hidden="true" class="check">'+(i<frame?'✓':'')+'</span>'+s+'</div>').join('');
+ $('.caption').textContent=playing||frame>0?how[Math.min(frame,2)]:'';
+ $('#play').textContent=playing?tr('Ⅱ Pause','Ⅱ Pausa'):frame===3?tr('↻ Replay','↻ Rivedi'):tr('▷ Play guide','▷ Avvia guida');
 }
-$('#theme').onclick=()=>{document.body.classList.toggle('dark');render()};
+$('#theme').onclick=()=>{document.documentElement.dataset.theme=document.documentElement.dataset.theme==='light'?'dark':'light';render()};
 $('#language').onclick=()=>{it=1-it;render()};
-$('#play').onclick=()=>{if(playing)stop();else{playing=true;timer=setInterval(()=>{if(frame===2){stop();frame=0}else frame++;render()},2200)}render()};
+$('#play').onclick=()=>{if(playing)stop();else{if(frame===3)frame=0;playing=true;timer=setInterval(()=>{frame++;if(frame===3)stop();render()},2200)}render()};
 $('#open').onclick=()=>{stop();render();const c=cards[current];$('dialog h2').textContent=c[5+it];$('dialog p').textContent=tr('In Filow, this opens ','In Filow si apre ')+[tr('the prompter','il gobbo'),tr('slide setup','la configurazione delle diapositive'),tr('phone pairing','l’abbinamento del telefono'),'OK Filow',tr('the whiteboard','la lavagna'),tr('dictation settings','la configurazione della dettatura'),c[1+it],c[1+it],tr('guided practice','la guida pratica')][current]+'.';$('#close').textContent=tr('Back to Home','Torna alla Home');$('dialog').showModal()};
 $('#close').onclick=()=>$('dialog').close();
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').open&&e.target.closest('nav,article')){clearTimeout(hover);suppress=true;stop();frame=0;select(pinned);rows[pinned].focus();render();setTimeout(()=>suppress=false,0)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dialog').open){clearTimeout(hover);stop();frame=0;select(pinned)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();render()}});
 render();
 </script></html>
