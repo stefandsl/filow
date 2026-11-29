@@ -37,7 +37,7 @@ Use a dedicated `/home` page. Keep the Welcome wordmark, localized tagline and o
 | Entry | Destination and action wiring | Ready, setup and explainer storyboard |
 |---|---|---|
 | Talking points | Navigate to existing `/`. Keep the current script and start handler. Recording starts only on Start take. | Show readiness for a take from selected speech backend, cached local STT or configured online service, selected decision mode and last mic result. An unchecked mic gets Check microphone. Clip shows editor points, Start take and first matched tick. Editing is available during setup. |
-| Slides | New entry intent `/?entry=slides` mounts the existing prompter and opens a connector chooser. Desktop follow reads `slideshowState()` and subscribes via `onSlideshow`. For a task pane, the explicit Install action calls existing `installPowerPointAddin(win)` through the proposed IPC in §9. Browser deck choice explains the installed extension's side panel. | A live slideshow or connected deck is ready. Otherwise name the missing connection. PowerPoint and the add-in are required only for the Office task pane. Clip shows deck choice, connection and slide 2 with its points. |
+| Slides | New entry intent `/?entry=slides` mounts the existing prompter and opens a connector chooser. Desktop follow reads `slideshowState()` and subscribes via `onSlideshow`. For a task pane, the explicit Install action calls existing `installPowerPointAddin(win)` through the X-19-6 contextual install flow. Browser deck choice explains the installed extension's side panel. | A live slideshow or connected deck is ready. Otherwise name the missing connection. PowerPoint and the add-in are required only for the Office task pane. Clip shows deck choice, connection and slide 2 with its points. |
 | Phone | New entry intent `/?entry=phone` opens the existing PairPanel after the session hook mounts. Give the panel a controlled initial-open prop. Reuse its QR/code, expiry, approve and revoke handlers. | No AI or mic. A connected approved mirror is ready. An unpaired device needs pairing, an offline relay needs reconnection. LAN needs reachability, remote access uses the user's sharing choice. Clip shows QR, scan, approve, with a synthetic code. |
 | OK Filow | Call existing `openOkFilow(anchorOf(trigger))`. It invokes `okfilow:settings:openAsk`, or navigates to `/settings/local?okfilow=off#okfilow` if disabled. | Read enabled state, provider and selected plan. Text can be ready without vision or a mic. Show “Selected text only” for the Automatic low-memory tier. Screen needs a vision-capable provider and capture permission. Typed questions stay available when speech is unavailable. Clip shows a selection, typed question and answer. |
 | Whiteboard | Use existing `openWhiteboard()`: `okfilow:settings:showWhiteboard` for desktop, `/okfilow/whiteboard` in a new browser tab for web. Preserve refusal on an unavailable desktop bridge. | Distinguish opening the board from generating lessons, which needs an available lesson provider and authorized engine session. Manual board access needs no microphone. Clip opens a board, requests a simple diagram and advances a step. |
@@ -52,7 +52,7 @@ Use a dedicated `/home` page. Keep the Welcome wordmark, localized tagline and o
 
 Slice 1 changes only the ordinary fallback at `apps/desktop/main.js:2803` to `${APP_URL}/home`. Preserve the existing setup and pending-practice branches, including their stored return values: persist a practice setup destination only when there are accepted models (previously tested by comparing setupPage to APP_URL). Test both branches with and without pending practice. A new user who defers setup and practice, and a returning user without either, land on Home. Accepted setup still runs inside Local Settings.
 
-Final contract (slice 3): after Welcome has persisted completion and queued any accepted work, show Home. Offer pending practice under Help and consume legacy setup choices only once after durable acceptance. Interrupted onboarding follows the existing retry rules. Slice 2 adds the exact literal `/home` to the tour return checks in both `apps/web/app/tour/page.tsx:23` and `apps/desktop/main.js:2808`. Keep the existing root and validated setup paths. Help can then use `/tour?next=%2Fhome`. Preserve existing deep links, QR parameters, compact mirror, account, task pane and extension URLs.
+Final contract (slice 3): after Welcome has persisted completion and queued any accepted work, show Home. Offer pending practice under Help and read the accepted job or deferred choice from X-19-6. Interrupted onboarding follows the existing retry rules. Slice 2 adds the exact literal `/home` to the tour return checks in both `apps/web/app/tour/page.tsx:23` and `apps/desktop/main.js:2808`. Keep the existing root and validated setup paths. Help can then use `/tour?next=%2Fhome`. Preserve existing deep links, QR parameters, compact mirror, account, task pane and extension URLs.
 
 Slice 1 puts the Home link in the idle Teleprompter header. Hide it during a take or pending edits until slice 2 supplies the guarded return in every main workspace. From a recording or unsaved editor, offer the existing save/stop path and a cancel action before unmounting. Cancel retains the live take, script and phone session. Child utilities close back to their launching window. Add “Home” to the desktop and tray menus so a child opened by shortcut can raise the hub. Never draw Home over the audience mirror or an overlay. Returning from a capability restores focus to its row. The desktop currently registers neither a custom protocol nor a file association (`apps/desktop/single-instance.js:7`). A second instance restores the existing window and active work. Cold launch goes Home. Explicit tray OK Filow, screen capture, dictation, talk and emergency-stop shortcuts retain their current targets. Keep Quit last in the tray.
 
@@ -65,11 +65,11 @@ V2 measured a working mic cue in 1.8 s, Enter through the default steps, visible
 | Language | Accept system language or choose EN/IT/RU/RO/JA. Apply live. Keep appearance and startup collapsed. Enter continues. | Show the language list, current selection and Continue. |
 | Explore Filow | Default Continue. All seven rows expose the same short how-to and playable scene as Home. Watching or choosing a tool is optional. | Keep the narrated intro primary. Expand the disclosure below it, select one row and play its guide. Offer practice from Home after onboarding. |
 | Check microphone | Keep V2's meter, selected device name, heard cue, retry, OS privacy-settings action and skip. Stop every track when leaving. | Select the input, say a few words, watch the meter respond. No clip uses the real mic. |
-| This computer | Show the resolved tier and what it can do. A two-core/8 GB text-only recommendation says so next to a screen-capable alternative with its cost. One decision accepts the complete missing set or defers it. Keep the installer-selected skip path. | Inspect the size, accept once, follow overall progress on Home. Back and retry reuse the same plan. |
+| This computer | X-19-5 owns the screen-capable tier offer. X-19-6 owns download acceptance and progress. Read their selected tier and plan. | Inspect the offered size, continue, and find the same job on Home. |
 
-Translate every visible step. Enter activates Continue with focus outside interactive controls. It must still operate the currently focused radio/button normally. Escape on the final offer selects Not now. OS mic consent is contextual to the live test. No first-start firewall probe or elevation: PairPanel's existing LAN action invokes `net:allowFirewall` after the person asks to allow the connection. Preserve private mode and OS restrictions. On Slides, offer Office setup only after selecting PowerPoint, keep the established registration of an already installed add-in. Cloud selection opens a localized credential form for the selected provider, saving through the protected secret store. Missing keys at startup produce no dialog. Keep cancellation and offline/local alternatives on that same screen.
+Translate every visible step. Enter continues outside interactive controls and activates the focused control otherwise. Preserve Not now, microphone consent in the live test and the installer skip path.
 
-Welcome, Home and Settings render one persisted plan, with the same rounded decimal GB and byte denominator (§9). Accept once to queue every missing selected asset, including the runtime where needed. Show aggregate percent, remaining time once measurable, retry on failure, Stop and resume. Continue to Home immediately. No installation depends on keeping Settings visible.
+X-19-6 owns the three first-start dialogs and their contextual alternatives for firewall, PowerPoint and cloud credentials. Home opens the pairing or Slides entry and hands off to those flows. X-19-2 owns speech model unpack, its failure reason and recovery. Home displays the state and recovery action supplied by the owner. X-19-6 supplies the shared download size, progress and remaining time to Welcome, Home and Settings.
 
 ## 5. Explainer production
 
@@ -93,27 +93,25 @@ Use Meta Astryx as a pattern reference. CLI/Core 0.7.17 `component Card`, `compo
 
 ### List and Dashboard
 
-**Design decision, 29 November 2026.** Both layouts use Glass Gold with Flat components. The prototype opens in List. The product launch default remains open. Recommend List for first launch because it puts the first guide and its action beside the seven familiar Welcome entries, even on a fresh profile. Dashboard gives returning users direct access to recent work, tasks and device status.
+**Product build.** Ship Glass Gold in both themes and use Flat components. Home follows the existing theme preference, including Follow system theme. Settings owns that preference. Launch List for everyone (orchestrator default, owner may change). A fresh profile has no recent script or tasks. List opens with a guide and the prompter action already visible. Once the readiness, recent-script and task contracts exist, returning users can choose Dashboard in Settings. Both layouts use the same destinations.
 
-Layout, Scheme and Components stay together in the header in both views. Theme and language buttons name their destination. Earlier schemes live under Other schemes. Dashboard aligns each name, promise, state and Open action across the seven rows. Hairlines separate the rows. At 1280 × 720 the three smaller cards show their actions together.
+The Prototype menu contains Layout, Scheme, Components and applicable Accent choices. The [archived schemes](archive.md), Tactile style, two-state theme and language previews, and Components demonstration strip are comparison tools only. Keep them out of product Home. Dashboard has one link per capability. Its chevron, name, promise and status share one hit area. Help sits beside Settings in the header.
 
 | Home card | State and ownership in the app | Action and empty state |
 |---|---|---|
-| What do you want to do? | Reuse the seven capability predicates and localized reasons in §2. Join a downloading capability to its job ID in the §9 snapshot. Each row shows its promise, status and action. | Open uses the existing capability destination. Hover for 200 ms or focus for the three steps and explainer. Tap the row name to focus the guide. Close guide or Escape restores This computer. |
+| What do you want to do? | Reuse the seven capability predicates and localized reasons in §2. Join a downloading capability to its job ID in the §9 snapshot. Each row shows its promise, status and action. | Open uses the existing capability destination. Hover for 200 ms or focus for the three steps and explainer. Enter or click anywhere on the row to open its destination. Right Arrow or a touch tap focuses the guide, where the named primary action opens the destination. Close guide or Escape restores This computer. |
 | This computer | Use the resolved setup tier from the accepted plan. Read microphone capture state and the current level only from an already active capture owner. Read percent and ETA from the same job revision as the affected row. Read phone connection from the current relay session. | Show the tier name, mic state with a level arc, model progress with a percentage ring, and paired/unpaired state. Hide the arc when idle and the ring when there is no job. Show estimating until rate and total are known. A missing relay snapshot displays an unknown state. |
 | Continue | Add a small per-profile recent-script record on explicit script use, containing a display title and stable reference to the current script. The prompter owns the script today (`apps/web/app/api/script/route.ts`). Check that it still exists before offering resume. | Open the prompter with that script loaded and recording idle. For a fresh profile show “No recent script” and the Talking points action. |
 | Today | Return a read-only count from the desktop daily store, scoped to the local calendar date, where `due` matches today and `done` is false. Refresh on task change, focus and local midnight. The task page already reads these fields through `DailyView`. | View tasks opens the existing Day-by-day page. Zero shows “All done for today”. An unavailable store shows an unavailable state. Opening Home must not create a daily capture session. |
 | Tip | Use the localized Talking points guide, its three steps and its existing player state. No model call or activity history is needed. | Play guide opens the same preview and starts its clip. Keep subtitles and keyboard controls available. |
 
-The greeting uses the device's local hour, with morning before noon, afternoon before 18:00 and evening thereafter. The prototype labels the illustrative script, count, device readings and row states as sample data. Destination dialogs illustrate where actions lead. Prompter, Whiteboard, Day-by-day and Settings in the top bar use the destinations in §2. Help remains available below the Dashboard cards.
+The greeting uses the device's local hour, with morning before noon, afternoon before 18:00 and evening thereafter. The prototype labels the illustrative script, count, device readings and row states as sample data. Destination dialogs illustrate where actions lead. Prompter, Whiteboard, Day-by-day and Settings in the top bar use the destinations in §2. Help opens practice from the same navigation bar.
 
 | Decision factor | List | Dashboard |
 |---|---|---|
 | First-run clarity | The first capability already has an illustrated guide in view. | All seven promises and readiness states are visible together. The first guide requires hover, focus or tap. |
 | Clicks from Home to start a ready take | Two with Talking points selected. Open the prompter, then choose Start. Selecting another row first adds one. | Two via the row's Open or the Prompter tab, then Start. Resume also opens the prompter idle. |
-| Density | Two main panels and a component demonstration strip. One capability's status and steps at a time. | Five cards, seven row states and five navigation destinations. Below 900 CSS pixels the cards stack and reaching Today or Tip requires more scrolling. |
-
-Frost uses a cool grey-blue backdrop (#EDF1F6 to #D3DFE8), near-white cards and #375FBF for the active navigation pill. Frost dark runs from #202C40 to #12151C with #222B39 surfaces and #A8C2FF active ink or fill. Onyx inherits its graphite surfaces and selected accent. Archived Dashboard card surfaces use 84% opacity and an 8 px blur. The guide uses 94%. Reduced transparency flattens these surfaces. The mic arc and job ring carry textual readings. Sample status, device and task labels are localized in the prototype.
+| Density | Two main panels. One capability's status and steps at a time. | Five cards, seven row states and six navigation destinations. Below 900 CSS pixels the cards stack and reaching Today or Tip requires more scrolling. |
 
 ### Glass Gold
 
@@ -137,86 +135,7 @@ Measured WCAG relative luminance ratios, rounded to two decimals. The illustrati
 
 The dark edge makes the bar and state indicators legible on light tints. The thin illustration rule carries no state. Gold-bearing text and icons reach at least 6.09:1 on the tested pairs.
 
-### Archived palette candidates
-
-The switcher preserves the earlier studies. Their original tokens and measurements follow.
-
-| Scheme | Gradient start / end | Solid surface | Selected row | Ink / muted | Primary / on primary | Accent | Setup | Control edge |
-|---|---|---|---|---|---|---|---|---|
-| Glass light | #E4EFF3 / #C1D6E5 | #F7FBFC | #D1E4F5 | #142433 / #445963 | #125CA4 / #FFFFFF | #205D93 | #723C37 | #627783 |
-| Glass dark | #304356 / #162639 | #1E3041 | #304C67 | #F2F7FA / #C2CED9 | #99CAFF / #102537 | #A0CEFF | #FFBDAC | #8BA0B0 |
-| Royal light | #F4EFE3 / #C7CEDC | #FFFAF0 | #E2E7F5 | #182344 / #47536B | #233F89 / #FFFFFF | #78591D | #7C3E39 | #727882 |
-| Royal dark | #263458 / #10172E | #1C2743 | #323E62 | #F8F5EB / #CBCDDC | #B1C7FF / #132246 | #E8C882 | #FFC1AD | #949BAD |
-
-Glass and Royal use a 125-degree sRGB gradient. Mix the solid surface with transparency at 60% opacity for navigation, 86% for the article and 68% for the header. Blur the backdrop by 8 px. The preview card is opaque (46% gradient start mixed with surface). Under `@supports not (backdrop-filter: blur(1px))`, reduced transparency or forced colors, all three frosted elements use the solid surface. Both media preferences disable filtering. Forced colors also delegates colors to the system and outlines the selected row.
-
-Use the local body stack `system-ui, "Segoe UI Variable", "SF Pro Text", sans-serif` and `ui-serif, Georgia, Cambria, serif` for the tagline and card title. The 152 × 56 px inline wordmark comes from `brand/svg/filow-wordmark-currentcolor.svg`. The Glass light comparison screenshot substitutes plain 700-weight system text in the same 56 px line box. Space the layout in 8 px increments, with 48 px rows, 16 px panel corners, 12 px preview corners and 8 px selection corners. Use one soft shadow for each elevation (panels 0/8/24 at 14% and preview 0/4/12 at 12%). Update ink and fill together after the 200 ms hover intent. Ease the selection shadow over 180 ms. With reduced motion both settle immediately.
-
-#### Earlier comparison palettes
-
-| Scheme and theme | Ground | Surface | Selected row | Ink | Muted ink | Primary | Metallic accent | Alert | Border |
-|---|---|---|---|---|---|---|---|---|---|
-| Club light | `#F6F3EA` | `#FDFBF5` | `#EAE7DF` | `#17283B` | `#505760` | `#203750` | `#786030` | `#78363E` | `#837E71` |
-| Club dark | `#111E2D` | `#19293A` | `#233548` | `#EFEDE5` | `#B6BFC8` | `#B8CADC` | `#CEAD72` | `#E6A3AB` | `#84909B` |
-| Estate light | `#F6F0E4` | `#FCF8EF` | `#ECE6D9` | `#25372D` | `#515B50` | `#254936` | `#805E39` | `#763448` | `#827B69` |
-| Estate dark | `#14261E` | `#1B3026` | `#283D31` | `#F2EDE1` | `#BCC5B7` | `#B6CDBB` | `#D3B28B` | `#E3A5B2` | `#859485` |
-| Library light | `#F2EBDD` | `#FAF6EC` | `#E9E1D4` | `#322923` | `#60534A` | `#693845` | `#765D2E` | `#783C42` | `#807769` |
-| Library dark | `#241E1B` | `#302824` | `#40332D` | `#F3E9DB` | `#C8BBB0` | `#DDB4BD` | `#CCB079` | `#E8AAAC` | `#97897E` |
-
-For these three comparison palettes the body stack is `system-ui, "Segoe UI", sans-serif`. Headings use `"Palatino Linotype", Palatino, "Book Antiqua", "Times New Roman", serif`. Both resolve locally. Keep the base body size, 3xl headings, 10 px card and 8 px control radii, 4/8/12/16/24/32 px spacing and rows at least 42 px tall. Selection updates immediately after the 200 ms pointer intent delay, on keyboard focus or on tap.
-
-### Contrast measurements
-
-For Glass and Royal, resolve the browser's CSS tokens to sRGB and composite each panel opacity over both endpoints of the gradient. All three channels vary monotonically between the endpoints in each theme, and the blur averages only the page gradient. Include the solid fallback and preview fill. Values below are conservative minima across the sampled surfaces, with both row ink colors checked against the opaque selection and panel during the transition. Ink includes the inverted guide caption. Accent covers the offset focus ring and selected-row stripe. The last two columns require 3:1 and all text columns require 4.5:1.
-
-| Scheme | Ink | Muted | Setup | Selected ink | Button/check text | Accent | Control edge |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Glass light | 10.54 | 6.13 | 7.24 | 5.21 | 6.79 | 4.60 | 3.90 |
-| Glass dark | 8.26 | 7.54 | 7.54 | 5.20 | 9.13 | 5.42 | 4.45 |
-| Royal light | 9.75 | 6.32 | 6.59 | 7.92 | 9.80 | 4.10 | 3.63 |
-| Royal dark | 9.62 | 8.73 | 8.85 | 6.24 | 9.28 | 6.50 | 4.96 |
-
-For Club, Estate and Library, ratios use WCAG sRGB relative luminance from the resolved CSS tokens in Chromium, rounded to two decimals. Each column reports the lowest ratio over its listed uses. Small text requires 4.5:1, including step markers and the check glyph. Control edges and focus indicators require 3:1.
-
-| Scheme and theme | Ink | Muted | Alert | Primary | Accent | Control edge |
-|---|---:|---:|---:|---:|---:|---:|
-| Club light | 12.11 | 7.06 | 8.47 | 11.77 | 4.84 | 3.65 |
-| Club dark | 10.70 | 7.94 | 7.18 | 8.82 | 5.88 | 4.54 |
-| Estate light | 10.15 | 6.69 | 8.41 | 9.50 | 4.72 | 3.71 |
-| Estate dark | 9.98 | 7.89 | 6.87 | 8.31 | 5.83 | 4.39 |
-| Library light | 10.96 | 6.87 | 7.71 | 8.64 | 4.79 | 3.72 |
-| Library dark | 10.11 | 7.69 | 7.41 | 7.79 | 5.81 | 4.26 |
-
-Ink includes headings, controls and row names on surface or selection, and the reversed caption (ground on ink). Muted copy and ready status use surface. Setup status uses alert on surface. Buttons and completed checks use surface on primary. Accent covers step numbers, icons, the selected-row edge, the sheet rule and the offset focus ring against ground, surface and selection. Neutral control edges use border against ground and surface. The primary fill itself has the primary/surface boundary ratio.
-
-### Tactile component tokens
-
-Component style and palette are independent. Glass light uses the cool grey surface `#EFF2F5` over `#E9EEF3` to `#D2DBE4`. Onyx uses ground `#17181B`, raised surface `#202226`, ink `#EEEDEB` and muted ink `#BEC0C4`. Onyx fixes the theme to dark and restores the previous theme on exit. Glass offers Blue and Ember (Ember is `#AC381C` in light and `#FFA184` in dark). Onyx offers Ember `#FF976E` and Violet `#C0A4FF`. The prototype remembers each accent during the visit.
-
-| Token | Construction |
-|---|---|
-| Edge | Solid 1 px line, 75% scheme border mixed with 25% text in sRGB. Use the scheme accent on a selected edge. |
-| Raised | Light at (-2, -2), blur 5 px. Shade at (+2, +3), blur 6 px. Inset 1 px light top edge. Light mode mixes 16% surface with white for the highlight and uses the border at 44% opacity for shade. |
-| Pressed | Inset (+1, +2), blur 4 px in shade, and inset (-1, -1), blur 2 px in light. Translate a pressed button by 1 px. |
-| Dark relief | Use the same offsets. Mix 93% surface with white for the highlight and black at 38% opacity for shade. |
-| Shape and type | Panel radius 28 px, preview 15 px, pills 24 to 40 px, round player and slider thumbs. Instrument labels are 10 to 12 px uppercase with letter spacing of 0.11 to 0.15 em. Numeric readings use tabular figures. |
-| State | Reserve accent for selection, focus, on-state and measured progress. Keep idle glyphs, headings, dividers and shadows neutral. |
-
-| Component | Interaction and states |
-|---|---|
-| Capability and utility rows | The previewed row raises, with a leading mark and accented icon. Hover waits 200 ms. Focus previews immediately. Click or tap pins and focuses the instructions. Escape restores the pinned preview. |
-| Primary, secondary and icon buttons | Solid ink identifies the primary action. Secondary and circular player controls use the surface fill. Hover strengthens the edge, press insets the face, and keyboard focus draws a 3 px offset ring. Disabled buttons use muted ink and a dashed edge. |
-| Palette, theme and language | Three adjoining segments. Each has its own hit area. Native selects expose component style and the available accent choices. The disabled theme segment identifies dark-only Onyx. |
-| Status chip | Ready and Needs setup pair text with distinct marks. The chip is a readout. |
-| Guide | The circular button and detail action operate one player. The thin arc follows its three beats. Scrubbing pauses and selects a beat. Completion holds the final frame until replay. |
-| Microphone and download | The microphone arc has 17 ticks and a numeric dB readout. Gain drives the simulated level. The download fixture displays 68% and 24 seconds remaining. Bind the product readout to the job contract in §9. |
-| Switch and slider | The caption switch exposes its checked state and moves the thumb. Gain and scrub use native range keyboard input and a 40 px tall hit area around the thin track. The gain percentage and meter update together. |
-
-Reduced motion removes transitions. Forced colors removes elevation and restores system control boundaries. On the 1280 × 720 Chromium prototype, all visible buttons, selects and ranges met 40 × 40 CSS px. Across 28 style, scheme and accent combinations the lowest sampled control edge was **3.27:1** (Flat, Club light) and **4.27:1** within Tactile (Glass dark). These lower bounds use resolved edge and accent colors against surface, current-row fill and the composited panel endpoints. The lowest body, muted or status text ratio on the sampled panel grounds was **5.64:1**. Axe returned zero A/AA violations across those combinations.
-
-### Applying the chosen palette
-
-A separate app-wide slice can transfer the approved light/dark pair into `apps/web/app/theme-tokens.css`. Map ground, surface, selection, ink, muted ink, alert and border to `--bg`, `--surface`, `--row-current`, `--text`, `--muted`, `--warn` and `--border`. Alias `--panel` and `--sidebar` to surface, and `--surface-2`, `--panel-2` and `--control-hover` to selection. Map primary to `--action-background` and the corresponding on-primary ink to `--action-foreground`. Use the scheme accent for selected edges and `--accent-ring`. Preserve the distinct brand gold in Glass. Audit existing accent-filled controls and their `--on-accent` before switching them. Add `--display` for headings and keep `--font` for body text. Exercise semantic success/error states, focus rings and existing accent/gradient consumers on each app surface before rollout. The candidate selector belongs to the comparison prototype.
+Use a local system sans for body text and a local serif for headings. Use 4, 8, 12, 16, 24 and 32 px spacing steps, 8 px control corners and at least 40 px high capability links. Preserve an outlined current navigation pill with a bronze or gold underline. Reduce motion to immediate state changes. Use opaque panels for reduced transparency and system outlines in forced colors.
 
 Implement WCAG 1.4.13: keep the preview across the gap and while pointer or focus is inside either region. Escape dismisses the transient selection and restores the pinned preview without requiring pointer movement or changing document.activeElement, including when focus is on the body, another control or the previewed row. Suppress re-open until a fresh entry. No timeout while reading. A new deliberate selection supersedes the previous one. The detail lives in document flow and remains reachable at high zoom. Expose its title, state and steps to assistive technology. Interactive actions belong in the article, never inside a tooltip role.
 
@@ -235,54 +154,11 @@ On Glass Gold the panels tint a static gradient directly. Hover updates the guid
 | Dashboard light | 242 | 16.7 | 16.8 | 16.8 |
 | Dashboard dark | 241 | 16.7 | 16.8 | 16.8 |
 
-In the English 1280 × 720 Dashboard, the bottom actions ended at 644 CSS px in the resting view. Every capability preview kept the actions within 711 px in English and 692 px in Italian. Playwright found matching x coordinates for the four columns across all seven rows. The two themes passed the sampled axe WCAG A/AA checks in both layouts. Packaged two-core timing and physical display latency remain open.
-
-### Archived prototype hover timing
-
-On Windows, headless Chromium 156.0.8078.4 at 1280 × 720, use Playwright to move the mouse across all seven rows in order three times. Hold each hover for 430 ms to include the 200 ms intent and 180 ms transition. Verify the detail title after each move. Collect consecutive `requestAnimationFrame` timestamp differences throughout each sweep with all three backdrop filters active. Report nearest-rank p95 and frames divided by elapsed seconds.
-
-| Scheme | Frame intervals | Median ms | p95 ms | Longest ms | Mean fps |
-|---|---:|---:|---:|---:|---:|
-| Glass light | 574 | 16.7 | 16.8 | 34.6 | 59.84 |
-| Glass dark | 573 | 16.7 | 16.8 | 17.0 | 59.94 |
-| Royal light | 577 | 16.7 | 16.8 | 16.9 | 59.94 |
-| Royal dark | 573 | 16.7 | 16.8 | 17.0 | 59.94 |
-
-The first Glass light sweep averaged 59.94 fps at 12 px blur. The archived Glass and Royal candidates use 8 px. The host still measured slightly below 60 fps, including one 34.6 ms Glass light interval. Physical display presentation and two-core packaged performance remain open.
-
-### Tactile hover and press timing
-
-Headless Chromium 156.0.8078.4, Windows, 1280 × 720. Sample consecutive `requestAnimationFrame` timestamps while Playwright moves through the seven capability rows twice (270 ms dwell), then during 14 caption switch presses (90 ms down and 90 ms released). The intervals include input, rendering and host scheduling.
-
-| Palette | Interaction | Frames | Median ms | p95 ms | Max ms |
-|---|---|---:|---:|---:|---:|
-| Glass light | hover | 233 | 16.7 | 16.8 | 166.7 |
-| Glass light | press | 181 | 16.7 | 16.9 | 17.1 |
-| Glass dark | hover | 244 | 16.7 | 16.9 | 17.1 |
-| Glass dark | press | 181 | 16.7 | 16.9 | 17.7 |
-| Royal light | hover | 243 | 16.7 | 16.9 | 17.1 |
-| Royal light | press | 178 | 16.7 | 16.9 | 17.0 |
-| Onyx dark | hover | 246 | 16.7 | 16.9 | 18.4 |
-| Onyx dark | press | 181 | 16.7 | 16.8 | 17.0 |
-
-The slowest sampled interval was 166.7 ms in the Glass light hover run. These figures describe browser frame cadence on this host. Native input-to-display latency and the packaged two-core budget still require measurement.
-
-### Dashboard measurements
-
-At 1280 × 720 in headless Chromium, Playwright moved the mouse through all seven rows twice, dwelling 265 ms per row to trigger the 200 ms preview. All five cards used their translucent surfaces, including the guide replacing This computer. A continuous requestAnimationFrame sampler recorded these presentation intervals in milliseconds.
-
-| Tactile scheme | Intervals | Median | 95th percentile | Longest |
-|---|---:|---:|---:|---:|
-| Frost light | 238 | 16.7 | 16.8 | 34.2 |
-| Frost dark | 238 | 16.7 | 16.8 | 16.9 |
-| Onyx | 239 | 16.7 | 16.8 | 17.2 |
-| Glass light | 238 | 16.7 | 16.8 | 34.0 |
-
-A computed-color sweep composited Dashboard surfaces over both gradient endpoints, with the device card and the guide visible in turn. Across 64 combinations of scheme, theme, accent, component style and guide visibility, the lowest text ratio was 4.89:1 (Royal light subtitle) and the lowest control boundary was 3.81:1 (Royal light Help against the gradient). Every visible button and selector measured at least 40 × 40 CSS pixels. The Frost, Glass and Onyx guide views passed automated axe A/AA checks in both component styles. At 320 CSS pixels all seven guide triggers responded to touch in EN and IT. Browser checks also exercised Escape, keyboard focus, zoom at 125% and 150%, forced colors, reduced motion and solid cards with reduced transparency. Packaged compositor timing, screen readers and live device readings still require product integration.
+These timing samples predate the single-link Dashboard rows. Repeat the sweep on the product candidate. Check all seven guides and the three bottom-card actions at 1280 × 720, and check the header and row geometry from 900 px up.
 
 ### Desktop measurement
 
-The tracked [desktop probe](../../tools/perf/home.cjs) runs the built production web app inside Filow's source Electron main process. The timer starts on the actual main window's native `show` event. It sends pointer input to Settings and stops when the visible Settings main landmark exists at `/settings`. Baseline clicks the prompter gear. Home selects the Settings row (`data-home-entry="settings"`) and activates its Settings link. Both arms use the same destination, clock, polling interval and fresh returning-user profile. A missing action, destination or sample fails the run.
+The tracked [desktop probe](../../tools/perf/home.cjs) runs the built production web app inside Filow's source Electron main process. The timer starts on the actual main window's native `show` event. It sends pointer input to Settings and stops when the visible Settings main landmark exists at `/settings`. Baseline clicks the prompter gear. Home selects the Settings row (`data-home-entry="settings"`) and activates its Settings link. Benchmark List as the default. Both arms use the same destination, clock, polling interval and fresh returning-user profile. A missing action, destination or sample fails the run.
 
 From the repository root, prepare each disposable benchmark checkout with `npm ci`, `npm run build` and `npm run vendor -w apps/desktop`. Use the probe from the design revision for both arms. In PowerShell, set `$baseBuild` to the built baseline checkout and `$homeBuild` to the future built Home checkout. Use separate drives from the system profile for the checkout and temp/cache paths. Run sequentially with ports 4970 through 4972 free. Each command prints JSON and leaves a receipt under `tmp/home-perf`.
 
@@ -293,7 +169,7 @@ node tools/perf/home.cjs --baseline $baseBuild --sample
 node tools/perf/home.cjs --home $homeBuild --sample
 ```
 
-Host baseline: 0.9.45 at `523badcc`, production build `O4CCzKNc2yrTVwxcnaX52`, Electron 45.3.2, 1280×820 window, fresh private profiles, offline, 32 logical processors. Use nearest-rank p95 (19th sorted launch of 20). Repeat **both arms** on the same Windows two-core, 8 GB VM with the same display at 60 Hz, GPU configuration and idle state before accepting slice 5. The host readings below establish the measurement procedure. VM and packaged Home results are pending.
+Host baseline: 0.9.45 at `523badcc`, production build `O4CCzKNc2yrTVwxcnaX52`, Electron 45.3.2, 1280×820 window, fresh private profiles, offline, 32 logical processors. Use nearest-rank p95 (19th sorted launch of 20). Repeat **both arms** on the same Windows two-core, 8 GB VM with the same display at 60 Hz, GPU configuration and idle state before accepting slice 6. The host readings below establish the measurement procedure. VM and packaged Home results are pending.
 
 | Metric | Observed baseline | Acceptance on paired hardware |
 |---|---|---|
@@ -308,9 +184,9 @@ Host baseline: 0.9.45 at `523badcc`, production build `O4CCzKNc2yrTVwxcnaX52`, E
 
 ## 8. Accessibility and localization
 
-Use a main landmark, navigation labelled Home, a single h1 and an h2 for the selected tool. Native buttons expose selected state and point to the detail region with aria-controls. Associate the selected trigger with its step text. The article's labelled heading receives focus when opened from a row. Tab and Shift+Tab traverse visible controls in reading order. Enter/Space select a row or activate a button. Enter follows a link. Escape closes an open dialog and returns focus to its opener. Otherwise it restores the pinned preview and preserves focus. No arrow-key navigation required for an ordinary list of buttons. On touch a tap opens instructions before the separate action. Inline progress has a readable name/value. Announce completion, failure and meaningful milestones through one polite status. Never announce each byte. Forced colors uses system ink, border and focus colors. Preserve content and focus ordering when columns stack at 125%, 150% and narrow widths.
+Use a main landmark, navigation labelled Home, a single h1 and an h2 for the selected tool. In List, native buttons expose selected state and point to the detail region with aria-controls. Associate the selected trigger with its step text. The article's labelled heading receives focus when opened from a row. Tab and Shift+Tab traverse visible controls in reading order. Enter/Space select a row or activate a button. Enter follows a link. Escape closes an open dialog and returns focus to its opener. Otherwise it restores the pinned preview and preserves focus. No arrow-key navigation required for an ordinary list of buttons. Dashboard has one tab stop per capability. Enter follows its link, Right Arrow focuses its preview and Escape dismisses it. On touch a tap opens instructions before the separate action. Inline progress has a readable name/value. Announce completion, failure and meaningful milestones through one polite status. Never announce each byte. Forced colors uses system ink, border and focus colors. Preserve content and focus ordering when columns stack at 125%, 150% and narrow widths.
 
-Gate the packaged views in light/dark, EN/IT/RU/RO/JA, at both zooms, keyboard-only and reduced motion. Require zero axe WCAG A/AA violations, zero horizontal overflow at 320 CSS px, visible focus, operable footer and no clipped text. Verify touch and one Windows Narrator pass from the capability name to its steps and action. Decorative preview graphics are hidden from assistive technology when their text is already in the transcript. No clipped captions in Japanese or Russian.
+Gate the packaged views in light/dark, EN/IT/RU/RO/JA, at both zooms, keyboard-only and reduced motion. Require zero axe WCAG A/AA violations, zero horizontal overflow at 320 CSS px, visible focus, reachable Help and no clipped text. Verify touch and one Windows Narrator pass from the capability name to its steps and action. Decorative preview graphics are hidden from assistive technology when their text is already in the transcript. No clipped captions in Japanese or Russian.
 
 **String contract.** Use the split dictionaries `packages/core/src/i18n/{en,it,ru,ro,ja}.ts` and typed keys. Reuse existing language names, `app.tagline`, names of model tiers, permission/recovery actions, V2 step headings, theme switches, About/Report, and existing short buttons wherever identical. Message formatting of numbers, units and remaining time uses Intl for the resolved locale. Preserve interpolation tokens in every translation. The following lists all proposed keys, including the three timed captions for each scene. The prototype's destination-dialog text is reference-only.
 
@@ -380,8 +256,6 @@ Gate the packaged views in light/dark, EN/IT/RU/RO/JA, at both zooms, keyboard-o
 | `home.estimating` | Estimating time | Calcolo del tempo rimanente |
 | `home.size` | Download size: {size} | Dimensione del download: {size} |
 | `home.pending` | Waiting for connection | In attesa di connessione |
-| `home.extracting` | Extracting speech model | Estrazione del modello vocale |
-| `home.extractFailed` | Could not extract the speech model. Retry setup. | Impossibile estrarre il modello vocale. Riprova la configurazione. |
 | `home.verify` | Verifying download | Verifica del download |
 | `home.retry` | Retry download | Riprova il download |
 | `home.desktop` | Open in the desktop app | Apri nell’app desktop |
@@ -397,11 +271,8 @@ Gate the packaged views in light/dark, EN/IT/RU/RO/JA, at both zooms, keyboard-o
 | `home.replay` | Replay guide | Rivedi la guida |
 | `home.back` | Back to Home | Torna alla Home |
 | `home.stopReturn` | End take and return Home | Concludi la prova e torna alla Home |
-| `home.credential` | Add your OpenRouter key | Aggiungi la tua chiave OpenRouter |
-| `home.cloudHint` | Use this key for cloud requests. | Usa questa chiave per le richieste cloud. |
 | `home.powerpoint` | Connect PowerPoint | Collega PowerPoint |
 | `home.pptHint` | Install the Filow task pane for this computer. | Installa il riquadro attività di Filow su questo computer. |
-| `home.screenTier` | For pictures, choose a setup with screen support. | Per le immagini, scegli una configurazione che supporti lo schermo. |
 | `home.guide.language.step1` | Open the language list. | Apri la lista delle lingue. |
 | `home.guide.language.step2` | Choose a language. | Scegli una lingua. |
 | `home.guide.language.step3` | Continue in that language. | Continua nella lingua scelta. |
@@ -423,18 +294,45 @@ Gate the packaged views in light/dark, EN/IT/RU/RO/JA, at both zooms, keyboard-o
 | `home.office` | Connect your presentation | Collega la presentazione |
 | `home.boardProvider` | Choose a provider for lessons | Scegli un fornitore per le lezioni |
 | `home.store` | Reopen the task list | Riapri la lista delle attività |
+| `home.dash.layout` | Home layout | Disposizione Home |
+| `home.dash.list` | List | Elenco |
+| `home.dash.dashboard` | Dashboard | Panoramica |
+| `home.dash.morning` | Good morning | Buongiorno |
+| `home.dash.afternoon` | Good afternoon | Buon pomeriggio |
+| `home.dash.evening` | Good evening | Buonasera |
+| `home.dash.choose` | What do you want to do? | Cosa vuoi fare? |
+| `home.dash.computer` | This computer | Questo computer |
+| `home.dash.tier` | Setup tier | Profilo di configurazione |
+| `home.dash.listening` | Listening · {level} dB | In ascolto · {level} dB |
+| `home.dash.idle` | Idle | Inattivo |
+| `home.dash.paired` | Paired | Abbinato |
+| `home.dash.unpaired` | Unpaired | Non abbinato |
+| `home.dash.resume` | Continue | Continua |
+| `home.dash.noScript` | No recent script | Nessun copione recente |
+| `home.dash.openScript` | Open script | Apri copione |
+| `home.dash.today` | Today | Oggi |
+| `home.dash.oneTask` | 1 task left | 1 attività da completare |
+| `home.dash.tasks` | {n} tasks left | {n} attività da completare |
+| `home.dash.allDone` | All done for today | Tutto completato per oggi |
+| `home.dash.viewTasks` | View tasks | Vedi attività |
+| `home.dash.tip` | Tip | Suggerimento |
+| `home.dash.tipTitle` | Rehearse with talking points | Fai una prova con i punti chiave |
+| `home.dash.closeGuide` | Close guide | Chiudi guida |
+| `home.dash.open` | Open {name} | Apri {name} |
 
 RU, RO and JA ship in the same slice as their corresponding EN/IT changes. Reject missing, empty or English fallback captions on these screens. Review terminology in context and preserve platform-specific key names.
 
-Prototype verification on the design candidate: Playwright exercised all nine actions in EN and IT, the talking-points clip, pointer hover and keyboard selection. A 320 CSS px touch run tapped all nine rows, including the label inside the button, and reached the associated instructions with no horizontal overflow. Preserve the trigger and its descendants during focus-driven updates so a tap can finish on the original target. All seven screenshot states (four size/theme combinations, two Whiteboard hover previews and Italian Home) had zero axe A/AA violations. Escape restored the pinned preview with focus on the body, row or guide control. The clip held all three ticks at completion and Replay restarted at zero. CSS zoom checks at 125% and 150% found no horizontal overflow. Native scaling and a screen-reader pass remain packaged checks.
+Earlier List prototype checks: Playwright exercised all nine actions in EN and IT, the talking-points clip, pointer hover and keyboard selection. A 320 CSS px touch run tapped all nine rows, including the label inside the button, and reached the associated instructions with no horizontal overflow. Preserve the trigger and its descendants during focus-driven updates so a tap can finish on the original target. All seven screenshot states (four size/theme combinations, two Whiteboard hover previews and Italian Home) had zero axe A/AA violations. Escape restored the pinned preview with focus on the body, row or guide control. The clip held all three ticks at completion and Replay restarted at zero. CSS zoom checks at 125% and 150% found no horizontal overflow. Native scaling and a screen-reader pass remain packaged checks.
+
+Round 3 Dashboard checks in Chrome covered both themes and EN/IT at 900, 950, 1000, 1090, 1100, 1280, 1451 and 1920 CSS px. All 32 states kept the header controls on one line with zero horizontal overflow or row-name collisions. All seven Italian Dashboard rows at 320 px opened their guides by touch and reached the destination dialog. The four Dashboard screenshot states and the open Prototype menu passed the sampled axe A/AA checks.
 
 ## 9. Minimal back-end contracts
 
 **Snapshot.** New read-only IPC `home:state()` returns `{revision, capabilities: {[id]: {state, reason?, jobId?, mode?}}, job?}`. Use the predicates in §2 with existing speech, model, hook, slideshow, pairing and settings state. Return checking for unknown evidence. Refresh on Home focus and on relevant setting or connection changes. Web-only capabilities use their existing local state. A card never opens a mic, requests elevation or starts inference to determine readiness. Use allowlisted reason codes; keep device identifiers, keys, screenshots and pairing codes out of the snapshot.
 
-**One job stream.** Accept the existing setup offer once by plan id and persist the job before opening Home. Each of Welcome, Home and Settings subscribes to `home:changed(snapshot)` before fetching the snapshot; render the newest revision. Aggregate the selected missing bytes from the existing download owners. Job fields: `{id, revision, phase, receivedBytes, totalBytes?, etaSeconds?, errorCode?}`. Phases: queued, downloading, extracting, verifying, paused, failed, complete. Keep the accepted denominator across views. Display floor(100 × received/total) capped at 99 until all selected assets are usable. A zero-byte plan is ready. Display estimating while the total or rate is unknown. Use a rolling 10 s rate for ETA. On extraction failure publish the translated reason, retain completed assets and expose retry for the same job. The Server 2022 fixture (F7) exercises a missing bzip2 decoder after a complete transfer.
+**Download state, consumed in slice 3.** Project the X-19-6 job ID, revision, phase, byte counts, percent, ETA and recovery action into the snapshot. Subscribe before the initial read, discard older revisions, and refresh after reconnect. Use its formatted progress and X-19-2 unpack result in every affected card. Unknown totals show estimating. Setup actions open the existing owner's UI.
 
-**User actions.** Scope setup retry/stop to the current job. Use the existing download owners and cancellation paths. The explicit Office request validates desktop main-frame sender and platform before calling the existing installer. The explicit cloud key form saves via the protected secret store and returns configured status only.
+**Dashboard reads, slice 5.** Extend the snapshot with resolved tier, mic status and optional active level, and pairing status. Read the current profile's optional recent script as {ref, title} and today's optional daily summary as {localDate, incompleteCount}. Distinguish a successful empty lookup from an unavailable owner. Validate the reference on resume. Refresh on script or task changes, local midnight and focus. Keep only an explicit Dashboard choice in the existing preferences store. Missing or invalid preferences resolve to List.
 
 ## 10. Delivery slices and acceptance
 
@@ -442,11 +340,12 @@ Ship each slice as one reversible change. No experiment flag. For each candidate
 
 | Slice | Change and test | Pass bar |
 |---|---|---|
-| 1. Launch and links | Add only `/home` with nine destinations, an idle header link back and the fallback in §3. Points/Slides/Phone go to `/`, Dictation to `/settings/local`, and the other five use their existing destinations in §2. Unit-test fallback, pending practice and auto setup. In packaged e2e open each entry, take a screenshot and exercise the idle header link before starting a take. | 4/4 ordinary returning launches reach Home, 9/9 destinations respond, 0 lost takes. Both existing setup and practice branches pass. |
-| 2. Contextual actions and returns | Add Slides/Phone intents, Dictation anchor, guarded Office install, Home menu/tray item, guarded save/stop/cancel and all workspace returns. Ship Help's Home return with both allowlist changes. Extend `apps/web/app/tour/first-use.test.tsx` and desktop route tests for Home, root, setup and rejected external/near-match URLs. Wire readiness and prompt only in the relevant capability. Remove the startup firewall call at main.js:2791, first-use Office prompt at 2820-2836 (retain existing-install registration), and cloud key dialog at 2838-2845. Capture setup reasons and exercise native triggers, canceled install and active-take cancel. | 0 unsolicited dialogs in 5 clean starts, 3/3 contextual triggers work, 9/9 status fixtures and both allowlists pass, 0 interrupted takes on cancel. |
-| 3. Setup across navigation | Persist the accepted job and move all subsequent default launches to Home, including pending V2 choices and practice invitations. Unit-test idempotent migration, unknown totals, extraction failure and retry. Packaged setup fixture streams fixed bytes. Capture Welcome, Home and Settings at one revision. | 1 acceptance schedules every missing asset; all 3 views agree to the byte and percent; 0 duplicate jobs on relaunch. 100% only after verification, ETA within 20% at constant rate after 10 s. Failed extraction produces 1 visible localized error with retry. |
-| 4. Guided onboarding and clips | Ship captioned hub scenes and four supplemental step guides. Preserve the localized narrated intro, Quick start dimensions and disclosure (§5). Run intro-media and welcome-layout tests plus packaged onboarding, keyboard, fake mic, device failure and localized screenshots. | 9 hub and 4 supplemental guides ≤250,000 bytes each; all 5 languages have captions and intro audio; 0 autoplay audio; Enter reaches Home in ≤4 default Continue actions. |
-| 5. Performance and accessibility | Run §7 paired probes, packaged a11y and Narrator. Capture both themes and sizes. Hover Whiteboard with body focused and press Escape; Tab to Whiteboard and press Escape again. Check the pinned content and active element in both cases. Verify tapping a row exposes the same steps before opening a tool. | All §7 budgets on matched two-core runs, 2/2 Escape cases preserve focus, 0 axe violations and 0 clipped controls at either zoom, first point tick and phone pairing both succeed. |
+| 1. Launch and links | Add the Glass Gold, Flat List at `/home` with nine destinations, an idle header link back and the fallback in §3. Points/Slides/Phone go to `/`, Dictation to `/settings/local`, and the other five use their existing destinations in §2. Unit-test fallback, pending practice and auto setup. In packaged e2e open each entry, take a screenshot and exercise the idle header link before starting a take. | 4/4 ordinary returning launches reach Home, 9/9 destinations respond, 0 lost takes. Both existing setup and practice branches pass. |
+| 2. Contextual actions and returns | Add Slides and Phone intents that open the X-19-6 Office and firewall entry points, Dictation anchor, Home menu and tray item, save/stop/cancel guards and workspace returns. Extend tour and desktop allowlist tests for Home, root, setup and rejected near matches. Exercise cancel during a packaged take and capture the return to Home. | 2/2 contextual entries reach the requested flow, 2/2 tour allowlists pass, 0 interrupted takes on cancel. |
+| 3. Readiness and setup progress | Implement the read-only capability snapshot. After Welcome, show Home for accepted or deferred setup and put pending practice under Help. Unit-test unknown, stale and out-of-order state. Replay X-19-6 events and the X-19-2 unpack outcome in packaged fixtures. Capture Welcome, Home and Settings at one revision. | 9/9 capability fixtures match; 3/3 views agree on bytes and percent; 0 stale revisions displayed after reconnect. |
+| 4. Guided onboarding and clips | Ship captioned hub scenes and four supplemental step guides, using X-19-5's selected tier. Run intro-media and welcome-layout tests plus packaged onboarding with keyboard, fake mic, device failure and localized screenshots. | 9 hub and 4 supplemental guides ≤250,000 bytes each; 5/5 languages have captions and intro audio; 0 autoplay audio; Enter reaches Home in ≤4 default Continue actions. |
+| 5. Dashboard opt-in | After slice 3, implement the Dashboard reads in §9 and ship the view, Settings choice and §8 strings together. Test missing and stale script refs, zero and unavailable task counts, local midnight and idle mic. In the package choose Dashboard, relaunch, open all seven links and return to List. Capture fresh and populated profiles. | 2/2 preferences survive restart, 100% of unset preferences open List, 7/7 links open their destination, 0 mic starts on Home. All five locales pass the single-row header and row-name checks in R434. |
+| 6. Performance and accessibility | Run §7 paired probes and packaged checks in both layouts. Capture both themes and sizes. Check Escape with focus on the body and on a previewed row. Exercise touch and Narrator. | All §7 budgets on matched two-core runs, 2/2 Escape cases preserve focus, 0 axe violations and 0 clipped controls at either zoom, first point tick and phone pairing both succeed. |
 
 ## 11. Risks and boundaries
 
