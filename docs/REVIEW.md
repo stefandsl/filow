@@ -486,3 +486,4 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R559 (2026-11-29, X-21-1): Exclude whiteboard highlight marks from connector attachment inference. Check an unbound arrow ending beside a translucent mark corner.
 
 - R560 (2026-11-29, X-19-10): Keep system speech available when the answer language has no listed voice. Check: stream answers in all five languages with only an English voice, then empty the inventory and verify the platform default receives the answer.
+- R561 (2026-11-29, X-19-10): Preserve the answer language during empty voice discovery and account for unreadable scripts with an English voice. Check the Russian and Japanese audio against an English control, the visible installation hint, and the skip reason from speaker through panel timing.

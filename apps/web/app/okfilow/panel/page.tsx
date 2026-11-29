@@ -30,6 +30,7 @@ import { FREELLM_DOWNLOAD_URL, freellmCodeOf, localizeFreeLlmError } from "@/lib
 import { FreeLlmPanelNotes } from "./freellm-notes";
 import { createOutboundController, type OutboundController } from "@/lib/buddy/outboundClient";
 import { ConsentList, OutboundNotice, OutboundPill } from "../outbound-ui";
+import { markSentence, markTime, markVoiceSkipped, perfSignal, sendTimings, type AnswerTiming } from "./timings";
 import { VoiceSettings } from "./voice-settings";
 import { requestLanguage } from "@/lib/buddy/lang";
 import { getSetupPreference } from "@/lib/prefs";
@@ -70,32 +71,6 @@ const NO_CAPTURE: OkFilowCapture = { images: [], screens: [], displays: [], mark
 const PHONE_NOTICE_MS = 60_000;
 function saveHistory(h: BuddyTurn[]) {
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(-12))); } catch { /* storage off: memory only */ }
-}
-
-/**
- * The speed baseline's marks of one answer (docs/perf/LATENCY-2026-11.md): wall times (Date.now(), ms)
- * handed to the desktop shell once, at the answer's end, which logs numbers and fixed names only
- * (apps/desktop/okfilow-timings.js). `ended`: the end is claimed (a Stop sends a moment later).
- */
-type AnswerTiming = { run: number | "-"; kind: "voice" | "typed"; marks: Record<string, number>; voiceSkip?: string; ended: string | null };
-/** Live signals for the speed baseline's harness (tools/eval/latency.mjs): numbers or fixed words only. */
-const perfSignal = (name: "okfMicOpenAt" | "okfRun" | "okfFetchAt" | "okfVoiceAt" | "okfEnd", value?: string | number) => {
-  if (typeof document === "undefined") return;
-  if (value === undefined) delete document.documentElement.dataset[name];
-  else document.documentElement.dataset[name] = String(value);
-};
-/** Hands the marks to the shell, once per answer (the first end wins). */
-function sendTimings(tm: AnswerTiming | null, end: string, bridge = okFilowBridge()) {
-  if (!tm || tm.ended) return;
-  tm.ended = end;
-  bridge?.timings?.({ run: tm.run, kind: tm.kind, end, marks: tm.marks,
-    voiceSkip: tm.marks.voice === undefined ? tm.voiceSkip ?? (tm.marks.sentence === undefined ? "noSentence" : "noStart") : undefined,
-  });
-  perfSignal("okfEnd", end);
-}
-/** The first time of a mark wins; nothing is marked once the answer has ended. */
-function markTime(tm: AnswerTiming | null, name: string, at = Date.now()) {
-  if (tm && !tm.ended && tm.marks[name] === undefined) tm.marks[name] = at;
 }
 
 const HOTKEY_LABEL: Record<string, string> = { "ctrl+alt": "Ctrl + Alt", "ctrl+shift": "Ctrl + Shift", "alt+shift": "Alt + Shift", "ctrl+meta": "Ctrl + Win" };
@@ -430,10 +405,7 @@ export default function OkFilowPanel() {
     // A refused key or a used-up quota: said once in plain words, and this PC's voices read from then on.
     onCloudError: (error) => reportProblem.current(error) !== null,
     onFallback: (reason) => setNote(tRef.current(`voiceWhy_${reason}`)),
-    onVoiceSkipped: (id, reason) => {
-      const tm = timing.current;
-      if (tm?.run === id && !tm.ended) tm.voiceSkip = reason;
-    },
+    onVoiceSkipped: (id, reason) => markVoiceSkipped(timing.current, id, reason),
     onNoVoice: (language) => {
       const notice = missingVoiceNotice(langRef.current, language);
       setNote(notice);
@@ -713,11 +685,8 @@ export default function OkFilowPanel() {
       unpaused: () => turn.current.unpaused(id),
       said: resume?.said,
       speak: async (sentence, base) => {
-        markTime(tm, "sentence");
-        if (!voiced) {
-          tm.voiceSkip = opts.phone ? "phone" : "typedVoiceOff";
-          return;
-        }
+        markSentence(tm, voiced, Boolean(opts.phone));
+        if (!voiced) return;
         setMode("speaking");
         await speak(sentence, id, answerLang, base);
       },

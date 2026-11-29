@@ -21,6 +21,18 @@ const isLang = (v: unknown): v is VoiceLang => (VOICE_LANGS as readonly string[]
 
 const BCP47: Record<VoiceLang, string> = { en: "en-US", it: "it-IT", ru: "ru-RU", ro: "ro-RO", ja: "ja-JP" };
 
+/** Pick from the caller's permitted voices. English Windows voices produce no speech for
+ * Russian and Japanese text. An empty list can still use the platform default with a language hint. */
+export function systemVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang) {
+  const language = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().split(/[-_]/)[0];
+  const matches = voices.filter(v => language(v) === lang);
+  const match = matches.find(v => v.localService) ?? matches[0];
+  const voice = match ?? voices.find(v => v.localService && v.default)
+    ?? voices.find(v => v.localService) ?? voices.find(v => v.default) ?? voices[0] ?? null;
+  const unreadable = voice && language(voice) === "en" && (lang === "ru" || lang === "ja");
+  return { voice, match, unreadable, tag: match || !voice ? BCP47[lang] : voice.lang };
+}
+
 /**
  * The language of a text, for picking the voice (packages/core/src/spoken.ts). `fallback` (the app
  * language) decides when the text gives no hint.
@@ -214,7 +226,7 @@ export type SpeakerDeps = {
   onFallback?(reason: VoiceFallback): void;
   /** No matching voice is listed for the answer language (once per language). */
   onNoVoice?(lang: VoiceLang): void;
-  onVoiceSkipped?(id: number, reason: "voiceOff" | "systemUnavailable" | "consentDismissed" | "speechError"): void;
+  onVoiceSkipped?(id: number, reason: "voiceOff" | "systemUnavailable" | "consentDismissed" | "speechError" | "noMatchingVoice"): void;
   /**
    * The voice is on sentence `index` of the text it was given (splitSentences): told once per
    * sentence, so the answer bubble can keep that sentence in view. Exact for this PC's voice; worked
@@ -265,6 +277,7 @@ export function createSpeaker(deps: SpeakerDeps) {
   const told = new Set<VoiceFallback>();
   /** The online voice's account was refused (onCloudError): this speaker reads with a voice of this PC from now on. */
   let cloudDown = false;
+  const waitedForVoices = new Set<VoiceLang>();
   const missingReported = new Set<VoiceLang>();
   /** Paused: the voice finishes what cannot be cut cleanly (a sentence, a piece) and holds the rest. */
   let held = false;
@@ -513,11 +526,12 @@ export function createSpeaker(deps: SpeakerDeps) {
     URL.revokeObjectURL(url);
   }
 
-  async function system(text: string, lang: VoiceLang, live: () => boolean, run = 0) {
+  async function system(text: string, lang: VoiceLang, live: () => boolean, run = 0, tryNatural = false) {
     const synth = window.speechSynthesis;
     synth?.cancel();
     // Chromium can populate its installed voices asynchronously on the first call.
-    if (synth && !synth.getVoices().length && !missingReported.has(lang)) {
+    if (synth && !synth.getVoices().length && !waitedForVoices.has(lang)) {
+      waitedForVoices.add(lang);
       const changed = () => nudge?.();
       synth.addEventListener("voiceschanged", changed);
       try {
@@ -528,19 +542,26 @@ export function createSpeaker(deps: SpeakerDeps) {
       if (!live()) return;
     }
     const voices = synth?.getVoices() ?? [];
-    const matches = voices.filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang);
-    const match = matches.find(v => v.localService) ?? matches[0];
-    if (!match && !missingReported.has(lang)) {
-      missingReported.add(lang);
-      deps.onNoVoice?.(lang);
+    const { voice, match, unreadable, tag } = systemVoice(voices, lang);
+    if (!match && voices.length && tryNatural) {
+      const status = await deps.bridge()?.tts?.status().catch(() => null);
+      if (!live()) return;
+      if (status?.installed && status.mode === "natural") {
+        const reason = await natural(text, lang, live, run, true);
+        if (!reason || !live()) return;
+      }
     }
-    if (!synth) {
-      deps.onVoiceSkipped?.(run, "systemUnavailable");
+    const reportMissing = () => {
+      if (!missingReported.has(lang)) {
+        missingReported.add(lang);
+        deps.onNoVoice?.(lang);
+      }
+    };
+    if (!synth || (voices.length && !match)) reportMissing();
+    if (!synth || unreadable) {
+      deps.onVoiceSkipped?.(run, synth ? "noMatchingVoice" : "systemUnavailable");
       return;
     }
-    // An empty Chromium inventory can still speak through the platform default.
-    const voice = match ?? voices.find(v => v.localService && v.default)
-      ?? voices.find(v => v.localService) ?? voices.find(v => v.default) ?? voices[0] ?? null;
     // One sentence at a time, so a pause can fall between two sentences: the one being spoken is
     // finished, the next ones wait, and resume starts with the first sentence not spoken yet.
     const base = said.done;
@@ -553,12 +574,15 @@ export function createSpeaker(deps: SpeakerDeps) {
       if (!live()) break;
       const u = new SpeechSynthesisUtterance(list[i]);
       u.voice = voice;
-      if (voice) u.lang = match ? BCP47[lang] : voice.lang;
+      u.lang = tag;
       u.rate = 1.05 * (deps.status()?.speed ?? 1);
       let ended = false;
       u.onend = () => { ended = true; nudge?.(); };
       u.onerror = () => {
-        if (live()) deps.onVoiceSkipped?.(run, "speechError");
+        if (live()) {
+          if (!voice) reportMissing();
+          deps.onVoiceSkipped?.(run, "speechError");
+        }
         ended = true;
         nudge?.();
       };
@@ -584,7 +608,7 @@ export function createSpeaker(deps: SpeakerDeps) {
     const voice = opts.voice ?? s?.voice ?? "system";
     said = { list: [], done: 0 };
     toldAt = -1;
-    if (!text.trim()) return;
+    if (!text.trim() || !live()) return;
     if (voice === "off") {
       deps.onVoiceSkipped?.(id, "voiceOff");
       return;
@@ -597,7 +621,7 @@ export function createSpeaker(deps: SpeakerDeps) {
       const reason = await natural(text, lang, live, id);
       if (!reason || !live()) return;
     }
-    return system(text, lang, live, id);
+    return system(text, lang, live, id, voice !== "natural");
   }
 
   /** Loads the natural voice as soon as a question starts, so the answer does not wait for it. */

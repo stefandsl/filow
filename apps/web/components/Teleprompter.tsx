@@ -1,4 +1,6 @@
 "use client";
+import { systemVoice, type VoiceLang } from "@/lib/buddy/voice";
+import { missingVoiceNotice } from "@/lib/buddy/text";
 import { Icon } from "./icons";
 import { MicrophoneSelect } from "./MicrophoneSelect";
 import type { MicWarning } from "@filow/stt";
@@ -1112,19 +1114,31 @@ export function PreparedWaterCycle({ onClose, onComplete }: { onClose(): void; o
   }, [bridge, view.turn, view.phase]);
   const narration = view.reading && (view.phase === "guiding" || view.phase === "explained")
     ? t(view.phase === "guiding" ? "lesson.guide" : "lesson.result", view.reading) : "";
+  const reported = useRef(new Set<VoiceLang>());
+  const [voiceNotice, setVoiceNotice] = useState("");
   useEffect(() => {
     if (!narration) return;
     const id = generation.current;
     let live = true;
-    const finished = () => {
-      if (live && generation.current === id && view.phase === "explained") onComplete?.(narration);
-    };
     const speech = window.speechSynthesis;
-    const voice = speech?.getVoices().find(v => v.localService && v.lang.split(/[-_]/)[0] === lang);
-    if (!voice) { finished(); return; }
+    const choice = systemVoice(speech?.getVoices().filter(v => v.localService) ?? [], lang);
+    let notice = "";
+    if (!choice.match && !reported.current.has(lang)) {
+      reported.current.add(lang);
+      notice = missingVoiceNotice(lang, lang);
+      setVoiceNotice(notice);
+    }
+    const finished = () => {
+      if (live && generation.current === id && view.phase === "explained") onComplete?.(notice ? narration + "\n\n" + notice : narration);
+    };
+    if (!speech || !choice.voice || choice.unreadable) {
+      console.info("Lesson narration", speech ? "noMatchingVoice" : "systemUnavailable");
+      finished();
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(narration);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
+    utterance.voice = choice.voice;
+    utterance.lang = choice.tag;
     utterance.onend = finished;
     utterance.onerror = finished;
     speech.speak(utterance);
@@ -1180,6 +1194,7 @@ export function PreparedWaterCycle({ onClose, onComplete }: { onClose(): void; o
       {["checking", "preparing", "dispatched"].includes(view.phase) && <p>{t("lesson.waiting")}</p>}
       {view.phase === "interrupted" && <button className="btn" onClick={() => void control("reconcile")}>{t("lesson.reconcile")}</button>}
       {narration && <p>{narration}</p>}
+      {voiceNotice && <p role="status">{voiceNotice}</p>}
       {view.phase === "explained" && <p>{t("lesson.transfer")}</p>}
       {view.phase === "held" && <p role="status">{t("lesson.held")}</p>}
       {view.phase !== "idle" && <button className="btn" onClick={() => void control("stop")}>{t("lesson.stop")}</button>}

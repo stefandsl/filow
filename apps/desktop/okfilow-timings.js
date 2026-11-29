@@ -10,7 +10,7 @@ const MARKS = Object.freeze([
   "fetchStart", "firstToken", "text", "sentence", "synth", "voice", "mark",
   "stopAt", "stopHeard", "silent", "warmStart", "warmEnd",
 ]);
-const VOICE_SKIPS = Object.freeze(["voiceOff", "systemUnavailable", "consentDismissed", "speechError", "phone", "typedVoiceOff", "noSentence", "noStart"]);
+const VOICE_SKIPS = Object.freeze(["voiceOff", "systemUnavailable", "consentDismissed", "speechError", "noMatchingVoice", "phone", "typedVoiceOff", "noSentence", "noStart"]);
 const COUNTS = Object.freeze(["afterStop"]);
 const KINDS = Object.freeze(["voice", "typed", "warm"]);
 const ENDS = Object.freeze(["done", "stopped", "superseded", "error", "agent", "whiteboard", "dismissed"]);

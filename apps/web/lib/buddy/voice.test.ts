@@ -118,6 +118,7 @@ function setup(over: Partial<OkFilowStatus> = {}, opts: { tts?: boolean; cloudAu
   const modes = new Set<(m: { mode: OkFilowMode }) => void>();
   const fallbacks: VoiceFallback[] = [];
   const noVoice: string[] = [];
+  const skipped = vi.fn();
   const state = { status: { voice: "natural", speed: 1, offline: false, naturalVoice: 3, ...over } as OkFilowStatus, turn: 1, ui: "en" };
   const bridge = {
     tts: opts.tts === false ? undefined : t.tts,
@@ -130,15 +131,16 @@ function setup(over: Partial<OkFilowStatus> = {}, opts: { tts?: boolean; cloudAu
     uiLang: () => state.ui,
     cloudAudio: opts.cloudAudio,
     onFallback: (r) => fallbacks.push(r),
+    onVoiceSkipped: skipped,
     onNoVoice: (l) => noVoice.push(l),
     player: () => { const p = fakePlayer(); players.push(p); return p; },
   });
-  return { ...t, speaker, players, fallbacks, noVoice, state, mode: (mode: OkFilowMode) => { for (const fn of [...modes]) fn({ mode }); }, modeListeners: () => modes.size };
+  return { ...t, speaker, players, fallbacks, noVoice, skipped, state, mode: (mode: OkFilowMode) => { for (const fn of [...modes]) fn({ mode }); }, modeListeners: () => modes.size };
 }
 
 /** The voice built into the PC, as the panel sees it. */
 function fakeSynth(voices: Array<{ lang: string; localService: boolean; name: string }> = ["en", "it"].map(lang => ({ lang, localService: true, name: lang }))) {
-  const spoken: Array<{ text: string; lang: string; rate: number; voice: { name: string } | null; onend?: () => void }> = [];
+  const spoken: Array<{ text: string; lang: string; rate: number; voice: { name: string } | null; onend?: () => void; onerror?: () => void }> = [];
   const events = new EventTarget();
   const synth = {
     addEventListener: events.addEventListener.bind(events),
@@ -405,7 +407,6 @@ describe("this PC's voice", () => {
 
   it.each([
     ["en", "Click Save."], ["it", "Fai clic su Salva."], ["ro", "Apasă pe Salvare."],
-    ["ru", "Нажмите Сохранить."], ["ja", "保存をクリックしてください。"],
   ])("reads a streamed %s answer on a PC with only an English voice", async (lang, answer) => {
     const { spoken } = fakeSynth([VOICES[0]]);
     const s = setup({ voice: "system" });
@@ -420,6 +421,56 @@ describe("this PC's voice", () => {
     await done;
     expect(spoken).toMatchObject([{ text: answer, voice: { name: "David" } }]);
     expect(s.noVoice).toEqual(lang === "en" ? [] : [lang]);
+  });
+
+  it.each([["ru", "Нажмите Сохранить."], ["ja", "保存をクリックしてください。"]])(
+    "reports unreadable %s answers once and records each skipped turn", async (lang, answer) => {
+      const { spoken } = fakeSynth([VOICES[0]]);
+      const s = setup({ voice: "system" });
+      for (const id of [1, 2]) {
+        s.state.turn = id;
+        const queue = createProgressiveSpeech({
+          isCurrent: () => s.state.turn === id,
+          speak: sentence => s.speaker.speak(sentence, id, { lang }),
+        });
+        queue.update(answer, false, true);
+        await queue.finish(answer);
+      }
+      expect(spoken).toEqual([]);
+      expect(s.noVoice).toEqual([lang]);
+      expect(s.skipped.mock.calls).toEqual([[1, "noMatchingVoice"], [2, "noMatchingVoice"]]);
+    });
+
+  it("reads a missing language with the installed natural voice before a foreign voice", async () => {
+    const { spoken } = fakeSynth([VOICES[0]]);
+    const s = setup({ voice: "system" });
+    vi.spyOn(s.tts, "status").mockResolvedValue({ installed: true, mode: "natural" } as OkFilowTtsStatus);
+    const done = s.speaker.speak("保存をクリックしてください。", 1, { lang: "ja" });
+    await tick(0);
+    expect(s.requests[0]).toMatchObject({ lang: "ja" });
+    s.chunk({ id: 1, last: true });
+    s.reply(OK);
+    await tick(80);
+    await done;
+    expect(spoken).toEqual([]);
+    expect(s.skipped).not.toHaveBeenCalled();
+  });
+
+  it("reports an unavailable synthesizer", async () => {
+    vi.stubGlobal("window", {});
+    const s = setup({ voice: "system" });
+    await s.speaker.speak("Hello.", 1);
+    expect(s.skipped.mock.calls).toEqual([[1, "systemUnavailable"]]);
+  });
+
+  it.each([false, true])("reports synthesis errors only for a current answer (superseded %s)", async superseded => {
+    const { spoken } = fakeSynth(VOICES);
+    const s = setup({ voice: "system" });
+    const done = s.speaker.speak("Hello.", 1);
+    if (superseded) s.state.turn++;
+    spoken[0].onerror?.();
+    await done;
+    expect(s.skipped.mock.calls).toEqual(superseded ? [] : [[1, "speechError"]]);
   });
 
   it("uses the local default for repeated missing-language answers and gives one notice", async () => {
@@ -466,7 +517,7 @@ describe("this PC's voice", () => {
     expect(s.noVoice).toEqual([]);
   });
 
-  it("tries the platform default with an empty inventory and reports the missing language once", async () => {
+  it("tries the platform default with the answer language while the inventory is unknown", async () => {
     const { spoken } = fakeSynth([]);
     const s = setup({ voice: "system" });
     for (const text of ["Apri il menu.", "Scegli Salva."]) {
@@ -474,8 +525,8 @@ describe("this PC's voice", () => {
       await tick(3200);
       await done;
     }
-    expect(spoken).toMatchObject([{ text: "Apri il menu.", voice: null, lang: "" }, { text: "Scegli Salva.", voice: null, lang: "" }]);
-    expect(s.noVoice).toEqual(["it"]);
+    expect(spoken).toMatchObject([{ text: "Apri il menu.", voice: null, lang: "it-IT" }, { text: "Scegli Salva.", voice: null, lang: "it-IT" }]);
+    expect(s.noVoice).toEqual([]);
   });
   it("stops at once when interrupted", async () => {
     const { synth } = fakeSynth(VOICES);
@@ -493,6 +544,7 @@ describe("this PC's voice", () => {
     await s.speaker.speak("Hello.", 1);
     s.state.status.voice = "natural";
     await s.speaker.speak("   ", 1);
+    expect(s.skipped.mock.calls).toEqual([[1, "voiceOff"]]);
     expect(spoken).toEqual([]);
     expect(s.requests).toEqual([]);
   });
@@ -565,6 +617,7 @@ describe("the cloud voice", () => {
     await done;
     const closed = setup({ voice: "cloud" }, { cloudAudio: async () => null });
     await closed.speaker.speak("Hello again.", 1);
+    expect(closed.skipped.mock.calls).toEqual([[1, "consentDismissed"]]);
     expect(spoken).toHaveLength(1);
     expect(FakeAudio.made).toHaveLength(0);
   });

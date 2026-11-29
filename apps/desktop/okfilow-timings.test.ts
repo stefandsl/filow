@@ -29,7 +29,9 @@ describe("okfilow timings line (the speed baseline's panel marks in startup.log)
 
   it("logs only known voice skip reasons for answers without an audible mark", () => {
     const payload = { kind: "typed", end: "done", marks: { asked: 1 }, voiceSkip: "speechError" };
-    expect(timingsLine(payload)).toContain("; voiceSkip speechError");
+    for (const reason of ["voiceOff", "systemUnavailable", "consentDismissed", "speechError", "noMatchingVoice", "phone", "typedVoiceOff", "noSentence", "noStart"]) {
+      expect(timingsLine({ ...payload, voiceSkip: reason })).toContain(`voiceSkip ${reason}`);
+    }
     expect(timingsLine({ ...payload, marks: { asked: 1, voice: 2 } })).not.toContain("voiceSkip");
     expect(timingsLine({ ...payload, voiceSkip: "private text" })).not.toContain("private text");
   });
