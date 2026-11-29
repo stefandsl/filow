@@ -307,7 +307,7 @@ export type OkFilowBridge = {
    * The speed baseline's marks of one answer (wall times, ms since 1970, or counts): main writes numbers
    * and fixed names only to the log (apps/desktop/okfilow-timings.js). Absent in a desktop build older than it.
    */
-  timings?(payload: { run: number | string; kind: "voice" | "typed" | "warm"; end: string; marks: Record<string, number> }): void;
+  timings?(payload: { run: number | string; kind: "voice" | "typed" | "warm"; end: string; voiceSkip?: string; marks: Record<string, number> }): void;
   /**
    * How long the microphone took to open: "live" (open, being listened to), "late" (it opened after the
    * wait was abandoned and was closed at once), "waiting" (abandoned, still not open). `fallback`: the

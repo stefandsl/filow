@@ -484,3 +484,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R557 (2026-11-29, X-21-1): Spread crowded connector ends in the order of their outgoing branches so the repair preserves a readable fork. Check a shared attachment with the lower branch first in scene order and inspect the imported board after redraw.
 - R558 (2026-11-29, X-21-1): Separate close return-trip ports on a box face, including both ends of a self-loop. Check a reciprocal pair and a tight loop after redraw, and keep a three-node chain clear.
 - R559 (2026-11-29, X-21-1): Exclude whiteboard highlight marks from connector attachment inference. Check an unbound arrow ending beside a translucent mark corner.
+
+- R560 (2026-11-29, X-19-10): Keep system speech available when the answer language has no listed voice. Check: stream answers in all five languages with only an English voice, then empty the inventory and verify the platform default receives the answer.

@@ -10,6 +10,7 @@ const MARKS = Object.freeze([
   "fetchStart", "firstToken", "text", "sentence", "synth", "voice", "mark",
   "stopAt", "stopHeard", "silent", "warmStart", "warmEnd",
 ]);
+const VOICE_SKIPS = Object.freeze(["voiceOff", "systemUnavailable", "consentDismissed", "speechError", "phone", "typedVoiceOff", "noSentence", "noStart"]);
 const COUNTS = Object.freeze(["afterStop"]);
 const KINDS = Object.freeze(["voice", "typed", "warm"]);
 const ENDS = Object.freeze(["done", "stopped", "superseded", "error", "agent", "whiteboard", "dismissed"]);
@@ -63,6 +64,7 @@ function timingsLine(payload, own = {}) {
     const v = num(marks[name]);
     if (v !== null && v >= 0) counts.push(`${name} ${Math.round(v)}`);
   }
+  if (p.kind !== "warm" && num(marks.voice) === null && VOICE_SKIPS.includes(p.voiceSkip)) counts.push(`voiceSkip ${p.voiceSkip}`);
   const kind = KINDS.includes(p.kind) ? p.kind : "typed";
   const end = ENDS.includes(p.end) ? p.end : "error";
   return `okfilow: timings run ${runOf(p.run)} ${kind} ${end} t0 ${Math.round(t0)}: ${times.join(", ")} ms${counts.length ? `; ${counts.join(", ")}` : ""}`;

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OkFilowBridge, OkFilowMode, OkFilowStatus, OkFilowTtsChunk, OkFilowTtsReply, OkFilowTtsStatus } from "./bridge";
+import { createProgressiveSpeech } from "./progressive";
 import { createSpeaker, detectLang, toSamples, voicePanel, type ChunkPlayer, type VoiceFallback } from "./voice";
 
 describe("detectLang", () => {
@@ -402,18 +403,36 @@ describe("this PC's voice", () => {
     expect(s.requests).toEqual([]);
   });
 
-  // Review of the five-language pass, finding 4: Russian, Romanian and Japanese text was handed to
-  // an English or Italian voice, which reads it as noise.
-  it("stays silent and says so, once per language, when this PC has no voice for the text", async () => {
-    const { spoken } = fakeSynth(VOICES);
+  it.each([
+    ["en", "Click Save."], ["it", "Fai clic su Salva."], ["ro", "Apasă pe Salvare."],
+    ["ru", "Нажмите Сохранить."], ["ja", "保存をクリックしてください。"],
+  ])("reads a streamed %s answer on a PC with only an English voice", async (lang, answer) => {
+    const { spoken } = fakeSynth([VOICES[0]]);
     const s = setup({ voice: "system" });
     s.state.ui = "it";
-    await s.speaker.speak("Откройте меню Файл.", 1);
-    await s.speaker.speak("Привет, я OK Filow.", 1, { lang: "ru" });
-    await s.speaker.speak("こんにちは、OK Filowです。", 1);
-    await s.speaker.speak("Bună, sunt OK Filow. Așa sun pe acest PC.", 1, { lang: "ro" });
-    expect(spoken).toEqual([]);
-    expect(s.noVoice).toEqual(["ru", "ja", "ro"]);
+    const queue = createProgressiveSpeech({
+      isCurrent: () => true,
+      speak: (sentence) => s.speaker.speak(sentence, 1, { lang }),
+    });
+    queue.update(answer, false, true);
+    const done = queue.finish(answer);
+    await tick(200);
+    await done;
+    expect(spoken).toMatchObject([{ text: answer, voice: { name: "David" } }]);
+    expect(s.noVoice).toEqual(lang === "en" ? [] : [lang]);
+  });
+
+  it("uses the local default for repeated missing-language answers and gives one notice", async () => {
+    const preferred = { lang: "en-GB", name: "George", localService: true, default: true };
+    const { spoken } = fakeSynth([...VOICES, preferred]);
+    const s = setup({ voice: "system" });
+    for (const answer of ["Apri.", "Salva."]) {
+      const done = s.speaker.speak(answer, 1, { lang: "ro" });
+      await tick(200);
+      await done;
+    }
+    expect(spoken.map(u => [u.lang, u.voice?.name])).toEqual([["en-GB", "George"], ["en-GB", "George"]]);
+    expect(s.noVoice).toEqual(["ro"]);
   });
 
   it("speaks the interface language with its own voice when this PC has one (the preview's fallback)", async () => {
@@ -447,7 +466,7 @@ describe("this PC's voice", () => {
     expect(s.noVoice).toEqual([]);
   });
 
-  it("reports an empty voice inventory once, without using the default voice", async () => {
+  it("tries the platform default with an empty inventory and reports the missing language once", async () => {
     const { spoken } = fakeSynth([]);
     const s = setup({ voice: "system" });
     for (const text of ["Apri il menu.", "Scegli Salva."]) {
@@ -455,7 +474,7 @@ describe("this PC's voice", () => {
       await tick(3200);
       await done;
     }
-    expect(spoken).toEqual([]);
+    expect(spoken).toMatchObject([{ text: "Apri il menu.", voice: null, lang: "" }, { text: "Scegli Salva.", voice: null, lang: "" }]);
     expect(s.noVoice).toEqual(["it"]);
   });
   it("stops at once when interrupted", async () => {

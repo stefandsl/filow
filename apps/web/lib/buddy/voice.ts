@@ -3,9 +3,7 @@
 //             this module plays the pieces back to back, so speech starts after the first one;
 //   system  - the voice built into this PC (speechSynthesis), the zero-download fallback;
 //   cloud   - ElevenLabs through /api/buddy/tts, only when the user chose it.
-// A natural voice that cannot speak falls back to the system voice and says why; a system voice that
-// does not exist for the language stays silent and says why. Nothing here
-// ever falls back to the cloud.
+// System speech prefers the answer language and can also use this PC's default voice.
 import type { OkFilowBridge, OkFilowStatus, OkFilowTtsReply, OkFilowTtsStatus } from "./bridge";
 import { detectDominantLanguage, SPOKEN_LANGS, type SpokenLang } from "@filow/core";
 import { voiceRoute } from "./outbound";
@@ -20,6 +18,7 @@ export type VoiceChoice = OkFilowStatus["voice"];
 export type VoiceFallback = "notInstalled" | "lowMemory" | "fewCores" | "slow" | "failed" | "cloudFailed";
 
 const isLang = (v: unknown): v is VoiceLang => (VOICE_LANGS as readonly string[]).includes(String(v));
+
 const BCP47: Record<VoiceLang, string> = { en: "en-US", it: "it-IT", ru: "ru-RU", ro: "ro-RO", ja: "ja-JP" };
 
 /**
@@ -213,8 +212,9 @@ export type SpeakerDeps = {
   onCloudError?(error: string): boolean;
   /** The natural voice could not speak and the system voice took over (once per reason). */
   onFallback?(reason: VoiceFallback): void;
-  /** This PC has no voice for the language of the text: nothing was read aloud (once per language). */
+  /** No matching voice is listed for the answer language (once per language). */
   onNoVoice?(lang: VoiceLang): void;
+  onVoiceSkipped?(id: number, reason: "voiceOff" | "systemUnavailable" | "consentDismissed" | "speechError"): void;
   /**
    * The voice is on sentence `index` of the text it was given (splitSentences): told once per
    * sentence, so the answer bubble can keep that sentence in view. Exact for this PC's voice; worked
@@ -265,7 +265,7 @@ export function createSpeaker(deps: SpeakerDeps) {
   const told = new Set<VoiceFallback>();
   /** The online voice's account was refused (onCloudError): this speaker reads with a voice of this PC from now on. */
   let cloudDown = false;
-  const mute = new Set<VoiceLang>();
+  const missingReported = new Set<VoiceLang>();
   /** Paused: the voice finishes what cannot be cut cleanly (a sentence, a piece) and holds the rest. */
   let held = false;
   /** What pause and resume do to the voice that is speaking right now. */
@@ -473,7 +473,11 @@ export function createSpeaker(deps: SpeakerDeps) {
       else tellOnce("cloudFailed");
       return onThisPc(text, lang, live, run);
     }
-    if (got === null || !live()) return;
+    if (!live()) return;
+    if (got === null) {
+      deps.onVoiceSkipped?.(run, "consentDismissed");
+      return;
+    }
     if (got === "system") return system(text, lang, live, run);
     const url = URL.createObjectURL(got);
     const el = new Audio(url);
@@ -513,7 +517,7 @@ export function createSpeaker(deps: SpeakerDeps) {
     const synth = window.speechSynthesis;
     synth?.cancel();
     // Chromium can populate its installed voices asynchronously on the first call.
-    if (synth && !synth.getVoices().length && !mute.has(lang)) {
+    if (synth && !synth.getVoices().length && !missingReported.has(lang)) {
       const changed = () => nudge?.();
       synth.addEventListener("voiceschanged", changed);
       try {
@@ -523,15 +527,20 @@ export function createSpeaker(deps: SpeakerDeps) {
       }
       if (!live()) return;
     }
-    const voices = synth?.getVoices().filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang) ?? [];
-    const voice = voices.find(v => v.localService) ?? voices[0];
-    if (!synth || !voice) {
-      if (!mute.has(lang)) {
-        mute.add(lang);
-        deps.onNoVoice?.(lang);
-      }
+    const voices = synth?.getVoices() ?? [];
+    const matches = voices.filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang);
+    const match = matches.find(v => v.localService) ?? matches[0];
+    if (!match && !missingReported.has(lang)) {
+      missingReported.add(lang);
+      deps.onNoVoice?.(lang);
+    }
+    if (!synth) {
+      deps.onVoiceSkipped?.(run, "systemUnavailable");
       return;
     }
+    // An empty Chromium inventory can still speak through the platform default.
+    const voice = match ?? voices.find(v => v.localService && v.default)
+      ?? voices.find(v => v.localService) ?? voices.find(v => v.default) ?? voices[0] ?? null;
     // One sentence at a time, so a pause can fall between two sentences: the one being spoken is
     // finished, the next ones wait, and resume starts with the first sentence not spoken yet.
     const base = said.done;
@@ -544,10 +553,15 @@ export function createSpeaker(deps: SpeakerDeps) {
       if (!live()) break;
       const u = new SpeechSynthesisUtterance(list[i]);
       u.voice = voice;
-      u.lang = BCP47[lang];
+      if (voice) u.lang = match ? BCP47[lang] : voice.lang;
       u.rate = 1.05 * (deps.status()?.speed ?? 1);
       let ended = false;
-      u.onend = u.onerror = () => { ended = true; nudge?.(); };
+      u.onend = () => { ended = true; nudge?.(); };
+      u.onerror = () => {
+        if (live()) deps.onVoiceSkipped?.(run, "speechError");
+        ended = true;
+        nudge?.();
+      };
       u.onstart = () => { if (!started) { started = true; deps.onAudible?.(run, Date.now()); } };
       tellAt(base + i);
       synth.speak(u);
@@ -570,7 +584,11 @@ export function createSpeaker(deps: SpeakerDeps) {
     const voice = opts.voice ?? s?.voice ?? "system";
     said = { list: [], done: 0 };
     toldAt = -1;
-    if (!text.trim() || voice === "off") return;
+    if (!text.trim()) return;
+    if (voice === "off") {
+      deps.onVoiceSkipped?.(id, "voiceOff");
+      return;
+    }
     said = { list: splitSentences(text), done: 0 };
     const lang = isLang(opts.lang) ? opts.lang : detectLang(text, deps.uiLang());
     // One rule decides local or cloud for the voice (lib/buddy/outbound.ts), shared with the notice.

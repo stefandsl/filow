@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-type Payload = { run?: unknown; kind?: unknown; end?: unknown; marks?: Record<string, unknown> };
+type Payload = { run?: unknown; kind?: unknown; end?: unknown; voiceSkip?: unknown; marks?: Record<string, unknown> };
 const { timingsLine, timingsT0, MARKS } = require("./okfilow-timings.js") as {
   timingsLine: (p: Payload, own?: { releaseAt?: number | null; stopAt?: number | null }) => string;
   timingsT0: (p: Payload, own?: { releaseAt?: number | null; stopAt?: number | null }) => number | null;
@@ -25,6 +25,13 @@ describe("okfilow timings line (the speed baseline's panel marks in startup.log)
     expect(timingsLine({ run: 3, kind: "typed", end: "stopped", marks: { asked: 100, stopHeard: 905, silent: 930, afterStop: 0 } }, { stopAt: 900 }))
       .toBe("okfilow: timings run 3 typed stopped t0 900: asked -800, stopAt 0, stopHeard 5, silent 30 ms; afterStop 0");
     expect(timingsLine({ run: "-", kind: "warm", end: "done", marks: { warmStart: 10, warmEnd: 2510 } })).toBe("okfilow: timings run - warm done t0 10: warmStart 0, warmEnd 2500 ms");
+  });
+
+  it("logs only known voice skip reasons for answers without an audible mark", () => {
+    const payload = { kind: "typed", end: "done", marks: { asked: 1 }, voiceSkip: "speechError" };
+    expect(timingsLine(payload)).toContain("; voiceSkip speechError");
+    expect(timingsLine({ ...payload, marks: { asked: 1, voice: 2 } })).not.toContain("voiceSkip");
+    expect(timingsLine({ ...payload, voiceSkip: "private text" })).not.toContain("private text");
   });
 
   it("writes nothing without a time to measure from", () => {

@@ -77,7 +77,7 @@ function saveHistory(h: BuddyTurn[]) {
  * handed to the desktop shell once, at the answer's end, which logs numbers and fixed names only
  * (apps/desktop/okfilow-timings.js). `ended`: the end is claimed (a Stop sends a moment later).
  */
-type AnswerTiming = { run: number | "-"; kind: "voice" | "typed"; marks: Record<string, number>; ended: string | null };
+type AnswerTiming = { run: number | "-"; kind: "voice" | "typed"; marks: Record<string, number>; voiceSkip?: string; ended: string | null };
 /** Live signals for the speed baseline's harness (tools/eval/latency.mjs): numbers or fixed words only. */
 const perfSignal = (name: "okfMicOpenAt" | "okfRun" | "okfFetchAt" | "okfVoiceAt" | "okfEnd", value?: string | number) => {
   if (typeof document === "undefined") return;
@@ -88,7 +88,9 @@ const perfSignal = (name: "okfMicOpenAt" | "okfRun" | "okfFetchAt" | "okfVoiceAt
 function sendTimings(tm: AnswerTiming | null, end: string, bridge = okFilowBridge()) {
   if (!tm || tm.ended) return;
   tm.ended = end;
-  bridge?.timings?.({ run: tm.run, kind: tm.kind, end, marks: tm.marks });
+  bridge?.timings?.({ run: tm.run, kind: tm.kind, end, marks: tm.marks,
+    voiceSkip: tm.marks.voice === undefined ? tm.voiceSkip ?? (tm.marks.sentence === undefined ? "noSentence" : "noStart") : undefined,
+  });
   perfSignal("okfEnd", end);
 }
 /** The first time of a mark wins; nothing is marked once the answer has ended. */
@@ -428,6 +430,10 @@ export default function OkFilowPanel() {
     // A refused key or a used-up quota: said once in plain words, and this PC's voices read from then on.
     onCloudError: (error) => reportProblem.current(error) !== null,
     onFallback: (reason) => setNote(tRef.current(`voiceWhy_${reason}`)),
+    onVoiceSkipped: (id, reason) => {
+      const tm = timing.current;
+      if (tm?.run === id && !tm.ended) tm.voiceSkip = reason;
+    },
     onNoVoice: (language) => {
       const notice = missingVoiceNotice(langRef.current, language);
       setNote(notice);
@@ -708,7 +714,10 @@ export default function OkFilowPanel() {
       said: resume?.said,
       speak: async (sentence, base) => {
         markTime(tm, "sentence");
-        if (!voiced) return;
+        if (!voiced) {
+          tm.voiceSkip = opts.phone ? "phone" : "typedVoiceOff";
+          return;
+        }
         setMode("speaking");
         await speak(sentence, id, answerLang, base);
       },
