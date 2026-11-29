@@ -8,7 +8,11 @@
   --home-muted: #d4c8bb;
   --home-selected: #463d29;
   --home-mark: var(--accent);
-  --home-shadow: none;
+  --home-shadow: 0 16px 42px rgba(16,34,45,.15);
+  --home-sheet-shadow: 0 8px 18px rgba(16,34,45,.1);
+  --home-hairline: color-mix(in srgb, var(--home-line) 45%, transparent);
+  --home-gold-edge: #604810;
+  --home-art: var(--home-solid);
   --home-hover: #334754;
   --home-body: system-ui, sans-serif;
   --home-display: "Palatino Linotype", Palatino, Georgia, serif;
@@ -63,7 +67,7 @@
   --home-muted: #514a44;
   --home-selected: #fff0c8;
   --home-mark: #745000;
-  --home-shadow: 0 4px 16px rgba(16,34,45,.08);
+  --home-art: var(--home-hover);
   --home-hover: #e2ebef;
   --bg: #f6f7f9;
   --surface: #ffffff;

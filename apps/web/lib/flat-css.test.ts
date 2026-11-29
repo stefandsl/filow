@@ -49,8 +49,8 @@ it('uses quiet labels, keyboard focus and bounded control transitions', () => {
 });
 it('keeps the reason for an unavailable Settings option readable and custom switches visibly focused', () => {
   const declarations = (selector: string) => sheet.nodes.find(node => node.type === 'rule' && node.selector === selector)?.toString();
-  expect(declarations('.easy-choice .setup-option:has(input:disabled)')).toContain('opacity: 1');
-  expect(declarations('.easy-row.custom .easy-switch:focus-visible')).toContain('outline: 2px solid var(--home-mark)');
+  expect(declarations('.easy-choice .setup-option:has(input:disabled)')).toContain('opacity: .78');
+  expect(css).toMatch(/\.easy-row\.custom \.easy-switch:focus-visible,[^{]+\{\s*outline: 3px solid var\(--accent\);[^}]*box-shadow: 0 0 0 5px var\(--home-gold-edge\)/);
 });
 
 it('uses drawn icons and plain visible strings across all polish surfaces', () => {

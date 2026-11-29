@@ -476,3 +476,6 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R521 (2026-11-29, X-19-1): Reset shared runner state between capability tests. Check that bypassing the question's offload gate fails the discrete GPU case when the related suites run together.
 
 - R550 (2026-11-29, X-20c): Keep the explanation beside an unavailable Settings option at full text contrast and give custom switch focus the theme contrast token. Check both themes with Best quality unavailable and keyboard focus on a custom switch.
+- R551 (2026-11-29, X-20c): Preserve Glass Gold panel depth and edged keyboard focus when applying design lint. Check the preview sheet against its band and the gold ring against its bronze edge in both themes.
+- R552 (2026-11-29, X-20c): Dim an unavailable choice as a whole while keeping its reason legible. Check opacity, native radio state, pointer cursor and composited text contrast in both themes.
+- R553 (2026-11-29, X-20c): Check onboarding spacing at both compact and wide window sizes. Inspect the language row gaps, rail divider and panel edges at 840, 1280 and 1920 pixels.
