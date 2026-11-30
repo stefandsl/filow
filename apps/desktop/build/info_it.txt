@@ -11,9 +11,9 @@ Segnalazioni: in Filow, apri il menu Filow > Segnala un problema. Filow salva un
 
 # Filow 0.9.46 (Beta interna)
 
-Sui PC senza scheda grafica, OK Filow può iniziare a parlare mentre sta ancora scrivendo la risposta. Se chiedi in inglese «Where is the Archive button?», indica il pulsante con più precisione. Per le risposte in italiano e romeno può usare una voce di sistema installata.
+OK Filow si prepara a rispondere alle domande sullo schermo mentre è inattivo. Premendo la scorciatoia si annulla la preparazione. Sui PC senza scheda grafica, OK Filow può iniziare a parlare mentre sta ancora scrivendo la risposta. Se la prima domanda in inglese inizia con «Where is», l’assistente sul dispositivo indica l’elemento sullo schermo con più precisione. Per leggere le risposte in italiano e romeno può usare una voce di un’altra lingua. Se è disponibile solo una voce inglese, le risposte in russo e giapponese restano sullo schermo senza essere lette. OK Filow spiega una volta per lingua come aggiungere una voce.
 
-L’elenco della Home in stile Glass Gold entra in una finestra da 1280 × 720. In Home, Benvenuto e Impostazioni è più facile vedere quale controllo hai selezionato con la tastiera. La lavagna controlla se le frecce si sovrappongono o si incontrano in un angolo.
+L’elenco degli strumenti e delle guide nella Home entra in una finestra da 1280 × 720. In Home, Benvenuto e Impostazioni è più facile vedere quale controllo hai selezionato con la tastiera. La lavagna controlla se le frecce si sovrappongono o si incontrano in un angolo.
 
 # Filow 0.9.45 (Beta interna)
 

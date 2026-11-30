@@ -11,9 +11,9 @@ Raportează o problemă: în Filow, deschide meniul Filow > Raportează o proble
 
 # Filow 0.9.46 (Beta internă)
 
-Pe un PC fără placă grafică, OK Filow poate începe să vorbească înainte de a termina de scris răspunsul. Dacă întrebi în engleză „Where is the Archive button?”, indică mai precis butonul. Pentru răspunsurile în română și italiană poate folosi o voce instalată în sistem.
+OK Filow se pregătește pentru întrebări despre ecran în perioadele de inactivitate. Apăsarea combinației de taste anulează pregătirea. Pe un PC fără placă grafică, OK Filow poate începe să vorbească înainte de a termina de scris răspunsul. Dacă prima întrebare este în engleză și începe cu „Where is”, asistentul de pe dispozitiv indică mai precis elementul de pe ecran. Pentru răspunsurile în italiană și română se poate folosi și o voce pentru altă limbă. Dacă este disponibilă doar o voce pentru engleză, răspunsurile în rusă și japoneză rămân pe ecran fără a fi citite cu voce tare. OK Filow explică o singură dată pentru fiecare limbă cum să adaugi o voce.
 
-Lista de pe pagina principală, în stilul Glass Gold, încape într-o fereastră de 1280 × 720. Pe pagina principală, în ecranul de bun venit și în setări vezi mai ușor ce ai selectat cu tastatura. Tabla verifică dacă săgețile se suprapun sau se întâlnesc la un colț.
+Lista de instrumente și ghiduri de pe pagina principală încape într-o fereastră de 1280 × 720. Pe pagina principală, în ecranul de bun venit și în setări vezi mai ușor ce ai selectat cu tastatura. Tabla verifică dacă săgețile se suprapun sau se întâlnesc la un colț.
 
 # Filow 0.9.45 (Beta internă)
 

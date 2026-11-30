@@ -11,9 +11,9 @@ Report a problem: in Filow, open the Filow menu > Report a problem. Filow saves 
 
 # Filow 0.9.46 (Internal beta)
 
-On PCs without a graphics card, OK Filow can start answering while the rest of the reply is still being written. Ask “Where is the Archive button?” in English for more precise pointing. Italian and Romanian answers use an installed system voice.
+OK Filow prepares for screen questions while idle. Pressing the shortcut cancels preparation. On PCs without a graphics card, OK Filow can start answering while the rest of the reply is still being written. For a first English “Where is” question, the on-device screen helper points more precisely. Italian and Romanian can use another installed voice. With only an English voice, Russian and Japanese answers stay silently on screen. OK Filow explains once per language how to add a voice.
 
-Home’s Glass Gold list fits a 1280 × 720 window. Keyboard focus is easier to see in Home, Welcome and Settings. The whiteboard checks for arrows that overlap or meet at a corner.
+Home’s list of tools and guides fits a 1280 × 720 window. Keyboard focus is easier to see in Home, Welcome and Settings. The whiteboard checks for arrows that overlap or meet at a corner.
 
 # Filow 0.9.45 (Internal beta)
 
