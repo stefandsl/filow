@@ -507,3 +507,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 
 - R587 (2026-11-30, X-19-13): Supersedes R585. Compare individual landings before changing where a marked box puts the pointer. Check the same saved answers for lost hits, then verify the translated outline and corner on a box with and without an estimated flag.
 - R588 (2026-11-30, X-19-13): Exercise each condition that limits a measured locator prompt independently. Check the outgoing messages with the same English locator and change only the language, history, memory, or destination. Remove each language and conversation guard in turn and require a failing request test.
+
+- R589 (2026-11-30, X-19-14): Check installed and available RAM when starting the idle question preload. Check 7.99 GiB installed, both inclusive limits (6 GiB total and 2 GiB free), and one byte below each.

@@ -1814,7 +1814,8 @@ function createOkFilow(deps) {
   }
   ipcMain.handle("okfilow:stt:warm", guard(async () => {
     if (!cfg().enabled || mode !== "idle" || held || deps.takeRunning?.() || !sttLocal.modelReady(userData)) return false;
-    if ((qaHardware()?.ramGb ?? os.totalmem() / 1024 ** 3) < 8) return false;
+    const totalGiB = qaHardware()?.ramGb ?? os.totalmem() / 1024 ** 3;
+    if (totalGiB < 6 || os.freemem() < 2 * 1024 ** 3) return false;
     await questionSession().start("auto");
     return true;
   }));

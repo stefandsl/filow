@@ -83,7 +83,7 @@ Japanese (needs the Python misaki front end, not shippable inside Electron).
   on a loaded PC the first sentence can take over a second.
 - 4 threads is not faster than 2 for a single short sentence on this machine; the app uses 2 to 4
   threads (cores minus two) for the standard setting and 2 for the light one.
-- Model load: 0.7 to 1.3 s. On PCs with at least 8 GiB of RAM, an idle panel preloads the installed question recognizer, then the selected natural voice. A question can also start the voice load. The natural voice unloads after 10 minutes without speech.
+- Model load: 0.7 to 1.3 s. On PCs with at least 6 GiB of total RAM and 2 GiB free, an idle panel preloads the installed question recognizer, then the selected natural voice. A question can also start the voice load. The natural voice unloads after 10 minutes without speech.
 - RAM: Supertonic needs about 420 MB once loaded (measured 417-425 MB in the first run, 451-453 MB
   here including Node). That is the reason for the memory floor below.
 

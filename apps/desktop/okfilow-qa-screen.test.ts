@@ -279,9 +279,10 @@ describe("computer-use panel IPC", () => {
 
 
 describe("idle recognizer preload IPC", () => {
-  it.each(["ready", "disabled", "busy", "held", "take", "missing", "low RAM", "low QA RAM"])("checks %s at dispatch", async scenario => {
+  it.each(["ready", "disabled", "busy", "held", "take", "missing", "low QA RAM"])("checks %s at dispatch", async scenario => {
     vi.stubEnv("FILOW_QA_HARDWARE", scenario === "low QA RAM" ? "ramGb=4,cores=2,gpu=none" : "");
-    const memory = vi.spyOn(os, "totalmem").mockReturnValue(8 * 1024 ** 3 - Number(scenario === "low RAM"));
+    const memory = vi.spyOn(os, "totalmem").mockReturnValue(8 * 1024 ** 3);
+    const free = vi.spyOn(os, "freemem").mockReturnValue(2 * 1024 ** 3);
     const start = vi.fn();
     const config = { enabled: true };
     try {
@@ -295,6 +296,23 @@ describe("idle recognizer preload IPC", () => {
       if (scenario === "held") ipcOn.get("okfilow:press")!(evt);
       expect(await ipcHandle.get("okfilow:stt:warm")!(evt)).toBe(scenario === "ready");
       expect(start.mock.calls).toEqual(scenario === "ready" ? [["auto"]] : []);
-    } finally { memory.mockRestore(); vi.unstubAllEnvs(); }
+    } finally { free.mockRestore(); memory.mockRestore(); vi.unstubAllEnvs(); }
+  });
+
+  const gib = 1024 ** 3;
+  it.each([
+    ["7.99 GiB installed", 7.99 * gib, 3 * gib, true],
+    ["both limits inclusive", 6 * gib, 2 * gib, true],
+    ["one byte below total limit", 6 * gib - 1, 3 * gib, false],
+    ["one byte below free limit", 8 * gib, 2 * gib - 1, false],
+  ] as const)("checks memory at preload time: %s", async (_, total, available, allowed) => {
+    const start = vi.fn();
+    const evt = initialize({ sttLocal: { modelReady: () => true, SttSession: class { start = start; } } });
+    const memory = vi.spyOn(os, "totalmem").mockReturnValue(total);
+    const free = vi.spyOn(os, "freemem").mockReturnValue(available);
+    try {
+      expect(await ipcHandle.get("okfilow:stt:warm")!(evt)).toBe(allowed);
+      expect(start).toHaveBeenCalledTimes(Number(allowed));
+    } finally { free.mockRestore(); memory.mockRestore(); }
   });
 });
