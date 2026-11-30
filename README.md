@@ -1,4 +1,7 @@
 <p align="right"><strong>English</strong> · <a href="README.it.md">Italiano</a></p>
+
+Use **Draw on screen** in the OK Filow tray or press **Ctrl+Alt+Shift+D**. Choose a tool, colour and width. Escape returns the mouse to your presentation. Select **Keep ink** first to leave the marks visible. Change the shortcut beside the OK Filow eye shortcut. The overlay capture setting also controls whether a whole-screen share includes the ink.
+
 Experimental branch: **Filow wake word** is off by default. Settings offers an
 official model download notice (35.3 MB), five recordings with accept/re-record,
 training, a live try-it check, retraining and deletion. Strict requires both local

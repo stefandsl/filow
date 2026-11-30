@@ -42,6 +42,7 @@ function okfilowSender(event, contents, appUrl) {
   return trustedUiSender(event, { pages: contents, appUrl, pathPrefix: "/okfilow/" });
 }
 
+const INK_KEYS = ["ctrl+alt+shift+d", "ctrl+alt+shift+f6", "none"];
 const DEFAULTS = {
   wakeWord: false,
   wakeSensitivity: "balanced",
@@ -86,6 +87,7 @@ const DEFAULTS = {
   /** Recipients whose yes for questions was given while the notice said "no picture of your screen is sent": that yes does not cover a screenshot. */
   askWordsOnly: [],
   /** The shortcut that opens and closes the eye, and the one for Pause/Resume (okfilow-stop.js EYE_KEYS, PAUSE_KEYS; "none" for no shortcut). */
+  inkKey: INK_KEYS[0],
   eyeKey: EYE_KEYS[0],
   pauseKey: PAUSE_KEYS[0],
 };
@@ -182,6 +184,7 @@ function nextCfg(was, patch) {
   next.allowScreenshots = next.allowScreenshots === true;
   next.seeScreen = seeChoice(next.seeScreen);
   next.askWordsOnly = wordsOnlyList(next.askWordsOnly);
+  next.inkKey = keyChoice(next.inkKey, INK_KEYS);
   next.eyeKey = keyChoice(next.eyeKey, EYE_KEYS);
   next.pauseKey = keyChoice(next.pauseKey, PAUSE_KEYS);
   next.answerLog = next.answerLog === true;
@@ -250,6 +253,11 @@ function createOkFilow(deps) {
         || new URL(event.senderFrame.url).pathname !== "/okfilow/panel") return false;
     return Boolean(await deps.openPreparedBoard?.());
   });
+  const ink = require("./ink/controller").createInk({
+    BrowserWindow, screen, powerMonitor, ipcMain, app, showWindow, focus: !INPUT_OFF, changed: syncEscape,
+    hidden: () => Boolean(getSettings().overlayHidden), text: key => menuText("ink." + key),
+  });
+  let inkBound = { choice: "", accelerator: null, state: "none" };
   let tray = null;
   let mode = "idle"; // idle | listening | thinking | speaking | error
   /** The question being answered took the screen with it (the eye on the pill next to the pointer). */
@@ -1006,7 +1014,7 @@ function createOkFilow(deps) {
   function refreshTray() {
     if (!tray) return;
     tray.setContextMenu(Menu.buildFromTemplate(require("./okfilow-tray-menu").trayTemplate({
-      menuText, cfg: cfg(), phones: phoneCount(), togglePanel, applyConfig, quit: () => app.quit(),
+      menuText, toggleInk: ink.toggle, cfg: cfg(), phones: phoneCount(), togglePanel, applyConfig, quit: () => app.quit(),
     })));
   }
 
@@ -1055,6 +1063,7 @@ function createOkFilow(deps) {
   function bindPillKeys() {
     const c = cfg();
     const want = (choice) => (c.enabled ? choice : "none");
+    if (inkBound.choice !== c.inkKey) inkBound = bindKey(globalShortcut, inkBound, c.inkKey, ink.toggle, { inputOff: INPUT_OFF });
     const before = `${eyeBound.state} ${pauseBound.state}`;
     if (eyeBound.choice !== want(c.eyeKey)) eyeBound = bindKey(globalShortcut, eyeBound, want(c.eyeKey), () => control("eye", "key"), { inputOff: INPUT_OFF });
     if (pauseBound.choice !== want(c.pauseKey)) pauseBound = bindKey(globalShortcut, pauseBound, want(c.pauseKey), () => control(pauseKeyAction(mode, pill), "key"), { inputOff: INPUT_OFF });
@@ -1268,10 +1277,11 @@ function createOkFilow(deps) {
   const modelShown = () => Boolean(modelWin && !modelWin.isDestroyed() && modelWin.isVisible());
   function syncEscape() {
     observeEscape(hook, escapeKey, mode, bubble.open(), {
-      model: modelShown(), items: pinned(), dictating: held && purpose === "dictate",
+      ink: ink.active(), model: modelShown(), items: pinned(), dictating: held && purpose === "dictate",
     });
   }
   function pressEsc() {
+    if (ink.active()) return ink.stop();
     const now = Date.now();
     // an answer in progress: Escape stops it first, as before
     if (answering(mode)) { escAt = now; return onEscape(); }
@@ -1613,7 +1623,7 @@ function createOkFilow(deps) {
     // Dictation keeps its own settings (dictation.js); the panel shows its switch and keys from here.
     const d = dictation.status({ talkHotkey: c.hotkey, hook: Boolean(hook) });
     // answerDir: the folder the log writes to, also when the user has not picked one (the panel shows its name).
-    return { ...c, wakeWord: wake?.status().enabled === true, wake: wake?.status(), answerDir: answerRoot(c.answerDir, answersFallback()), hotkeys: HOTKEYS, offline: isOffline(), hook: hook ? "hold" : "toggle", hookError, hookPermission, hookFailures, hookLastTryAt, mode, handsFree, eyeKeys: EYE_KEYS, pauseKeys: PAUSE_KEYS, eyeKeyState: eyeBound.state, pauseKeyState: pauseBound.state, dictation: d.enabled, dictateChord: d.chord, dictationStatus: d, ...(QA_MIC_DELAY ? { qaMicDelayMs: QA_MIC_DELAY } : {}) };
+    return { ...c, wakeWord: wake?.status().enabled === true, wake: wake?.status(), answerDir: answerRoot(c.answerDir, answersFallback()), hotkeys: HOTKEYS, offline: isOffline(), hook: hook ? "hold" : "toggle", hookError, hookPermission, hookFailures, hookLastTryAt, mode, handsFree, inkKeyState: inkBound.state, inkKeys: INK_KEYS, eyeKeys: EYE_KEYS, pauseKeys: PAUSE_KEYS, eyeKeyState: eyeBound.state, pauseKeyState: pauseBound.state, dictation: d.enabled, dictateChord: d.chord, dictationStatus: d, ...(QA_MIC_DELAY ? { qaMicDelayMs: QA_MIC_DELAY } : {}) };
   }
 
   // ---- IPC (only OK Filow's own windows) ----
@@ -2140,6 +2150,7 @@ function createOkFilow(deps) {
     }
   }
   function dispose() {
+    ink.dispose();
     gestures?.reset();
     if (previewWindow && !previewWindow.isDestroyed()) previewWindow.destroy();
     clearInterval(wakeTimer); clearTimeout(wakeQuestionTimer); wake.stop();
@@ -2154,7 +2165,7 @@ function createOkFilow(deps) {
     if (boardWin && !boardWin.isDestroyed()) boardWin.destroy();
     hookRetry.stop();
     observeEscape(null, escapeKey, mode, false);
-    for (const k of [eyeBound, pauseBound]) { if (k.accelerator) { try { globalShortcut.unregister(k.accelerator); } catch { /* quitting */ } } }
+    for (const k of [eyeBound, pauseBound, inkBound]) { if (k.accelerator) { try { globalShortcut.unregister(k.accelerator); } catch { /* quitting */ } } }
     try { hook?.stop(); } catch { /* quitting */ }
     stopCursor();
     clearTimeout(fadeTimer);
@@ -2190,7 +2201,7 @@ function createOkFilow(deps) {
   /** The live "going outside" signal, for requests made outside OK Filow (the account's, main.js). */
   const outboundSignal = () => ({ begin: outbound.begin, end: outbound.end });
   const bindLessonSpeaker = controller => { lessonSpeaker = controller; };
-  return { start, dispose, togglePanel, showWhiteboard, status, applyConfig, releaseStt, voiceModel, sttLoaded, practice, clearPractice, askPractice, openAsk, openLessonAsk, bindLessonSpeaker, lessonWakeAvailable: () => wake.lessonAvailable(), clearLessonDraft, askFromPhone, phoneAskers, publishPhoneCount, micReport: () => micOpens.report(), wakeAction, wakeReconcile: () => wake.reconcile(), outboundSignal };
+  return { start, dispose, togglePanel, showWhiteboard, status, updateInkProtection: ink.protection, applyConfig, releaseStt, voiceModel, sttLoaded, practice, clearPractice, askPractice, openAsk, openLessonAsk, bindLessonSpeaker, lessonWakeAvailable: () => wake.lessonAvailable(), clearLessonDraft, askFromPhone, phoneAskers, publishPhoneCount, micReport: () => micOpens.report(), wakeAction, wakeReconcile: () => wake.reconcile(), outboundSignal };
 }
 
 /**

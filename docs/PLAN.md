@@ -326,6 +326,47 @@ X-19-3 and -13 keep the answer card clear of its target and improve first-turn E
 
 X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and shared corners and separates crowded return paths. The fixtures include both defective boards and clean controls. [Connector checks](../apps/web/lib/whiteboard/check-connectors.test.ts) · [Adversarial fixtures](../apps/web/lib/whiteboard/check-connectors-adversarial.test.ts) · [Release notes](releases/0.9.46.md)
 
+### X-22 Draw on the screen for the audience and for Filow
+
+1. Draw for the audience. A teacher marks a shared display, then returns the mouse to the lesson. Verify the following on the packaged desktop.
+2. Use marks as the subject of an OK Filow question.
+3. Save the annotated screen and support pen and touch input.
+
+**Requests**
+
+- R-184 Toggle drawing with a configurable global shortcut.
+- R-185 Toggle drawing from the OK Filow tray.
+- R-186 Exit drawing with Escape.
+- R-187 Exit drawing with the toolbar close control.
+- R-188 With drawing active, clicks reach the drawing surface exclusively.
+- R-189 Restore mouse pass-through after a renderer failure.
+- R-190 Restore mouse pass-through when the display configuration changes.
+- R-191 Restore mouse pass-through on sleep, lock or quit.
+- R-192 Draw a freehand pen stroke.
+- R-193 Highlight with a wide translucent line.
+- R-194 Draw an arrow.
+- R-195 Draw a rectangle.
+- R-196 Show a laser trail that disappears within about 1.5 seconds.
+- R-197 Erase a whole stroke.
+- R-198 Undo the last stroke.
+- R-199 Clear ink on all displays.
+- R-200 Choose among five colours.
+- R-201 Choose among three widths.
+- R-202 Move the toolbar.
+- R-203 Operate named toolbar controls by keyboard in every shipped language.
+- R-204 Clear ink on exit by default.
+- R-205 Preserve visible ink on normal exit when requested.
+- R-206 Keep assistant visuals visible with user ink.
+- R-207 Keep strokes aligned across mixed-scale displays and negative origins.
+- R-208 Share ink in whole-screen capture by default.
+- R-209 Respect overlay capture protection and identify the setting in the toolbar.
+- R-210 Keep stroke content in memory only.
+- R-211 Draw smoothly on two processors.
+- R-212 Ask OK Filow about the marks.
+- R-213 Save the annotated screen.
+- R-214 Draw with a pen device.
+- R-215 Draw by touch.
+
 ## Later/Icebox
 
 Return to these for the named decision or evidence.
@@ -420,12 +461,12 @@ The IDs and destinations come from the private request register. Status reflects
 
 ## Coverage table
 
-At 0.9.46, 69 requests are Done, 60 are In progress, 50 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
+Including the X-22 candidate, 69 requests are Done, 88 are In progress, 54 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
 
 <details>
 <summary>Show the destination of every request</summary>
 
-| Request | Status on main | Destination |
+| Request | Status | Destination |
 |---|---|---|
 | R-001 | Done | [Done](#done-log) |
 | R-002 | Done | [Done](#done-log) |
@@ -610,6 +651,38 @@ At 0.9.46, 69 requests are Done, 60 are In progress, 50 are Open and 4 are Dropp
 | R-181 | In progress | [X-16](#x-16-keep-background-listening-under-one-core) |
 | R-182 | Open | [X-17](#x-17-raise-correction-and-near-next-accuracy-on-unseen-phrasing) |
 | R-183 | Open | [X-18](#x-18-label-a-diagram-on-the-users-screen-while-filow-explains-it) |
+| R-184 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-185 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-186 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-187 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-188 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-189 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-190 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-191 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-192 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-193 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-194 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-195 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-196 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-197 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-198 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-199 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-200 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-201 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-202 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-203 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-204 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-205 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-206 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-207 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-208 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-209 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-210 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-211 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-212 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-213 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-214 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-215 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 
 </details>
 

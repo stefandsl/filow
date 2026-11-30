@@ -71,7 +71,7 @@ const display = { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, work
 const ipcOn = new Map<string, (...a: unknown[]) => unknown>();
 const ipcHandle = new Map<string, (...a: unknown[]) => unknown>();
 const fakeElectron = {
-  app: { isPackaged: false, getPath: () => tmp },
+  app: { on() {}, isPackaged: false, getPath: () => tmp },
   BrowserWindow: FakeWindow,
   Tray: class { constructor() { counts.windows++; } setToolTip() {} on() {} setContextMenu() {} getBounds() { return { x: 0, y: 0, width: 0, height: 0 }; } destroy() {} },
   Menu: { buildFromTemplate: () => ({}) },

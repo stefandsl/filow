@@ -39,6 +39,7 @@ it.each([
   ["opening", { dictating: true }],
   ["idle", { model: true }],
   ["idle", { items: true }],
+  ["idle", { ink: true }],
 ] as const)("observes Escape while %s with %o and releases both listeners on idle", (mode, surfaces) => {
   const input = new EventEmitter();
   const press = vi.fn();

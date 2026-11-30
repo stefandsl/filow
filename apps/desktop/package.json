@@ -115,6 +115,7 @@
       "ui-preferences.js",
       "vendor/*.css",
       "okfilow.js",
+      "ink/**/*",
       "tray-image.js",
       "okfilow-lesson.js",
       "cloud-lab.html",

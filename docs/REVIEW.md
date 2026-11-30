@@ -511,3 +511,6 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R589 (2026-11-30, X-19-14): Check installed and available RAM when starting the idle question preload. Check 7.99 GiB installed, both inclusive limits (6 GiB total and 2 GiB free), and one byte below each.
 - R590 (2026-11-30, X-19-14): Keep answer text out of logs that can leave the PC through a problem report. Check a timing line for an answer containing the latency canary and verify that only its length and cut are recorded for the first piece.
 - R591 (2026-11-30, PLAN realign): Mark a requirement Done only when the evidence covers its acceptance condition. Check: compare the routing inputs, held-out trial receipt and version-specific owner approval with R-168, R-172 and R-175 before moving any of them to the Done log.
+
+- R592 (2026-11-30, X-22): Preserve existing whiteboard wiring checks when extending the OK Filow controller. Check: run okfilow-whiteboard.test.ts with the additional overlay protection callback exported.
+- R593 (2026-11-30, X-22): Acquire mouse input only after the annotation toolbar mounts. Check: between renderer initialization and mount, verify each display still passes clicks through.

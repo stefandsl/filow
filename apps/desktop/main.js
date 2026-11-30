@@ -2679,6 +2679,7 @@ function buildMenu(win) {
           checked: Boolean(settings.overlayHidden),
           click: (item) => {
             settings.overlayHidden = item.checked;
+            okFilow?.updateInkProtection();
             saveSettings();
             if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(item.checked);
           },

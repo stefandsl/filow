@@ -1,0 +1,11 @@
+* { box-sizing: border-box }
+body { margin: 0; overflow: hidden; font: 14px system-ui, sans-serif }
+body.active { background: rgba(0,0,0,.01) }
+canvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair }
+section { position: absolute; top: 12px; left: 12px; max-width: min(96vw, 560px); color: white; background: #222632; border: 1px solid #83899b; border-radius: 8px; padding: 5px }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 3px }
+button, select { font: inherit; background: #313749; color: white; border: 1px solid #8991a5; border-radius: 4px; padding: 3px 6px }
+button[aria-pressed=true] { background: #e2e8ff; color: #141831 }
+:focus-visible { outline: 3px solid #ffd23e; outline-offset: 1px }
+.move { cursor: move; touch-action: none }
+aside { padding: 5px; background: #4f3916 }

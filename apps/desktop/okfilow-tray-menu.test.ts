@@ -20,6 +20,6 @@ describe("OK Filow tray menu", () => {
 
   it("keeps the existing entries and the phone count first", () => {
     const items = trayTemplate({ ...base, phones: 2, quit() {} });
-    expect(items.map((i) => i.label ?? i.type)).toEqual(["okfPhoneWaiting", "okfOpen", "okfShowAlways", "okfEnabled", "separator", "quit"]);
+    expect(items.map((i) => i.label ?? i.type)).toEqual(["okfPhoneWaiting", "okfOpen", "ink.draw", "okfShowAlways", "okfEnabled", "separator", "quit"]);
   });
 });
