@@ -185,6 +185,30 @@ describe("FILOW_OKF_QA_SCREEN: OK Filow's synthetic screen", () => {
     } finally { settings.okFilow.provider = "local"; }
   });
 
+  it("returns the ordinary capture bytes, bounds and metadata when the ink snapshot is empty", async () => {
+    const load = loader._load;
+    const snapshot = vi.fn<() => Promise<Array<{displayId:number}>>>().mockResolvedValue([]);
+    loader._load = function (request, ...rest) {
+      if (request === "./ink/controller") return { createInk: () => ({ snapshot,
+        withoutLayer: (capture: () => unknown) => capture(), active: () => false, menu: () => [] }) };
+      return load.call(this, request, ...rest);
+    };
+    vi.stubEnv("FILOW_OKF_QA_SCREEN", "");
+    const sources = vi.spyOn(fakeElectron.desktopCapturer, "getSources")
+      .mockResolvedValue([{ display_id: "1", thumbnail: fakeImage(1920,1080) }] as never[]);
+    try {
+      const evt = initialize();
+      const shot = await ipcHandle.get("okfilow:capture")!(evt, { images: true });
+      expect(snapshot).toHaveBeenCalledOnce();
+      expect(shot).toEqual({ images: ["data:image/jpeg;base64," + Buffer.from("jpeg512x288q72").toString("base64")],
+        screens: [{ index: 1, width: 512, height: 288, cursor: true }],
+        displays: [{ index: 1, id: display.id, bounds: display.bounds }], selected: "", marked: [], elements: [] });
+      snapshot.mockResolvedValueOnce([{displayId:2}]);
+      const elsewhere = await ipcHandle.get("okfilow:capture")!(evt, { images:true });
+      expect(elsewhere).toEqual({ ...(shot as Shot), inkOffScreen:true });
+    } finally { loader._load = load; sources.mockRestore(); vi.unstubAllEnvs(); event = initialize(); }
+  });
+
   it("does not enlarge small captures or rescale normalized target rectangles", () => {
     const reader = created.createQaScreen(screenDir, { nativeImage: { createFromPath: () => fakeImage(320, 180) } });
     const shot = reader.capture(true, 512);

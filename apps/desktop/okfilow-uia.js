@@ -240,10 +240,17 @@ function scanForShot(reader, displays, o) {
   const share = Math.floor(MAX_ELEMENTS / displays.length);
   // several screens: room for a busy one not to crowd the others out before each gets its share
   const scanned = reader.scan(all, { max: displays.length > 1 ? 4 * MAX_ELEMENTS : MAX_ELEMENTS, skip: o.skip }).catch(() => null);
-  return async (indexes) => {
+  return async (indexes, crops = []) => {
     const s = await scanned;
     if (!s) return [];
-    return rects.flatMap((r, i) => (r && indexes[i] ? toGridElements(s.elements, r, indexes[i], share) : []));
+    return rects.flatMap((r, i) => {
+      if (!r || !indexes[i]) return [];
+      const crop = crops[i], full = displays[i].bounds;
+      const rect = crop ? { x: r.x + (crop.x - full.x) * r.width / full.width,
+        y: r.y + (crop.y - full.y) * r.height / full.height,
+        width: crop.width * r.width / full.width, height: crop.height * r.height / full.height } : r;
+      return toGridElements(s.elements, rect, indexes[i], share);
+    });
   };
 }
 

@@ -3,10 +3,11 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
+import { markAnchor } from "../../../apps/desktop/ink/picture.mjs";
 import cases from "./marked-cases.cjs";
 import { score } from "./score.mts";
-import { buddySystemPrompt, parseBuddyAnswer, pointToDisplay } from "../../../apps/web/lib/buddy/prompt";
-import { pictureLocatorQuestion, markedPictureQuestion } from "../../../apps/web/lib/buddy/local-target-prompt";
+import { withScreenNote, buddySystemPrompt, parseBuddyAnswer, pointToDisplay } from "../../../apps/web/lib/buddy/prompt";
+import { pictureLocatorQuestion, markedPictureQuestion, markedPictureSystem } from "../../../apps/web/lib/buddy/local-target-prompt";
 import { localRunnerOptions } from "../../../apps/web/lib/buddy/local-runner";
 import datePrompt from "../../../apps/desktop/prompt-date.js";
 
@@ -20,12 +21,18 @@ if (!modelDigest) throw Error("Local model missing");
 const results = fs.openSync(path.join(dir,"marked-results.jsonl"),"wx");
 try {
   for (let pass=0; pass<3; pass++) {
-    for (let armOffset=0; armOffset<3; armOffset++) {
+    for (let armOffset=0; armOffset<4; armOffset++) {
       for (const [i,c] of cases.entries()) {
-        const a = (i+armOffset+pass)%3, arm = ["baseline","full","crop"][a];
-        const { screens,image,bounds } = pictures[i][a];
-        const question = a ? markedPictureQuestion(c.question,"en") : pictureLocatorQuestion("Where is the "+c.target+"?");
-        const system = datePrompt.withLocalDate(buddySystemPrompt(screens,"en",{pictures:true}),new Date(2026,10,30));
+        const arms = ["baseline", "full", "crop", "anchored"];
+        const armIndex = (i + armOffset + pass) % arms.length;
+        const arm = arms[armIndex];
+        const { screens,image,bounds } = pictures[i][Math.min(armIndex, 2)];
+        // Preserve the original point request for the two historical marked arms.
+        let question = withScreenNote(c.question,true,"en")
+          + "\nThe user is asking about the area marked in magenta. Identify it briefly and point to it with [POINT:x,y:label:screenN].";
+        if (arm === "baseline") question = pictureLocatorQuestion("Where is the "+c.target+"?");
+        if (arm === "anchored") question = markedPictureQuestion(c.question);
+        const system = datePrompt.withLocalDate(arm === "anchored" ? markedPictureSystem("en") : buddySystemPrompt(screens,"en",{pictures:true}),new Date(2026,10,30));
         const body = JSON.stringify({ model,stream:true,think:false,keep_alive:"30m",
           options:{...localRunnerOptions(model,base),temperature:.3,num_predict:1500},
           messages:[{role:"system",content:system},{role:"user",content:question,images:[image]}] });
@@ -41,12 +48,12 @@ try {
         }
         if (!done || firstMs===undefined) throw Error("Incomplete answer");
         const parsed=parseBuddyAnswer(raw,screens), point=parsed.points[0];
-        const dip=point && pointToDisplay(point,bounds);
+        const dip=arm === "anchored" ? markAnchor(c.stroke,{x:0,y:0,width:c.width/c.scale,height:c.height/c.scale}) : point && pointToDisplay(point,bounds);
         const px=dip && {x:dip.x*c.scale,y:dip.y*c.scale};
         const aliases:Record<string,string[]>={"Display name":["terry"],Department:["operations"],"Time zone":["utc"]};
         const correct=[c.target,...aliases[c.target]??[]].some(s=>parsed.text.toLowerCase().includes(s.toLowerCase()));
         fs.writeSync(results,JSON.stringify({pass,arm,id:c.id,target:c.target,shape:c.shape,kind:c.kind,
-          firstMs,correct,spoken:parsed.text,...score(px,c.rect),modelDigest,digest})+"\n");
+          firstMs,totalMs:performance.now()-start,geometry:score({x:(bounds.x+bounds.width/2)*c.scale,y:(bounds.y+bounds.height/2)*c.scale},c.rect).result,correct,spoken:parsed.text,...score(px,c.rect),modelDigest,digest})+"\n");
       }
     }
   }

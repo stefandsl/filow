@@ -28,7 +28,7 @@ import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
 export { LOCAL_CONTEXT } from "./local-runner";
 import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
-import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion, markedPictureQuestion } from "./local-target-prompt";
+import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion, markedPictureQuestion, markedPictureSystem } from "./local-target-prompt";
 import { memoryBlock } from "./memory";
 
 export type BuddyProviderId = "local" | "cloud" | "freellm";
@@ -370,12 +370,12 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     && isSmallScreenHelper(model) && req.language === "en" && images.length === 1 && req.screens.length === 1
     && req.screens[0].index === 1 && !history.length && !memory && /^where is\b/i.test(req.question)
     && isSimpleLocatorQuestion(req.question);
-  const text = shape ? req.question : marked ? markedPictureQuestion(req.question, req.language) : targetPrompt?.question
+  const text = shape ? req.question : marked ? markedPictureQuestion(req.question) : targetPrompt?.question
     ?? (locator ? pictureLocatorQuestion(req.question) : withScreenNote(req.question, pictures, req.language));
   // The full small-helper prompt stays byte-identical when a question recalls a fact.
   const factsWithQuestion = !!memory && isSmallScreenHelper(model) && !shape && !targetPrompt;
   const question = factsWithQuestion ? `${memory.trimStart()}\n\n${text}` : text;
-  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) })) + (factsWithQuestion ? "" : memory), requestDate);
+  const system = withLocalDate(shape?.system ?? (targetPrompt?.system ?? pictureSystem(req, pictures)) + (factsWithQuestion ? "" : memory), requestDate);
   const headers = { "Content-Type": "application/json", ...chosen.at?.headers };
   const timeout = AbortSignal.timeout(180_000);
   if (timing?.marks.ollamaFirstByte !== undefined) timing = null;
@@ -462,9 +462,16 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
 /** Online: the screenshots go unless the user switched "Look at my screen" off or the call needs none. */
 const cloudPictures = (req: BuddyAskRequest, shape?: AskShape) => shape?.pictures ?? req.sees !== false;
 
+function pictureSystem(req: BuddyAskRequest, pictures: boolean) {
+  if (req.userInk === true && pictures && req.images.length && !isPhoneQuestionForModel(req.question)) {
+    return markedPictureSystem(req.language);
+  }
+  return buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) });
+}
+
 function onlineQuestion(req: BuddyAskRequest, pictures: boolean, shape?: AskShape) {
   if (shape) return req.question;
-  if (req.userInk === true && pictures && req.images.length) return markedPictureQuestion(req.question, req.language);
+  if (req.userInk === true && pictures && req.images.length) return markedPictureQuestion(req.question);
   return withScreenNote(req.question, pictures, req.language);
 }
 
@@ -487,7 +494,7 @@ async function* askOpenRouter(req: BuddyAskRequest, signal?: AbortSignal, shape?
       // thinking off or minimal, as measured: a model that thinks first speaks later
       ...reasoningFor(shape?.model || BUDDY_CLOUD_MODEL()),
       messages: [
-        { role: "system", content: withLocalDate(shape?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) }) + memoryBlock(req.memory), new Date()) },
+        { role: "system", content: withLocalDate(shape?.system ?? pictureSystem(req, pictures) + memoryBlock(req.memory), new Date()) },
         ...history,
         {
           role: "user",
@@ -529,7 +536,7 @@ async function* askFreeLlm(req: BuddyAskRequest, signal?: AbortSignal, shape?: A
     temperature: 0.3,
     max_tokens: shape?.maxTokens ?? 1500,
     messages: [
-      { role: "system", content: withLocalDate(shape?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) }) + memoryBlock(req.memory), new Date()) },
+      { role: "system", content: withLocalDate(shape?.system ?? pictureSystem(req, pictures) + memoryBlock(req.memory), new Date()) },
       ...history,
       { role: "user", content: [{ type: "text", text: onlineQuestion(req, pictures, shape) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))] },
     ],

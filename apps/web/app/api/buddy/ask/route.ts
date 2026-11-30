@@ -69,7 +69,8 @@ async function answer(req: Request, timing: ReturnType<typeof createServerTiming
   // user's yes for Wikipedia (the subject's name is all that is sent); in Offline mode the answer says why none comes.
   // A phone's question (quoted, lib/buddy/phoneAsk.ts) is answered in words only: never a card, a drawing or a 3D model.
   const quoted = isPhoneQuestionForModel(question);
-  const photo = quoted ? null : photoOnly(question, { drawing: wantsDrawing(question) !== null, resume: body.resume === true });
+  const hasInk = body.userInk === true && body.sees !== false && Array.isArray(body.images) && body.images.length > 0;
+  const photo = quoted || hasInk ? null : photoOnly(question, { drawing: wantsDrawing(question) !== null, resume: body.resume === true });
   // The panel resolves the plain question before adding selected text or phone framing.
   const uiLang = buddyLang(body.uiLanguage) ?? buddyLang(req.headers.get("accept-language"));
   const plainQuestion = question.split(/\n\((?:Text I have selected:|While asking I marked this with a highlighter,)/, 1)[0];
@@ -96,7 +97,7 @@ async function answer(req: Request, timing: ReturnType<typeof createServerTiming
   const carryOn = resumeQuestion(body.history, body.resume);
   // A plain request for a drawing or a 3D model is answered with one (lib/buddy/draw.ts): it needs no screenshot.
   // Known from the question's words alone, before any model is asked, so a normal question waits for nothing more.
-  const drawing = carryOn || quoted ? null : wantsDrawing(question);
+  const drawing = carryOn || quoted || hasInk ? null : wantsDrawing(question);
   // Online, a drawing goes to its own model (lib/buddy/drawModels.ts); the yes must be for that model's maker.
   const drawModel = provider === "cloud" && drawing ? drawCloudModel(drawTaskOf(drawing)) : undefined;
   const cloudRecipient = () => (drawModel ? askRecipient(drawModel) : buddyCloudRecipient());
@@ -218,11 +219,17 @@ async function answer(req: Request, timing: ReturnType<typeof createServerTiming
   const table = provider === "local" && helper?.pictures && !helper.at?.server && !quoted && !drawing && !carryOn
     && !isPointOnly(question) && asksWhere(plainQuestion) && URL.canParse(localAddress) && isLoopback(new URL(localAddress).hostname)
     ? tableHint(plainQuestion, elements) : "";
+  const namesHint = hasInk && named.length
+    ? "\nVisible control names: " + named.map(e => JSON.stringify(plainName(e.name))).join(", ")
+    : screenHint(named, screens.length);
   const asked: BuddyAskRequest = provider === "local" && (named.length || table)
-    ? { ...ask, question: question + screenHint(named, screens.length) + table, knownTarget: Boolean(named.length) && !quoted && isSimpleLocatorQuestion(question) }
+    ? { ...ask, question: question + namesHint + table, knownTarget: Boolean(named.length) && !quoted && isSimpleLocatorQuestion(question) }
     : ask;
   // Made inside the stream: a refused consent throws here and must reach the bubble as an error line.
-  const pieces = () => drawing
+  const markedAnswer = hasInk && (provider !== "local" || helper?.pictures);
+  const pieces = () => markedAnswer
+    ? askBuddy(provider, asked, abort.signal, helper, undefined, timing)
+    : drawing
     ? drawnAnswer((shape, signal) => askBuddy(provider, ask, signal, helper, shape), { kind: drawing, language: known ?? "auto", lang, signal: abort.signal, model: drawModel, maxTokens: provider === "local" ? undefined : DRAW_MAX_TOKENS[drawing] })
     : pointer
       // boxes and circles are placed as they stream; the points wait for the pointing model, which is asked only for what Windows does not name

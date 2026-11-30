@@ -282,7 +282,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
 });
 
 describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)", () => {
-  const { scanForShot } = require("./okfilow-uia.js") as { scanForShot(reader: unknown, displays: unknown[], o: { pictures: boolean; toRect?: (b: { x: number; y: number; width: number; height: number }) => { x: number; y: number; width: number; height: number }; skip?: string[]; platform?: string }): (indexes: number[]) => Promise<Array<{ name: string; screen: number }>> };
+  const { scanForShot } = require("./okfilow-uia.js") as { scanForShot(reader: unknown, displays: unknown[], o: { pictures: boolean; toRect?: (b: { x: number; y: number; width: number; height: number }) => { x: number; y: number; width: number; height: number }; skip?: string[]; platform?: string }): (indexes: number[], crops?: Array<{x:number;y:number;width:number;height:number}>) => Promise<Array<{ name: string; screen: number }>> };
   const displays = [{ bounds: { x: 0, y: 0, width: 1280, height: 720 } }, { bounds: { x: 1280, y: 0, width: 1360, height: 768 } }];
   const at150 = (b: { x: number; y: number; width: number; height: number }) => ({ x: b.x * 1.5, y: b.y * 1.5, width: b.width * 1.5, height: b.height * 1.5 });
   const reader = () => ({ scan: vi.fn(async (r: { x: number }) => ({ elements: [[r.x === 0 ? "Save" : "Open", "Button", r.x + 15, 15, 30, 30]] })) });
@@ -298,6 +298,13 @@ describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)"
     expect(r.scan).not.toHaveBeenCalled();
   });
 
+  it("keeps the names inside a crop on its own 0-1000 grid", async () => {
+    const rows = [["Outside","Button",15,15,30,30],["Inside","Button",300,300,30,30]];
+    const finish = scanForShot({scan:async () => ({elements:rows})}, displays, {pictures:true,toRect:at150,platform:"win32"});
+    expect(await finish([1,0],[{x:100,y:100,width:200,height:200}])).toEqual([
+      {name:"Inside",type:"Button",screen:1,x1:500,y1:500,x2:600,y2:600},
+    ]);
+  });
   it("scans every screen in one walk, in physical pixels, leaves out OK Filow's own windows, and gives each screen its share and its screenshot's number", async () => {
     const rows = [["Save", "Button", 15, 15, 30, 30], ["Open", "Button", 1935, 15, 30, 30], ...Array.from({ length: 700 }, (_, i) => [`busy ${i}`, "Button", 1940, 40, 20, 20])];
     const r = { scan: vi.fn(async () => ({ elements: rows })) };
@@ -335,11 +342,12 @@ describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)"
   it("okfilow.js starts the helper with OK Filow, scans only when pictures are taken, sends the names with the shot, and stops it at quit", () => {
     const main = readFileSync(new URL("./okfilow.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const capture = main.slice(main.indexOf("async function capture("), main.indexOf("function status()"));
-    expect(capture).toMatch(/scanForShot\(uia, ordered, \{ pictures: wantImages && !hasInk, toRect: [^\n]*dipToScreenRect\(null, b\)\), skip: allWindows\(\)\.map\(windowHandle\)\.filter\(Boolean\) \}\)/);
+    expect(capture).toMatch(/scanForShot\(uia, ordered, \{ pictures: wantImages, toRect: [^\n]*dipToScreenRect\(null, b\)\), skip: allWindows\(\)\.map\(windowHandle\)\.filter\(Boolean\) \}\)/);
+    expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("await pendingInk"));
     // the scan starts before getSources, so the two run together
     expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("screenSources("));
     expect(capture).toMatch(/pictured\[at\] = index;/);
-    expect(capture).toMatch(/out\.elements = await named\(pictured\);\n\s*return out;/);
+    expect(capture).toMatch(/out\.elements = await named\(pictured, crops\);\n\s*return out;/);
     const start = main.slice(main.indexOf("  function start() {"), main.indexOf("  function dispose() {"));
     expect(start).toMatch(/if \(cfg\(\)\.enabled && cfg\(\)\.seeScreen !== "off"\) uia\?\.start\(\);/);
     // turned on later: ready by the next question

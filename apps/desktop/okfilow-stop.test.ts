@@ -49,7 +49,7 @@ describe("stopping an answer (desktop shell)", () => {
     // "Look at my screen" off: the screen is not captured at all
     const capture = main.slice(main.indexOf("async function capture(opts"), main.indexOf("function status()"));
     expect(capture).toContain("const wantImages = mayCapture(want);");
-    expect(capture).toContain("const inkStrokes = wantImages ? await ink.snapshot() : [];");
+    expect(capture).toContain("const pendingInk = wantImages ? ink.snapshot(opts.questionWindow ?? beginQuestion()) : [];");
     expect(capture).toMatch(/await screenSources\(want, async \(\) => \{[\s\S]*?desktopCapturer\.getSources[\s\S]*?ink\.withoutLayer\(getSources\)/);
     expect(main).toContain('if (wantImages && !out.images.length) throw');
     const preload = source("okfilow-preload.js");

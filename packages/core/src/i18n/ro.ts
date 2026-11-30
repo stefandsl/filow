@@ -281,6 +281,8 @@ export const ro: Dictionary = {
   "screenRoute.local": "Pe acest computer (recomandat, gratuit și privat)",
   "screenRoute.wait": "Pe acest computer, un răspuns despre ecran poate dura ceva timp.",
   "screenRoute.later": "Pentru răspunsuri mai rapide, poți configura serviciul gratuit în Setări > FreeLLMAPI.",
+  "screenRoute.usingMark": "Folosesc marcajul tău",
+  "screenRoute.markOffScreen": "Marcajul tău este pe alt ecran",
   "screenRoute.off": "Răspunsurile despre ecran sunt dezactivate. Vezi setările OK Filow pentru vizualizarea ecranului.",
   "screenRoute.free": "Mai rapid prin FreeLLMAPI (gratuit, trimite captura de ecran în afara acestui PC cu acordul tău). Necesită un model care poate citi imagini. Routerul nu indică această capacitate.",
   "screenRoute.needed": "Această configurație nu vede ecranul. Alege cum să primești răspunsul.",

@@ -114,6 +114,8 @@ export type OkFilowStatus = {
 
 export type OkFilowCapture = {
   userInk?: boolean;
+  inkOffScreen?: boolean;
+  inkAnchor?: { x: number; y: number };
   images: string[];
   screens: Array<{ index: number; width: number; height: number; cursor?: boolean }>;
   displays: Array<{ index: number; id: number; bounds: { x: number; y: number; width: number; height: number } }>;
@@ -186,7 +188,8 @@ export type OkFilowBridge = {
   status(): Promise<OkFilowStatus>;
   configure(patch: OkFilowPatch): Promise<OkFilowStatus>;
   /** `images: false` ("Look at my screen" is off): no picture of the screen is taken; `images` comes back empty. */
-  capture(opts?: { images?: boolean }): Promise<OkFilowCapture>;
+  beginQuestion(): Promise<{ previous: number; started: number }>;
+  capture(opts?: { images?: boolean; questionWindow?: { previous: number; started: number } }): Promise<OkFilowCapture>;
   setMode(mode: OkFilowMode, extra?: Record<string, unknown>): Promise<void>;
   level(v: number): void;
   text(t: string): void;

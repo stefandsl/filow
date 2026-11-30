@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("okFilow", {
   onWake: on("okfilow:wake:state"),
   onWakeDetected: on("okfilow:wake:detected"),
   configure: (patch) => ipcRenderer.invoke("okfilow:configure", patch),
+  beginQuestion: () => ipcRenderer.invoke("okfilow:begin-question"),
   capture: (opts) => ipcRenderer.invoke("okfilow:capture", opts),
   setMode: (mode, extra) => ipcRenderer.invoke("okfilow:setMode", mode, extra),
   level: (v) => ipcRenderer.send("okfilow:level", v),

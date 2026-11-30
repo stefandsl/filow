@@ -530,3 +530,15 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R606 (2026-11-30, X-22): Disabling OK Filow ends an active drawing session through its ordinary exit path. Check both Keep ink settings and mouse release on every display.
 - R607 (2026-11-30, X-22): Keep keyboard verification evidence in the annotation ticket and its methodology. Check the R-203 coverage row contains only its status and ticket link.
 - R608 (2026-11-30, X-22): A marked crop and whole-display accessibility coordinates have different origins. Check the capture wiring skips the whole-display scan for marked pictures and retains it for ordinary questions.
+
+- R609 (2026-11-30, X-22): Use only strokes added since the previous question and within the freshness window. Check kept ink on a second question, a 61-second-old stroke and the panel status on both requests.
+- R610 (2026-11-30, X-22): Score every cropped pointing arm beside a no-model geometry baseline in the original screen coordinates. Choose the picture by spoken correctness and latency. Check the same frozen targets with a centre pointer and with the mark anchor.
+- R611 (2026-11-30, X-22): Bound ink snapshot latency and continue the question on failure. Check a pending renderer and a rejected read for an empty result within 150 ms.
+- R612 (2026-11-30, X-22): Identify a benchmark control by its actual picture and question. Check that the worded unmarked question is distinguished from a deictic question over visible native ink.
+- R613 (2026-11-30, X-22): Start the names scan beside the ink snapshot. Start native capture after the bounded read so a blocking native call cannot starve the renderer reply. Check the scan launch order and a kept stroke in a real capture.
+- R614 (2026-11-30, X-22): Supersedes R608. Keep Windows control names and map their rectangles into the actual crop. Check inside and outside names at 150% scaling.
+- R615 (2026-11-30, X-22): Verify ordinary capture and provider bodies through their entry points. Check the complete empty-ink capture, serialized local body and OpenRouter image message.
+- R616 (2026-11-30, X-22): Surface fresh ink outside the selected display. Check that the question stays on the selected screen and the panel reports the other display.
+- R617 (2026-11-30, X-22): Extend the crop beyond an arrow tip in the direction of travel. Check the tip landing and visible context beyond the ordinary margin.
+- R618 (2026-11-30, X-22): Classify a closed loop before testing the underline aspect ratio. Check a wide, shallow loop and replay the deterministic anchor on all frozen cases.
+- R619 (2026-11-30, X-22): Use answer-only system and user instructions for a rule-anchored question. Check the serialized messages for any point-tag request and verify the ordinary request digest.

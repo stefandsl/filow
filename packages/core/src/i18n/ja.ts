@@ -281,6 +281,8 @@ export const ja: Dictionary = {
   "screenRoute.local": "このコンピューターで回答（推奨、無料、外部送信なし）",
   "screenRoute.wait": "このコンピューターでは、画面についての回答に時間がかかる場合があります。",
   "screenRoute.later": "より速く回答する無料サービスは、後から「設定」の「FreeLLMAPI」で設定できます。",
+  "screenRoute.usingMark": "マークを使用中",
+  "screenRoute.markOffScreen": "マークは別の画面にあります",
   "screenRoute.off": "画面についての回答はオフです。OK Filowの設定で画面を見る機能を確認してください。",
   "screenRoute.free": "FreeLLMAPI でより速く回答（無料。許可するとスクリーンショットがこの PC の外部に送信されます）。画像を読み取れるモデルが必要です。ルーターは画像対応の有無を通知しません。",
   "screenRoute.needed": "現在の設定では画面を確認できません。この質問への回答方法を選んでください。",

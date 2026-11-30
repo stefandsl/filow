@@ -3,7 +3,7 @@ const path = require("node:path");
 const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls"];
 
 // The main process owns mouse capture. A renderer may request release, never acquisition.
-function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, text, showWindow, changed = () => {} }) {
+function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, text, showWindow, logLine = () => {}, changed = () => {} }) {
   const layers = new Map(), listeners = [];
   let active = false, keep = false, capturing = 0;
   function listen(source, event, fn) {
@@ -127,15 +127,21 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
   function raise() {
     if (active) for (const {win, mounted} of layers.values()) if (mounted && win.isVisible()) win.moveTop();
   }
-  async function snapshot() {
+  async function snapshot({ previous, started }) {
     const mounted = [...layers.values()].filter(layer => layer.mounted);
-    return (await Promise.all(mounted.map(async layer => {
-      try { return await layer.win.webContents.executeJavaScript("window.snapshotInk()"); }
-      catch (error) {
-        if (layer.win.isDestroyed()) return [];
-        throw error;
-      }
-    }))).flat();
+    if (!mounted.length) return [];
+    let timer;
+    try {
+      const reads = mounted.map(layer => layer.win.webContents.executeJavaScript("window.snapshotInk()"));
+      const snapshots = await Promise.race([Promise.all(reads), new Promise((_, reject) => {
+        timer = setTimeout(reject, 150);
+      })]);
+      return snapshots.flat().filter(s => s.changedAt > previous && s.changedAt <= started
+        && started - s.changedAt <= 60_000 && s.tool !== "laser" && s.points.length);
+    } catch {
+      logLine("okfilow: question marks present=false count=0");
+      return [];
+    } finally { clearTimeout(timer); }
   }
   async function withoutLayer(capture) {
     capturing++;

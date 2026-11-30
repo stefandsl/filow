@@ -281,6 +281,8 @@ export const it: Dictionary = {
   "screenRoute.local": "Su questo computer (consigliato, gratuito e privato)",
   "screenRoute.wait": "Su questo computer la risposta sullo schermo può richiedere tempo.",
   "screenRoute.later": "Per risposte più rapide puoi configurare il servizio gratuito in Impostazioni > FreeLLMAPI.",
+  "screenRoute.usingMark": "Uso il tuo segno",
+  "screenRoute.markOffScreen": "Il tuo segno è su un altro schermo",
   "screenRoute.off": "Le risposte sullo schermo sono disattivate. Apri le impostazioni di OK Filow > Guarda il mio schermo.",
   "screenRoute.free": "Più veloce con FreeLLMAPI (gratuito, invia lo screenshot fuori da questo PC con il tuo consenso). Serve un modello che possa leggere immagini. Il router non indica questa capacità.",
   "screenRoute.needed": "Questa configurazione non vede lo schermo. Scegli come rispondere alla domanda.",

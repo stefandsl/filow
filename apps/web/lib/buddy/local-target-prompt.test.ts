@@ -98,7 +98,7 @@ it.each([
 ])("recognizes a question about one named control: %s", q => expect(isSimpleLocatorQuestion(q)).toBe(true));
 it.each(["Show me how to export", "Where is Export and what does it do?", "Explain this chart", "Where is Export?\nThen explain it.", "What is on my screen?", "Cosa vedi?"])("keeps broader questions out: %s", q => expect(isSimpleLocatorQuestion(q)).toBe(false));
 
-it("changes only the user text for ink and preserves the unmarked serialized request", async () => {
+it("uses answer-only instructions for ink and preserves the unmarked serialized request", async () => {
   const ordinary = { question: "What is this?", knownTarget: false };
   const old = await request("local",ordinary);
   // Captured from the base revision's provider with the same clock, screen and question.
@@ -108,8 +108,21 @@ it("changes only the user text for ink and preserves the unmarked serialized req
   expect(JSON.stringify(await request("local",{...ordinary,userInk:false}))).toBe(JSON.stringify(old));
   const marked = await request("local",{...ordinary,userInk:true});
   expect(marked.messages.at(-1)?.content).toContain("area marked in magenta");
+  expect(marked.messages[0].content).toContain("Give only the spoken answer");
+  expect(JSON.stringify(marked.messages)).not.toContain("[POINT:");
+  marked.messages[0].content = old.messages[0].content;
   marked.messages.at(-1)!.content = old.messages.at(-1)!.content;
   expect(JSON.stringify(marked)).toBe(JSON.stringify(old));
+});
+
+it("keeps the complete unmarked OpenRouter body for a later ordinary question", async () => {
+  const ordinary = { question:"Where is Export?", knownTarget:false };
+  const expected = await request("cloud",ordinary);
+  expect(expected.messages[1].content).toEqual([{type:"text",text:withScreenNote(ordinary.question,true)},
+    {type:"image_url",image_url:{url:"data:image/jpeg;base64,AA=="}}]);
+  expect(await request("cloud",{...ordinary,userInk:false})).toEqual(expected);
+  const marked = await request("cloud",{...ordinary,userInk:true});
+  expect(JSON.stringify(marked)).toContain("without coordinates or visual tags");
 });
 
 it("requests one centered point for an English picture-only locator", async () => {

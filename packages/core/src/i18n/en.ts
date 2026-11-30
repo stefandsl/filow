@@ -281,6 +281,8 @@ export const en = {
   "screenRoute.local": "On this computer (recommended, free and private)",
   "screenRoute.wait": "A screen answer may take a while on this computer.",
   "screenRoute.later": "For faster answers, you can set up the free route later in Settings > FreeLLMAPI.",
+  "screenRoute.usingMark": "Using your mark",
+  "screenRoute.markOffScreen": "Your mark is on another screen",
   "screenRoute.off": "Screen answers are off. See OK Filow settings > Look at my screen.",
   "screenRoute.free": "Faster through FreeLLMAPI (free, sends your screenshot outside this PC with your permission). Requires a model that can read images. The router does not report this capability.",
   "screenRoute.needed": "This setup cannot see your screen. Choose how to answer this question.",

@@ -83,6 +83,7 @@ canvas.onpointermove = e => {
 canvas.onpointerleave = () => { if (trail.length) trail.at(-1).pointer = null; };
 function finish(commit) {
   if (stroke && commit) {
+    stroke.changedAt = Date.now();
     model.add(stroke);
     if (!dirty) drawStroke(committed, stroke);
   }

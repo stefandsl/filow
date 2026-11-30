@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import { inkModel, screenPoint, viewport, laserAlpha } from "./ink/model.mjs";
-import { picturePlan } from "./ink/picture.mjs";
+import { markAnchor, picturePlan } from "./ink/picture.mjs";
 import { DICTIONARIES } from "../../packages/core/src/i18n";
 const { createInk, labels } = createRequire(import.meta.url)("./ink/controller");
 const display = { id: 8, scaleFactor: 1, bounds: { x: -1600, y: -300, width: 1600, height: 900 } };
@@ -28,6 +28,19 @@ describe("screen ink", () => {
     expect(plan.bounds.y+(point.y-crop.y)*plan.bounds.height/crop.height).toBeCloseTo(stroke.points[0].y);
     expect(picturePlan([stroke], display, size, false)?.crop).toBeNull();
     expect(picturePlan([{ ...stroke, points: [screenPoint(display,0,0),screenPoint(display,1599,899)] }], display, size, true)?.crop).toBeNull();
+  });
+  it("anchors a box inside, an underline above and a screen-edge arrow at its visible tip", () => {
+    const points = [screenPoint(display, 80, 120), screenPoint(display, 160, 120)];
+    expect(markAnchor({tool:"pen", points},display.bounds)).toEqual(screenPoint(display,120,112));
+    expect(markAnchor({tool:"rect", points},display.bounds)).toEqual(screenPoint(display,120,120));
+    expect(markAnchor({tool:"arrow", points:[...points,{x:800,y:800}]},display.bounds)).toEqual({x:-1,y:599});
+    const arrow = { displayId:display.id,tool:"arrow",width:3,points };
+    const plan = picturePlan([arrow],display,{width:1600,height:900},true)!;
+    expect(plan.bounds.x + plan.bounds.width).toBeGreaterThan(points[1].x + 160);
+  });
+  it("lands inside a wide closed loop even when its aspect ratio resembles an underline", () => {
+    const points = [[0,0],[200,0],[200,15],[0,15],[0,0]].map(([x,y])=>screenPoint(display,x,y));
+    expect(markAnchor({tool:"pen",points},display.bounds)).toEqual(screenPoint(display,100,7.5));
   });
   it("erases the top touched stroke, undoes and clears", () => {
     const m = inkModel();
@@ -56,7 +69,7 @@ describe("screen ink", () => {
 function setup({ mount = true, failSecond = false, rejectLoad = false } = {}) {
   const wins: Win[] = [];
   class Win extends EventEmitter {
-    webContents = Object.assign(new EventEmitter(), { mainFrame: {}, setWindowOpenHandler() {}, send: vi.fn() });
+    webContents = Object.assign(new EventEmitter(), { mainFrame: {}, setWindowOpenHandler() {}, executeJavaScript: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]), send: vi.fn() });
     destroyed = false;
     constructor(readonly options: { focusable: boolean }) { super(); if (failSecond && wins.length) throw Error(); wins.push(this); }
     setIgnoreMouseEvents = vi.fn();
@@ -88,6 +101,28 @@ function setup({ mount = true, failSecond = false, rejectLoad = false } = {}) {
   return {api, wins, screen, powerMonitor, control, app};
 }
 describe("ink mouse ownership", () => {
+  it("uses only fresh ink once, including kept ink, and excludes a 61-second-old stroke", async () => {
+    const {api,wins,control} = setup();
+    control(wins[0],"keep",true); api.stop();
+    const stroke = { displayId:8, tool:"pen", points:[{x:0,y:0}], changedAt:90_000 };
+    wins[0].webContents.executeJavaScript.mockResolvedValue([stroke, {...stroke, changedAt:39_000}]);
+    expect(await api.snapshot({previous:0, started:100_000})).toEqual([stroke]);
+    expect(await api.snapshot({previous:100_000, started:100_010})).toEqual([]);
+    expect(await api.snapshot({previous:0, started:151_000})).toEqual([]);
+  });
+  it("continues unmarked on a hung or reloading renderer", async () => {
+    const {api,wins} = setup();
+    vi.useFakeTimers();
+    try {
+      wins[0].webContents.executeJavaScript.mockReturnValueOnce(new Promise(() => {}))
+        .mockRejectedValueOnce(Error("reloading"));
+      const window = {previous:0, started:100};
+      const read = api.snapshot(window);
+      await vi.advanceTimersByTimeAsync(150);
+      expect(await read).toEqual([]);
+      expect(await api.snapshot(window)).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
   it.each(["shortcut","close","render-process-gone","unresponsive","display-added","display-removed",
     "display-metrics-changed","suspend","lock-screen","before-quit"])("releases both displays on %s", reason => {
     const {api,wins,screen,powerMonitor,control,app} = setup();

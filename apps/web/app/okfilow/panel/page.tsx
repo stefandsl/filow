@@ -216,6 +216,7 @@ export default function OkFilowPanel() {
     void result.then(mode => { if (!mode && screenLookup.current?.result === result) screenLookup.current = null; });
     return result;
   }, []);
+  const [inkStatus, setInkStatus] = useState<"usingMark" | "markOffScreen" | null>(null);
   const [asksSee, setAsksSee] = useState(true);
   /** The last answer's visuals in global DIP, for "Replay last answer". */
   const lastShown = useRef<{ avoid?: PlainRect[]; points: Parameters<OkFilowBridge["point"]>[0]; marks: Parameters<OkFilowBridge["draw"]>[0]; model: BuddyModel | null; cards: OkFilowCard[]; media?: MediaShow } | null>(null);
@@ -596,6 +597,8 @@ export default function OkFilowPanel() {
     const source: AskSource = opts.phone ? "phone" : "presenter";
     const plan = askPlan(source, { typed: opts.typed, typedVoice: statusRef.current?.typedVoice });
     if (opts.phone && (modeRef.current !== "idle" || opts.resume)) return;
+    const questionWindow = b.beginQuestion?.();
+    setInkStatus(null);
     // The presenter asks something: a phone's question still waiting for their yes is dropped, never asked after.
     if (!opts.phone && phoneNoticeRef.current) { b.phoneAskDone?.(phoneNoticeRef.current.key, "dropped"); setPhoneNotice(null); }
     // The speed baseline: a spoken question brings the marks taken while it was heard; a typed one starts here.
@@ -758,9 +761,11 @@ export default function OkFilowPanel() {
     b.clearVisuals();
     try {
       // With "Look at my screen" off no picture of the screen is even taken.
-      const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing }) : NO_CAPTURE;
+      const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;
       markTime(tm, "captured");
       if (run.current !== id) return sendTimings(tm, "superseded", b);
+      setInkStatus(shot.userInk ? "usingMark" : shot.inkOffScreen ? "markOffScreen" : null);
+      let anchor = shot.inkAnchor;
       // What the user circled goes in two ways: burnt into the screenshot, and as grid boxes in words.
       const marked = shot.marked ?? [];
       const images = !seeing ? [] : marked.length
@@ -771,7 +776,7 @@ export default function OkFilowPanel() {
       // notice so it shows the screen as it was when the user asked; nothing is sent until they say yes.
       // A plain photo request is answered by the card alone, on this PC, whatever "Answers from" says:
       // no notice for the cloud opens, because nothing of the question goes there.
-      const photo = plan.capture && photoOnly(question, { drawing: wantsDrawing(question) !== null, resume: !!resume });
+      const photo = plan.capture && !shot.userInk && photoOnly(question, { drawing: wantsDrawing(question) !== null, resume: !!resume });
       let route = photo ? "local" : askRoute(statusRef.current);
       let to: Recipient | null = null;
       // "Local" can mean the user's own server (Settings > Advanced, model per task): that leaves this
@@ -786,7 +791,7 @@ export default function OkFilowPanel() {
         // Stopped while this was looked up: no notice opens for an answer nobody waits for.
         if (run.current !== id) return sendTimings(tm, "superseded", b);
         // A drawing, a 3D model or an illustration goes online to its own model: the notice names that maker (lib/buddy/drawModels.ts).
-        const named = rec && askRouteRecipient(route, rec, opts.phone || resume ? null : drawTaskFor(question));
+        const named = rec && askRouteRecipient(route, rec, opts.phone || resume || shot.userInk ? null : drawTaskFor(question));
         const recipient = named && localServer(named, t("outServer"));
         if (!recipient) throw new Error(t("noticeUnknown"));
         // A phone's question: the presenter's yes for this one question, given to a notice that named this
@@ -858,6 +863,14 @@ export default function OkFilowPanel() {
       };
       /** The pointer and the pen follow the text as it arrives (never during a pause: the caller holds them). */
       const showVisuals = (parsed: ReturnType<typeof parseBuddyAnswer>, raw: string) => {
+        if (anchor && plan.visuals) {
+          if (!lastPoints && parsed.text) {
+            b.point([{ ...anchor, label: t("pointTarget") }], avoid);
+            noteVisual(id);
+            lastPoints = "anchor";
+          }
+          return;
+        }
         if (!plan.visuals) return; // a phone's question: words only (askPlan)
         const points = JSON.stringify(parsed.points), marks = JSON.stringify(parsed.marks);
         if (parsed.points.length && points !== lastPoints) {
@@ -878,6 +891,7 @@ export default function OkFilowPanel() {
       };
       const parseVisualAnswer = (raw: string) => {
         const result = parseBuddyAnswer(raw, shot.screens, shot.screens.find(s => s.cursor)?.index ?? 1, question);
+        if (anchor) return wordsOnly(result);
         if (result.points.length === 1) result.points[0] = pointFromAnswer(result.points[0], result.text, shot.elements ?? []);
         return result;
       };
@@ -890,7 +904,7 @@ export default function OkFilowPanel() {
         // picture is dropped here, at the last moment before anything is sent, and the question goes
         // with the words only. Nothing of the screen leaves.
         const withScreen = stillSees(seeing, statusRef.current?.seeScreen);
-        if (seeing && !withScreen) setAsksSee(false);
+        if (seeing && !withScreen) { setAsksSee(false); setInkStatus(null); anchor = undefined; }
         markTime(tm, "fetchStart");
         if (tm.marks.fetchStart !== undefined) perfSignal("okfFetchAt", tm.marks.fetchStart);
         const res = await fetch("/api/buddy/ask", {
@@ -907,6 +921,7 @@ export default function OkFilowPanel() {
           throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || `HTTP ${res.status}`);
         }
         seesText = res.headers.get("X-Buddy-Sees") === "text";
+        if (seesText && anchor) { anchor = undefined; setInkStatus(null); }
         answerLang = res.headers.get("X-Buddy-Lang") ?? undefined;
         // The server answered from this PC after all (offline switch): nothing went outside.
         if (res.headers.get("X-Buddy-Provider") === "local") quiet?.();
@@ -974,7 +989,7 @@ export default function OkFilowPanel() {
       turn.current.progress(id, text);
       turn.current.kept(id);
       const drawn = placeMarks(marks);
-      const mapped = points.flatMap((p) => {
+      const mapped = anchor && plan.visuals ? [{ ...anchor, label: t("pointTarget") }] : points.flatMap((p) => {
         const d = shot.displays.find((x) => x.index === p.screen);
         return d ? [{ ...pointToDisplay(p, d.bounds), label: p.label }] : [];
       });
@@ -996,7 +1011,7 @@ export default function OkFilowPanel() {
           mapped.push({ ...at, label: mark.label || element?.name || t("pointTarget") });
         }
       }
-      if (mapped.length && JSON.stringify(points) !== lastPoints) { b.point(mapped, avoid); noteVisual(id); }
+      if (mapped.length && lastPoints !== "anchor" && JSON.stringify(points) !== lastPoints) { b.point(mapped, avoid); noteVisual(id); }
       // Drawn (or handed to the voice) already while the text arrived: the pen is not started again.
       if (drawn.length && JSON.stringify(marks) !== lastMarks) {
         showMarks(drawn, answered);
@@ -1869,6 +1884,7 @@ export default function OkFilowPanel() {
       <div className="okf-status-row">
         <p className="okf-status" role="status">
           <span>{mode === "acting" && cuState.intent ? t("actingIntent").replace("{intent}", cuState.intent) : t(answering && paused ? "paused" : mode === "thinking" && !asksSee ? "mode_thinkingWords" : (`mode_${mode}` as OkfKey))}</span>
+          {answering && asksSee && inkStatus && <span>{coreText(`screenRoute.${inkStatus}`, lang)}</span>}
           <OutboundPill snap={outSnap} t={t} />
         </p>
         {/* Pause or Resume, and Stop: only while there is an answer or action to act on; the row keeps its height, so nothing moves. */}

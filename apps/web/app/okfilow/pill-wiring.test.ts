@@ -31,7 +31,7 @@ describe("the panel and the eye", () => {
     expect(panel).toContain("images: withScreen ? images : [],");
     expect(panel).toContain("sees: withScreen ? askSees(statusRef.current?.seeScreen) : false,");
     // decided after the headers were fetched: nothing is awaited between the decision and the request
-    expect(panel).toMatch(/const withScreen = stillSees\(seeing, statusRef\.current\?\.seeScreen\);\n\s*if \(seeing && !withScreen\) setAsksSee\(false\);\n(\s*(markTime|if \(tm\.marks\.fetchStart)[^\n]*\n)*\s*const res = await fetch\("\/api\/buddy\/ask", \{/);
+    expect(panel).toMatch(/const withScreen = stillSees\(seeing, statusRef\.current\?\.seeScreen\);\n\s*if \(seeing && !withScreen\) \{ setAsksSee\(false\); setInkStatus\(null\); anchor = undefined; \}\n(\s*(markTime|if \(tm\.marks\.fetchStart)[^\n]*\n)*\s*const res = await fetch\("\/api\/buddy\/ask", \{/);
   });
 
   it("the second request that finds the point is skipped once the eye is closed", () => {
@@ -41,7 +41,7 @@ describe("the panel and the eye", () => {
   });
 
   it("a capture is asked for with the eye as it is when the question, or its continuation, starts", () => {
-    expect(panel).toContain("const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing }) : NO_CAPTURE;");
+    expect(panel).toContain("const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;");
     expect(panel.match(/b\.capture\(/g)).toHaveLength(1);
     expect(panel).toContain("const seeing = !answerWithoutScreen && plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);");
   });
