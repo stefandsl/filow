@@ -1,8 +1,8 @@
-# Filow delivery plan | 19 November 2026
+# Filow delivery plan | 30 November 2026
 
 Hand the owner a Windows package they can use on stage and at their desk. Record a verdict for each use on the same build. Either can go into private use first. Publish a new installer when its own trust, upgrade and download checks pass. See the [first-hour guide](GUIDE-START-HERE.md) and [factory rules](METHODOLOGY.md).
 
-**Starting point.** The 18 November push put `368f019` on main. It contains `4e0bb19` and its fixes. The prepared full Vitest run had 4,217 passes, zero failures and 12 skips. The three historical desktop QA failures came from a missing generated hardware bundle. Issue 8 is closed. The branch cleanup removed 92 names and kept a backup. Live Windows ARM inspection remains open. The last public installer is v0.9.42. [Public v0.9.42 download](https://github.com/stefandsl/filow-releases/releases/tag/v0.9.42)
+**Starting point.** The 18 November push put `368f019` on main. It contains `4e0bb19` and its fixes. The prepared full Vitest run had 4,217 passes, zero failures and 12 skips. The three historical desktop QA failures came from a missing generated hardware bundle. Issue 8 is closed. The branch cleanup removed 92 names and kept a backup. Live Windows ARM inspection remains open. At that checkpoint the last public installer was v0.9.42. [Public v0.9.42 download](https://github.com/stefandsl/filow-releases/releases/tag/v0.9.42)
 
 ## Defaults Sheet
 
@@ -34,11 +34,15 @@ Nine tickets. N-01 pins the build. N-02 protects both paths. N-03 and N-04 deliv
 
 Record the remote SHA, ancestry, local changes, open issues and build inputs. Use a clean worktree. Match CI's desktop vendor step and dictionary cleanup before Vitest. Save the current exit codes for tests, typecheck and lint. Log native checks separately. Preserve the branch bundle. Keep the five held audit fixes isolated for labelled evals. Reopen an issue only with a fresh reproduction. [Windows CI preparation](../.github/workflows/desktop.yml)
 
+**Evidence through 0.9.46.** The 20 November baseline records the remote revision, clean trees, recovered audit heads, issue inventory, native exceptions and all seven prepared gate exits. [Baseline and receipts](../HANDOFF.md#n-01--working-baseline-20-november-2026)
+
 - **Requests** R-003, R-024, R-088, R-148
 
 ### N-02 Make first use and sharing explicit
 
 From a fresh install find Talk or type, see mic state, recipient and data, and finish one task. Repeat with missing provider configuration, denied mic, exhausted quota and provider outage. Record setup time, prompts, downloads and what still works privately. Support the cloud trial with an approved provider configuration. Exercise a fresh and upgraded profile. LAN pairing must work. Trace launch, pair, decline, grant, revoke and fallback. Expect zero unapproved public connections or sends and a visible indicator on approved sends. A provider change needs its own grant. Seed a fake name, sentence and token. Inspect crash files, retention, report preview, browser URL and actual requests including cancel and copy. [Pairing and diagnostics](../apps/desktop/main.js) · [Outbound inventory](okfilow/OUTBOUND.md)
+
+**Evidence through 0.9.46.** 0.9.44 added consent for the point-matching download. In 0.9.45 the welcome tour added narration and captions in five languages, public pairing requires confirmation and the report can clear diagnostic history. Talk or type offers practice with the mic unavailable. The full fresh-install and upgrade matrix, including recipient changes and inspection after cancellation, still needs a single recorded run. [Installer history](../apps/desktop/build/info_en.txt) · [First-use checks](../tools/autoloop/e2e/n02-path.test.ts)
 
 - **Requests** R-017, R-048, R-087, R-152, R-156
 
@@ -48,17 +52,23 @@ Use a nearby mic, then Bluetooth. In EN and IT, digress, correct a phrase, recon
 
 Bluetooth and real phone checks await the owner's hardware test.
 
+**Evidence through 0.9.46.** Packaged EN/IT replays cover corrections, reopening points, interruptions and recovery on a paired browser. Physical Bluetooth and LAN phone trials and the remaining alias misses are outstanding. [Paired Windows results](../HANDOFF.md#follow-up-on-the-recorded-failures)
+
 - **Requests** R-013, R-016, R-078, R-104, R-143, R-149, R-151
 
 ### N-04 Teach one lesson and perform one permitted action
 
 On the packaged desktop, show a named photo and a water-cycle diagram. The teacher asks Filow to open one named lesson URL. Bind approval to this speaker, target, action, payload and turn. Check the browser actually opened that page once. Filow explains which control cools the air, points to it, waits for the learner to move it, checks the new state and explains condensation. Both screens resume at the preselected next point. Repeat with decline, changed window, classmate speech, assistant audio and takeover. Expect no extra grant, next-point tick or input after Stop. Interrupt just after dispatch and reconcile the effect before resuming. Freeze a teacher's key, units and arrow directions. A learner applies the idea to a new example. Any critical factual error fails. Label prepared boards and grade live generation separately on an unseen topic. Use Nod's scoped approval and grokbot's observed action result. [Lesson evidence](gauntlet/G2-LESSONS.md)
 
+**Evidence through 0.9.46.** The packaged prepared lesson opened Cloud Lab once and observed the learner slider change. The real-speaker refusal, physical phone and unaided transfer checks remain open. [Prepared lesson trial](../HANDOFF.md#n-04--prepared-cloud-lab-lesson)
+
 - **Requests** R-030, R-031, R-051, R-154
 
 ### N-05 Use tomorrow’s list for real
 
 Start at installed launch. Enable Day-by-day by tapping Talk. Dictate two tasks for tomorrow, such as sending slides and printing worksheets. Report that the slides reached their recipient and check that only the matching task is completed. Correct the report and check that the task reopens. Undo affects only that revision. A partial, quote, repeated final, ambiguous reference or unrelated lecture must never silently change the list. Ask which person if needed. Show the evidence behind suggestions. Test keyboard, screen reader and typed entry. Kill the app after a tick, cross local midnight, reopen on day two and change the unfinished task. Repeat with another date locale. The owner uses their own two non-sensitive tasks over two days. Borrow To Do's daily view.
+
+**Evidence through 0.9.46.** Day-by-day ships local tasks, confirmed reports, corrections, Undo and a restorable archive. The keyboard and audio replay uses a controlled clock. The owner's two-day use and human screen-reader observation remain open. [Daily replay and owner trials](../HANDOFF.md) · [Daily controls](../apps/web/components/DayByDay.test.tsx)
 
 - **Requests** R-144, R-145, R-146, R-147, R-157
 
@@ -68,17 +78,23 @@ Freeze labels, speaker and album splits, machine and limits before tuning. Start
 
 Time real Bluetooth speech with deck and mic active. Give one request ID to last audible word, VAD, partial/final STT, queue, inference, paint and phone. Publish cold/warm p50 and p95 to first correct and complete correct result, all attempts, misses, timeouts and RAM/VRAM by tier. Freeze usable time limits on the measured baseline with the owner before claiming gains. Keep the v17 comparison open if its trace is missing. Compare four-question rotation and Clef direct/gated where applicable. Photo recall continues in X-05. [Prior latency measurements](perf/LATENCY-2026-11.md)
 
+**Evidence through 0.9.46.** The frozen 100-report pilot and paced capture trials have results. Liquid d1 was unavailable, EN and IT automatic decisions missed the bar, and live teaching and physical Bluetooth timing remain open. [Decision, lesson and timing results](perf/N06-SCORECARD.md)
+
 - **Requests** R-038, R-150, R-158
 
 ### N-07 Put a usable package in the owner’s hands
 
 Give the owner the matching Windows installer or private package, full source SHA and SHA512. Use an isolated test profile. Time cold startup through first visible feedback, check installer progress, icon, tray and actual first use. Inspect both themes, keyboard focus, Narrator and 200% scale. Record two separate lines with package hash, device, mode, date and PASS or HOLD. One is the N-04 lesson. One is the N-05 two-day list. Hand over each passing route immediately. Rerun both on the final shared hash. A failed route stays disabled or clearly held in a narrower release. A dev server or an older unpacked O2 build cannot earn either receipt.
 
+**Evidence through 0.9.46.** Windows startup, tray and pairing changes shipped in 0.9.45. The package handoff still needs separate Stage and Daily verdicts on the same installer, with the owner's mic, phone and next-day list. [Owner trial record](../HANDOFF.md#n-07--owner-trials) · [Desktop release notes](releases/0.9.45.md)
+
 - **Requests** R-008, R-010, R-025, R-026, R-070, R-133
 
 ### N-08 Make the factory work from a clean clone
 
 Register the three verbs, qualify the pinned helpers and ship the runner fixture for the tracked [sanitized practice ticket `N-08-PRACTICE`](../tools/factory/N-08-PRACTICE.json). Use existing tools while this runs in parallel. Let an unaided junior make a visible edit, stop mid-run, resume in a new session and show evidence. Record time, outside help and duplicate effects. Enforce flagship routing, independent review, the standing offline experiment and a skill correction on every agent failure. Prove stale green evidence produces a red verdict. Show measured spend or unknown. [Command contracts and rules](METHODOLOGY.md) · [First exercise](GUIDE-START-HERE.md)
+
+**Evidence through 0.9.46.** The runner resolves plan titles, isolates builder edits and binds blind review, replay and judgment to the candidate. An unaided junior's timed run and outside-help record remain outstanding. The judge receives the builder and replay evidence. Coordinator reconciliation and proof of a reviewed skill replay after every agent failure remain partial. [Runner checks](../tools/factory/factory.test.ts) · [Review stages](../tools/factory/review.mjs)
 
 - **Requests** R-057, R-064, R-141, R-165, R-166, R-167, R-168, R-169, R-170, R-171, R-172, R-173, R-174, R-175
 
@@ -87,6 +103,8 @@ Register the three verbs, qualify the pinned helpers and ship the runner fixture
 The owner pins version, identity, signing and final policy text against the public checklist. Verify Windows signature, timestamp and SmartScreen on a clean non-admin PC, Mac notarization and Gatekeeper, and a real supported Linux install. Include previous unsigned to signed upgrade, persisted list, talk, settings, progress, idle update and Install and Relaunch. Use CI if local signing extraction hits the symlink limit.
 
 Before live use, pass the four [R10](REVIEW.md) offline tests for a moved tag, a rejected push, missing evidence and a non-main checkout. The release runner pushes only a recorded, verified full 40-character SHA from a clean local `main` and stops on every non-zero exit. The owner runs verify-main, preflight and tag against that SHA. Wait for Windows, macOS and Linux CI. Verify all 17 source assets and the three manifests. Create the feed draft. Match the clean Windows smoke digest to the draft installer. Before live publication, drill recall and forward recovery on a disposable feed. Exercise recall before download, after caching and after install. Point Latest to good, withdraw bad, and roll affected users forward to a higher fixed version with data intact. Publish, set Latest last, then download each live manifest and its referenced bytes and verify hashes. Confirm updater-driven upgrades on advertised routes. Announce the remote main SHA and the tested public URL with version and SHA512 as separate receipts. [Owner release checklist](RELEASE-CHECKLIST.md)
+
+**Evidence through 0.9.46.** The release runner pins the approved source and rechecks draft assets. Since 0.9.45 the updater checks for withdrawal before installation. Clean-device trust, signed upgrades, recall after installation and forward recovery still need receipts. [Release checks](../tools/release/test/release-source.test.ts) · [Update behavior](releases/0.9.45.md)
 
 - **Requests** R-005, R-009, R-043
 
@@ -110,17 +128,23 @@ Start when N-04 has one stable action. Install the packaged CLI and register loc
 
 Check the inventory before any local demo download. Open a compatible Ollama model or GGUF in place. Record actual path, weight bytes written and downloaded, and free space. Both byte counts must be zero for a complete shared model. Fetch only missing verified parts by choice. Show active model, fit, size and one recommended option. Test Lite, Standard and Advanced with speech and slides active, including a larger model and out-of-memory recovery. Uninstall and open the original weights in the original app. Compare Pinokio, Hugging Face, Mirage, PrismML and Gemma only on matched tasks with license, RAM, accuracy and latency evidence. A text-only hybrid route previews local OCR before transfer.
 
+**Evidence through 0.9.46.** The local catalogue names available models and Day-by-day can use an installed model. The zero-byte reuse and uninstall trial, hardware-tier comparisons and larger-model recovery remain open. [Catalogue checks](../apps/web/lib/localModels.test.ts) · [Daily model checks](../apps/desktop/day-by-day-model.test.ts)
+
 - **Requests** R-035, R-074, R-096, R-097, R-128, R-134, R-163, R-164
 
 ### X-04 Prove wider computer use and teaching parity
 
 Record five matched HeyClicky jobs on the same supported OS, layout and target. Include native and browser workflows, an unfamiliar canvas, target switch, attachment refusal and takeover. Trial 20 labelled screens at 100%, 125% and 150% DPI. Report completion, wrong clicks, first correct cue and last effect after Stop. A named job keeps its plan, history, files, resource limits, pause, steering and actual result. Test slow pages and Bluetooth completion alerts during recording. Sending an approved file needs a grant for that recipient. Repeat a drawing in Paint offline. Grade cloud and private lessons on unseen topics by hardware tier. Only measured pairs earn a parity claim.
 
+**Evidence through 0.9.46.** Cloud Lab demonstrates one scoped action and the screen helper has a scored pointing replay. The five matched native and browser jobs, including takeover and attachment refusal, still lack a parity result. [Lesson trial](../HANDOFF.md#n-04--prepared-cloud-lab-lesson) · [Pointing results](OKF-POINTING.md)
+
 - **Requests** R-040, R-042, R-045, R-046, R-047, R-099, R-136
 
 ### X-05 Find and use the right visual
 
 Label 50 consented or synthetic photos, including tiny handwritten formulas, diagrams, tables and empty matches. Compare SigLIP 2 plus crops/OCR with a vision decision route. Freeze album recall, false inclusion and complete-result time limits before tuning. Count misses outside the shortlist. Correct then project. Compare the v17 car sketch, labelled slide, playable GIF/video and saved board. Test six overlapping items, continuous native resize, Esc, Close, click-through and typed focus in both themes and on ARM when available. Try a ready diagram part by ID and a graphics fallback. Use Khan Explainer and FigJam as references. Recover the original GIF settings before changing new-machine defaults.
+
+**Evidence through 0.9.46.** The overlay has measured routing, pointer and resize behavior. The frozen album comparison, six-item native trial across displays, ARM check and original GIF settings still lack complete evidence. [Overlay measurements](okfilow/OVERLAY-R2B-REWORK4.md) · [Resize checks](../apps/desktop/okfilow-resize.test.ts)
 
 - **Requests** R-023, R-036, R-061, R-065, R-067, R-069, R-080, R-089, R-098, R-110, R-111, R-112, R-113, R-121, R-137, R-159
 
@@ -134,11 +158,15 @@ From empty Settings, describe a ticket-note and calendar recipe. Name it, previe
 
 Publish separate UI, STT, voice, decisions and translation results for EN, IT, RU, RO and JA. Include native review, noisy speech, negation and language switching. Document the Japanese tokenizer or character error rate. Check real first-audio delay and recognition against the recorded targets. A keyboard and screen-reader user must complete, undo, refuse and stop in high contrast at 200% scale. Test PowerPoint and a browser deck, Android/iOS rejoin, Mac and Linux. Split Windows x64, x64 emulation on ARM and native ARM. Record mic, native hooks, local inference, action, update and uninstall per tested route. Mark untested hardware and the unspecified Microsoft 365 app explicitly. [Platform inventory](PLATFORMS.md)
 
+**Evidence through 0.9.46.** Five-language speech probes and a Windows x64 package have results. Native language review, assistive-technology journeys, physical phones and the wider OS and Office matrix remain open. [Language results](perf/N06-SCORECARD.md) · [Platform inventory](PLATFORMS.md)
+
 - **Requests** R-075, R-076, R-132
 
 ### X-08 Keep speech and typing reliable across apps
 
 Test hands-free and hold-to-talk in four real apps. Preserve the full phrase and selected field, prevent password-field paste and explain clipboard recovery. Keep the idle helper compact. Show listening and thinking, retain answer style, direct typed input once and recover after unplugging audio. Compare audio.cpp and the current backend on real accuracy, noise and release-to-text latency by tier.
+
+**Evidence through 0.9.46.** The dictation tests cover hands-free capture, release and paste targeting. The four-app field-preservation trial, device unplug and matched backend measurements still need results. [Target tests](../apps/desktop/dictation-target.test.ts) · [Hands-free tests](../apps/desktop/dictation-handsfree.test.ts)
 
 - **Requests** R-039, R-044, R-068, R-083, R-084, R-085, R-100
 
@@ -164,6 +192,8 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 
 **License.** Implement the effect in Filow with its own artwork. If Super Board code is copied, identify the file and pinned revision. Keep its source attribution and include the full MIT copyright and permission notice and applicable third-party notices in Filow's distribution. Use original assets where rights are unclear. [Super Board license](https://github.com/EricTechPro/super-board/blob/d0b7d5a6850614ca809477c1af43d5d7da408726/LICENSE) · [Bundled notices](https://github.com/EricTechPro/super-board/blob/d0b7d5a6850614ca809477c1af43d5d7da408726/skills/visual/THIRD_PARTY_NOTICES.md)
 
+**Evidence through 0.9.46.** 0.9.45 shipped travelling messages and positioned later arrows and marks against edited boxes. [Release notes](releases/0.9.45.md) · [Motion and replay checks](../apps/web/lib/whiteboard/motion.test.ts)
+
 - **Requests** R-062, R-120 (whiteboard foundations)
 
 ### X-11 Repeat one owner-approved lesson lookup by voice
@@ -188,6 +218,8 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 
 **License.** Implement the comparator in Filow. If substantial upstream code is copied or vendored, pin the source revision and retain the full MIT copyright and permission notice. [Eval Harness license](https://github.com/lxlynx/eval-harness/blob/2a73972c6af2cb2b302e7571d0bed91ab2c97fd5/LICENSE)
 
+**Evidence through 0.9.46.** 0.9.45 includes the offline semantic comparator and regression checks. A reviewer-held result bound to the frozen arms and manifest is still needed to close the pilot. [Scorecard checks](../tools/scorecard/scorecard.test.ts) · [Release notes](releases/0.9.45.md)
+
 - **Requests** R-177
 
 ### X-13 Continue a decision or factory assignment when an approved model runs out of quota
@@ -204,6 +236,8 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 
 **License.** Implement the routing rules in Filow's TypeScript. If substantial upstream code is copied or vendored, pin the revision and retain the full MIT copyright and permission notice. Check FreeLLMAPI's pinned license and applicable notices before distributing it. [Model Router license](https://github.com/lxlynx/model-router/blob/80ba22fb777e0aaf4092942bfc7e8e5bf598ee8c/LICENSE)
 
+**Evidence through 0.9.46.** The current cloud route tests recipient filtering and retries after a 429. The ordered local and gateway fallback and the factory replacement trial still need packaged evidence. [Routing tests](../apps/web/lib/openrouter.test.ts)
+
 - **Requests** R-178
 
 ### X-14 Act in another app through one measured driver
@@ -218,6 +252,8 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 
 **License.** agent-desktop is Apache-2.0. Keep its notice with any copied or vendored code and pin the revision.
 
+**Evidence through 0.9.46.** The headless and UI Automation pilots have grant checks. The default package excludes them. Driver selection still needs the fixed 30-task, three-DPI trial and a signed build. [Package exclusion test](../apps/desktop/cu-packaging.test.ts) · [Release notes](releases/0.9.45.md)
+
 - **Requests** R-179
 
 ### X-15 Win back wake recall at the default setting
@@ -227,6 +263,8 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 **Acceptance test.** On a new held-out set that no tuning saw, Balanced detects at least as many calls as the previous detector for every form and every language, with no more false wakes per hour and no more near-word accepts. Settings never advises a change that lowers a user's measured recall. The automatic fallback to OK Filow has a test that fails without it.
 
 **Verification.** Freeze the new set before any tuning and record its hash. Report form x sensitivity x language for the new and the previous detector, false wakes per hour over at least 6 hours, and near-word accepts. Packaged replay through the capture seam.
+
+**Evidence through 0.9.46.** 0.9.44 shipped bare and prefixed wake forms with a tested prefix fallback. The original evaluation reused exposed failures. Recovery at Balanced still needs the new unseen per-language comparison. [Packaged wake measurements](okfilow/WAKE-FILOW.md)
 
 - **Requests** R-180
 
@@ -238,6 +276,8 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 
 **Verification.** Report average CPU cores, peak private memory, drops and wake recall on the frozen held-out set for both builds. Repeat the comparison on a low-spec 4-core machine and report the same measures. Peak private memory varies by about 100 MB between runs of the same build, so compare the mean of at least 3 paired runs with a 2% tolerance. Count a drop as a capture gap over 200 ms. Measure end-of-speech latency on a quiet machine, not during a test gate.
 
+**Evidence through 0.9.46.** 0.9.45 used less than one core on the test PC. The release note gives no paired memory means, recall counts or capture-gap results on the low-spec machine. Those comparisons remain open. [Release notes](releases/0.9.45.md) · [Embedding thread checks](../apps/web/lib/gate/embed-threads.test.ts)
+
 - **Requests** R-181
 
 ### X-17 Raise correction and near-next accuracy on unseen phrasing
@@ -247,6 +287,8 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 **Acceptance test.** Before any implementation or tuning, freeze a new held-out set of unseen English and Italian phrasing and commit its manifest hash. Include 40 corrections, 40 near-next trials and ordinary speech per language. Meet all three thresholds independently in each language.
 
 **Verification.** Score the packaged candidate once on the new set. Report correction counts, near-next errors, ordinary-speech hours and false accepts per hour separately for English and Italian.
+
+**Evidence through 0.9.46.** The N-03 measurements use the spent set. The new freeze and passing per-language results remain open. [Speech replay evidence](../HANDOFF.md#n-03-round-2)
 
 - **Requests** R-182
 
@@ -260,7 +302,25 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 
 **License.** Use Filow's own code. Test pictures are original or carry an open license recorded in the manifest. HeyClicky is a behavior reference only; copy none of its code or assets.
 
+**Evidence through 0.9.46.** 0.9.46 improves a first English locator question. The ten-diagram trial still needs persistent labels timed against spoken part names. [Pointing measurements](OKF-POINTING.md)
+
 - **Requests** R-183. Builds on R-027 and R-029 (voice and screen assistant, pointing overlays)
+
+### X-19 Answer, speak and point on a small PC
+
+0.9.46 offers private screen answers during setup, unpacks speech models locally and resumes accepted downloads (X-19-2, -5 and -6). Shortcut feedback appears on press. The request language guides both the answer and the installed voice, with a readable explanation when speech is unavailable (X-19-4, -8 and -10).
+
+Idle prompt preparation, checkpoint reuse, first-clause speech and memory-gated preload reduced the wait from end of question to first spoken word from 23 to 13 seconds on two processors without a GPU. The first question after startup fell from 43 to 20 seconds. The target is 8 seconds. The local server can still delay the first answer chunk. X-19-1, -11, -12 and -14 cover this timing. [0.9.46 measurements](releases/0.9.46.md) · [Prompt and first-byte trials](perf/LATENCY-2026-11.md)
+
+X-19-3 and -13 keep the answer card clear of its target and improve first-turn English location prompts. The packaged worksheet replay hit 9 of 10 targets. It marked the wrong month in a table. [Pointing trial](OKF-POINTING.md)
+
+### X-20 Open a tool or guide from Home
+
+0.9.46 opens the List on ordinary desktop launches and routes its actions to the requested tool. X-20a compared the List and Dashboard prototypes. X-20b shipped the List. X-20c applied the Glass Gold design to Home, Welcome and Settings and improved contrast and keyboard focus. X-20d fitted the List to 1280 × 720. The Dashboard remains a prototype. [Home design](home/SPEC.md) · [Home tests](../apps/web/components/Home.test.tsx) · [Release notes](releases/0.9.46.md)
+
+### X-21 Keep crowded whiteboard arrows distinguishable
+
+X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and shared corners and separates crowded return paths. The fixtures include both defective boards and clean controls. [Connector checks](../apps/web/lib/whiteboard/check-connectors.test.ts) · [Adversarial fixtures](../apps/web/lib/whiteboard/check-connectors-adversarial.test.ts) · [Release notes](releases/0.9.46.md)
 
 ## Later/Icebox
 
@@ -282,11 +342,15 @@ Use synthetic text, audio, photo and video. Trace identifiers before upload, wha
 
 Reproduce the original authentication symptom before claiming a fix. Study supported subscriber sign-in and a settings panel that isolates and masks provider credentials. A paid pilot needs verified merchant, domain, deployment, trial allowance, actual job usage, repeat follow-ups and account recovery. Keep commercial launch separate from installer availability.
 
+**Evidence through 0.9.46.** The service implements subscriber flows with checkout closed by default. Reproduction of the original sign-in issue and a verified commercial pilot remain outstanding. [Service and billing checks](../apps/cloud/service.test.ts)
+
 - **Requests** R-004, R-049, R-117, R-129, R-130, R-131
 
 ### L-04 Resolve history and prune duplicate instructions
 
 Recover the Nov 5 reproduction steps where available and mark missing evidence. Compare the existing docs, preserve unique instructions and branch backups, and point duplicates at one canonical plan. Native fullscreen and issue fixes stay with their actual tickets.
+
+**Evidence through 0.9.46.** The handoff records the verified branch backup. Recovery of the missing November 5 reproductions and a complete inventory of unique instructions are still open. [History and audit recovery](../HANDOFF.md#history-and-audit-recovery)
 
 - **Requests** R-020, R-058, R-079, R-109
 
@@ -300,7 +364,7 @@ Keep broad 3D asset work after X-05, a public plugin catalog after X-06, and sto
 
 ## Historical record
 
-Request statuses come from the owner's private request register (not in the repo). A ticket covers the full request. Its first pilot can pass while wider acceptance stays open. The baseline above supersedes earlier evidence on issue 8, the three tests and the public version. [Factory rules](METHODOLOGY.md#factory-rule-status)
+The IDs and destinations come from the private request register. Status reflects evidence on main through 0.9.46. Where several IDs share a ticket and the public record cannot identify which request a result satisfies, the table retains the lower status. A ticket covers the full request. Its first pilot can pass while wider acceptance stays open. The baseline above supersedes earlier evidence on issue 8, the three tests and the public version. [Factory rules](METHODOLOGY.md#factory-rule-status)
 
 <details>
 <summary>Show completed and superseded requests</summary>
@@ -336,6 +400,15 @@ Request statuses come from the owner's private request register (not in the repo
 - R-138 | Provider placeholder cleanup in cards and drawings | edc47a4.
 - R-139, R-140, R-142 | Verified audit subset, identity remapping and cancelled paid decisions | ddeddd8.
 
+- R-003, R-024, R-088, R-148 | N-01 working baseline, tracker inventory, prepared gates and audit recovery | 20 November 2026. [Source SHA, gate exits, native observations and backup digest](../HANDOFF.md#n-01--working-baseline-20-november-2026).
+- R-167 | Use flagship models and record the chosen reasoning effort. | 30 November 2026. [Role routing](../tools/factory/brief.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-168 | Route complex design and fixes separately from bounded edits. | 30 November 2026. [Stakes and routing](../tools/factory/plan.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-169 | Send consequential work to a reviewer from a different provider. | 30 November 2026. [Reviewer routing](../tools/factory/brief.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-171 | Give every review a fresh context and a separate session. | 30 November 2026. [Session validation](../tools/factory/review.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-172 | Freeze an offline evaluator, keep gains above noise and check held-out data. | 30 November 2026. [Frozen offline trials](../tools/factory/offline.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-174 | Load scoped provider credentials at runtime and test redaction. | 30 November 2026. [Credential scope](../tools/factory/dispatch.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-175 | Require explicit project-owner authorization for release. | 30 November 2026. [Owner release checks](../tools/release/release.ps1) and [runner tests](../tools/factory/factory.test.ts).
+
 ## Dropped
 
 - R-012 | On November 5 the owner chose a single sidebar with matching controls in both themes. The November 4 flat-layout brief was superseded. Readability still applies.
@@ -347,42 +420,44 @@ Request statuses come from the owner's private request register (not in the repo
 
 ## Coverage table
 
+At 0.9.46, 72 requests are Done, 57 are In progress, 50 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
+
 <details>
 <summary>Show the destination of every request</summary>
 
-| Request | Register status | Destination |
+| Request | Status on main | Destination |
 |---|---|---|
 | R-001 | Done | [Done](#done-log) |
 | R-002 | Done | [Done](#done-log) |
-| R-003 | In progress | [N-01](#n-01-pin-the-working-baseline) |
+| R-003 | Done | [Done](#done-log) |
 | R-004 | Open | [L-03](#l-03-investigate-accounts-and-a-paid-service) |
-| R-005 | Open | [N-09](#n-09-deliver-and-verify-a-public-download) |
+| R-005 | In progress | [N-09](#n-09-deliver-and-verify-a-public-download) |
 | R-006 | Done | [Done](#done-log) |
 | R-007 | Done | [Done](#done-log) |
-| R-008 | Open | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
-| R-009 | Open | [N-09](#n-09-deliver-and-verify-a-public-download) |
-| R-010 | Open | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
+| R-008 | In progress | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
+| R-009 | In progress | [N-09](#n-09-deliver-and-verify-a-public-download) |
+| R-010 | In progress | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
 | R-011 | Done | [Done](#done-log) |
 | R-012 | Dropped | [Dropped](#dropped) |
-| R-013 | Open | [N-03](#n-03-keep-the-speakers-place) |
+| R-013 | In progress | [N-03](#n-03-keep-the-speakers-place) |
 | R-014 | Done | [Done](#done-log) |
 | R-015 | Done | [Done](#done-log) |
 | R-016 | In progress | [N-03](#n-03-keep-the-speakers-place) |
-| R-017 | Open | [N-02](#n-02-make-first-use-and-sharing-explicit) |
+| R-017 | In progress | [N-02](#n-02-make-first-use-and-sharing-explicit) |
 | R-018 | Done | [Done](#done-log) |
 | R-019 | Done | [Done](#done-log) |
 | R-020 | Open | [L-04](#l-04-resolve-history-and-prune-duplicate-instructions) |
 | R-021 | Done | [Done](#done-log) |
 | R-022 | Done | [Done](#done-log) |
 | R-023 | In progress | [X-05](#x-05-find-and-use-the-right-visual) |
-| R-024 | In progress | [N-01](#n-01-pin-the-working-baseline) |
-| R-025 | Open | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
-| R-026 | Open | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
+| R-024 | Done | [Done](#done-log) |
+| R-025 | In progress | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
+| R-026 | In progress | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
 | R-027 | Done | [Done](#done-log) |
 | R-028 | Done | [Done](#done-log) |
 | R-029 | Done | [Done](#done-log) |
-| R-030 | Open | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
-| R-031 | Open | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
+| R-030 | In progress | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
+| R-031 | In progress | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
 | R-032 | Done | [Done](#done-log) |
 | R-033 | Done | [Done](#done-log) |
 | R-034 | Done | [Done](#done-log) |
@@ -394,21 +469,21 @@ Request statuses come from the owner's private request register (not in the repo
 | R-040 | Open | [X-04](#x-04-prove-wider-computer-use-and-teaching-parity) |
 | R-041 | Done | [Done](#done-log) |
 | R-042 | Open | [X-04](#x-04-prove-wider-computer-use-and-teaching-parity) |
-| R-043 | Open | [N-09](#n-09-deliver-and-verify-a-public-download) |
+| R-043 | In progress | [N-09](#n-09-deliver-and-verify-a-public-download) |
 | R-044 | Open | [X-08](#x-08-keep-speech-and-typing-reliable-across-apps) |
 | R-045 | Open | [X-04](#x-04-prove-wider-computer-use-and-teaching-parity) |
 | R-046 | Open | [X-04](#x-04-prove-wider-computer-use-and-teaching-parity) |
 | R-047 | Open | [X-04](#x-04-prove-wider-computer-use-and-teaching-parity) |
-| R-048 | Open | [N-02](#n-02-make-first-use-and-sharing-explicit) |
+| R-048 | In progress | [N-02](#n-02-make-first-use-and-sharing-explicit) |
 | R-049 | Open | [L-03](#l-03-investigate-accounts-and-a-paid-service) |
 | R-050 | Open | [L-01](#l-01-try-connected-lists-and-scheduled-routines) |
-| R-051 | Open | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
+| R-051 | In progress | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
 | R-052 | Done | [Done](#done-log) |
 | R-053 | Done | [Done](#done-log) |
 | R-054 | Done | [Done](#done-log) |
 | R-055 | Done | [Done](#done-log) |
 | R-056 | Done | [Done](#done-log) |
-| R-057 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
+| R-057 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-058 | Open | [L-04](#l-04-resolve-history-and-prune-duplicate-instructions) |
 | R-059 | Done | [Done](#done-log) |
 | R-060 | Done | [Done](#done-log) |
@@ -421,7 +496,7 @@ Request statuses come from the owner's private request register (not in the repo
 | R-067 | In progress | [X-05](#x-05-find-and-use-the-right-visual) |
 | R-068 | Open | [X-08](#x-08-keep-speech-and-typing-reliable-across-apps) |
 | R-069 | Open | [X-05](#x-05-find-and-use-the-right-visual) |
-| R-070 | Open | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
+| R-070 | In progress | [N-07](#n-07-put-a-usable-package-in-the-owners-hands) |
 | R-071 | Done | [Done](#done-log) |
 | R-072 | Done | [Done](#done-log) |
 | R-073 | Done | [Done](#done-log) |
@@ -429,7 +504,7 @@ Request statuses come from the owner's private request register (not in the repo
 | R-075 | Open | [X-07](#x-07-state-exactly-who-can-finish-each-task) |
 | R-076 | Open | [X-07](#x-07-state-exactly-who-can-finish-each-task) |
 | R-077 | Done | [Done](#done-log) |
-| R-078 | Open | [N-03](#n-03-keep-the-speakers-place) |
+| R-078 | In progress | [N-03](#n-03-keep-the-speakers-place) |
 | R-079 | In progress | [L-04](#l-04-resolve-history-and-prune-duplicate-instructions) |
 | R-080 | Open | [X-05](#x-05-find-and-use-the-right-visual) |
 | R-081 | Open | [L-05](#l-05-measure-a-different-desktop-shell) |
@@ -438,8 +513,8 @@ Request statuses come from the owner's private request register (not in the repo
 | R-084 | Open | [X-08](#x-08-keep-speech-and-typing-reliable-across-apps) |
 | R-085 | Open | [X-08](#x-08-keep-speech-and-typing-reliable-across-apps) |
 | R-086 | Done | [Done](#done-log) |
-| R-087 | Open | [N-02](#n-02-make-first-use-and-sharing-explicit) |
-| R-088 | In progress | [N-01](#n-01-pin-the-working-baseline) |
+| R-087 | In progress | [N-02](#n-02-make-first-use-and-sharing-explicit) |
+| R-088 | Done | [Done](#done-log) |
 | R-089 | Open | [X-05](#x-05-find-and-use-the-right-visual) |
 | R-090 | Done | [Done](#done-log) |
 | R-091 | Done | [Done](#done-log) |
@@ -492,47 +567,47 @@ Request statuses come from the owner's private request register (not in the repo
 | R-138 | Done | [Done](#done-log) |
 | R-139 | Done | [Done](#done-log) |
 | R-140 | Done | [Done](#done-log) |
-| R-141 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
+| R-141 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-142 | Done | [Done](#done-log) |
 | R-143 | In progress | [N-03](#n-03-keep-the-speakers-place) |
-| R-144 | Open | [N-05](#n-05-use-tomorrows-list-for-real) |
-| R-145 | Open | [N-05](#n-05-use-tomorrows-list-for-real) |
-| R-146 | Open | [N-05](#n-05-use-tomorrows-list-for-real) |
-| R-147 | Open | [N-05](#n-05-use-tomorrows-list-for-real) |
-| R-148 | In progress | [N-01](#n-01-pin-the-working-baseline) |
-| R-149 | Open | [N-03](#n-03-keep-the-speakers-place) |
-| R-150 | Open | [N-06](#n-06-measure-a-useful-decision-before-choosing-a-model) |
-| R-151 | Open | [N-03](#n-03-keep-the-speakers-place) |
-| R-152 | Open | [N-02](#n-02-make-first-use-and-sharing-explicit) |
+| R-144 | In progress | [N-05](#n-05-use-tomorrows-list-for-real) |
+| R-145 | In progress | [N-05](#n-05-use-tomorrows-list-for-real) |
+| R-146 | In progress | [N-05](#n-05-use-tomorrows-list-for-real) |
+| R-147 | In progress | [N-05](#n-05-use-tomorrows-list-for-real) |
+| R-148 | Done | [Done](#done-log) |
+| R-149 | In progress | [N-03](#n-03-keep-the-speakers-place) |
+| R-150 | In progress | [N-06](#n-06-measure-a-useful-decision-before-choosing-a-model) |
+| R-151 | In progress | [N-03](#n-03-keep-the-speakers-place) |
+| R-152 | In progress | [N-02](#n-02-make-first-use-and-sharing-explicit) |
 | R-153 | Open | [L-02](#l-02-design-two-way-privacy-masking) |
-| R-154 | Open | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
+| R-154 | In progress | [N-04](#n-04-teach-one-lesson-and-perform-one-permitted-action) |
 | R-155 | Open | [X-01](#x-01-let-the-listener-follow-in-another-language) |
-| R-156 | Open | [N-02](#n-02-make-first-use-and-sharing-explicit) |
-| R-157 | Open | [N-05](#n-05-use-tomorrows-list-for-real) |
-| R-158 | Open | [N-06](#n-06-measure-a-useful-decision-before-choosing-a-model) |
+| R-156 | In progress | [N-02](#n-02-make-first-use-and-sharing-explicit) |
+| R-157 | In progress | [N-05](#n-05-use-tomorrows-list-for-real) |
+| R-158 | In progress | [N-06](#n-06-measure-a-useful-decision-before-choosing-a-model) |
 | R-159 | Open | [X-05](#x-05-find-and-use-the-right-visual) |
 | R-160 | Open | [L-01](#l-01-try-connected-lists-and-scheduled-routines) |
 | R-161 | Open | [X-02](#x-02-drive-filow-from-a-subscribed-client) |
 | R-162 | Open | [X-06](#x-06-create-a-personal-workflow-by-voice) |
 | R-163 | Open | [X-03](#x-03-reuse-existing-local-models) |
 | R-164 | Open | [X-03](#x-03-reuse-existing-local-models) |
-| R-165 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-166 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-167 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-168 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-169 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-170 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-171 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-172 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-173 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-174 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
-| R-175 | Open | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
+| R-165 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
+| R-166 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
+| R-167 | Done | [Done](#done-log) |
+| R-168 | Done | [Done](#done-log) |
+| R-169 | Done | [Done](#done-log) |
+| R-170 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
+| R-171 | Done | [Done](#done-log) |
+| R-172 | Done | [Done](#done-log) |
+| R-173 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
+| R-174 | Done | [Done](#done-log) |
+| R-175 | Done | [Done](#done-log) |
 | R-176 | Open | [X-09](#x-09-pilot-google-voices-and-translated-captions) |
-| R-177 | Open | [X-12](#x-12-give-speech-fixes-a-reproducible-enit-scorecard) |
-| R-178 | Open | [X-13](#x-13-continue-a-decision-or-factory-assignment-when-an-approved-model-runs-out-of-quota) |
-| R-179 | Open | [X-14](#x-14-act-in-another-app-through-one-measured-driver) |
-| R-180 | Open | [X-15](#x-15-win-back-wake-recall-at-the-default-setting) |
-| R-181 | Open | [X-16](#x-16-keep-background-listening-under-one-core) |
+| R-177 | In progress | [X-12](#x-12-give-speech-fixes-a-reproducible-enit-scorecard) |
+| R-178 | In progress | [X-13](#x-13-continue-a-decision-or-factory-assignment-when-an-approved-model-runs-out-of-quota) |
+| R-179 | In progress | [X-14](#x-14-act-in-another-app-through-one-measured-driver) |
+| R-180 | In progress | [X-15](#x-15-win-back-wake-recall-at-the-default-setting) |
+| R-181 | In progress | [X-16](#x-16-keep-background-listening-under-one-core) |
 | R-182 | Open | [X-17](#x-17-raise-correction-and-near-next-accuracy-on-unseen-phrasing) |
 | R-183 | Open | [X-18](#x-18-label-a-diagram-on-the-users-screen-while-filow-explains-it) |
 
