@@ -93,9 +93,18 @@ describe("progressive answer voice", () => {
   it.each([
     ["First, open the settings menu", ","],
     ['Use a 27" monitor at full scale', ","],
-    ["Many PCs from the '90s still run it fine", ","],
     ["Use a cable 5' in length", ","],
-    ["The sign says 'tis the season", ","],
+    ["Open the display list and pick '4K, 60 Hz' as the mode", ","],
+    ["Open the format list and choose '16:9, wide' for the video", ","],
+    ["Open the menu and pick 'round, soft' as the corner style", ","],
+    ["Choose the preset named 'tis: green'", ";"],
+    ["Choose the preset named 'em; dash'", ","],
+    ["Choose the preset named '90s, rock'", ","],
+    ["Choose the preset named 'n: don't split, here'", ","],
+    ["Choose the preset named 'til - dawn'", ","],
+    ["Choose rock 'n' roll for the soundtrack", ","],
+    ["Apri l'app delle impostazioni sul computer", ","],
+    ['Measure the height at 5\' 10" with the frame', ","],
     ["Use the value of 1,250 or 3.5 GB", ";"],
     ["See the example by Dr. Hill at https://example.org/a;b:c,d", ", "],
     ['Pick the button marked "Open, save; exit: now"', ":"],
@@ -109,6 +118,15 @@ describe("progressive answer voice", () => {
     for (let i = 1; i <= stream.length; i++) { voice.update(stream.slice(0, i)); await settle(); }
     expect(speak.mock.calls).toEqual([[first, 0]]);
   });
+
+  it.each(["Many PCs from the '90s still run it fine", "The sign says 'tis the season"])(
+    "recovers the first clause once an unpaired apostrophe is resolved in %s", async prefix => {
+      const text = prefix + ", so keep it. Next.";
+      const speak = vi.fn(async (_text: string, _base: number) => {});
+      const voice = createProgressiveSpeech({ speak, isCurrent: () => true });
+      for (let i = 1; i <= text.length; i++) { voice.update(text.slice(0, i)); await settle(); }
+      expect(speak.mock.calls[0]).toEqual([prefix + ",", 0]);
+    });
 
   // Frozen handoff offsets measured by feeding 370cca27 one character per update.
   // Length + 1 denotes finish(). Cloud uses that same boundary; local may speak earlier.

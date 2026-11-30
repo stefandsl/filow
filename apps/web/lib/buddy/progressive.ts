@@ -2,8 +2,16 @@ import { sentenceParts, splitSentences } from "./turn";
 
 // Mask clause marks that belong to a label or address. Keep offsets into the
 // original stream, including while a closing quote or the rest of an address is still in flight.
-function boundaryText(text: string) {
-  const quotes = /(?<!\p{N})"[^"]*(?:"|$)|“[^”]*(?:”|$)|„[^“”]*(?:[“”]|$)|«[^»]*(?:»|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|(?<![\p{L}\p{N}])'(?!\p{N}|(?:tis|twas|em|cause|til|round|bout|n)\b)[^']*(?:'|$)|‘[^’]*(?:’|$)/giu;
+function boundaryText(text: string, sentenceComplete: boolean) {
+  // A leading apostrophe in '90s or 'tis can still open a label until the sentence ends.
+  // Once complete, exclude those apostrophes only when no closing delimiter follows.
+  if (sentenceComplete) {
+    let lastClose = -1;
+    for (const close of text.matchAll(/'(?=[\s\p{P}]|$)/gu)) lastClose = close.index;
+    text = text.replace(/'(?=\p{N}|(?:tis|twas|em|cause|til|round|bout|n)\b)/giu,
+      (mark, at: number) => at >= lastClose ? "x" : mark);
+  }
+  const quotes = /(?<!\p{N})"[^"]*(?:"|$)|“[^”]*(?:”|$)|„[^“”]*(?:[“”]|$)|«[^»]*(?:»|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|(?<![\p{L}\p{N}])'[^]*?(?:'(?=[\s\p{P}]|$)|$)|‘[^’]*(?:’|$)/giu;
   const addresses = /(?:\b[a-z][a-z\d+.-]*:\/\/|\bwww\.|\b[\w-]+(?:\.[\w-]+)+\/)\S*/giu;
   const mask = (part: string) => "x".repeat(part.length);
   function keepEnding(ending: RegExp) {
@@ -139,7 +147,7 @@ export function createProgressiveSpeech(options: {
     if (first) {
       // An unclosed label can guard a clause mark only within this sentence.
       const stop = sentenceBoundaryText(rest).search(/[.!?…]["'”’»)]*(?=\s)|[。！？\n]/u);
-      const end = firstClauseEnd(rest, boundaryText(stop < 0 ? rest : rest.slice(0, stop)));
+      const end = firstClauseEnd(rest, boundaryText(stop < 0 ? rest : rest.slice(0, stop), final || stop >= 0));
       if (end) {
         push(rest.slice(0, end), true);
         committed += rest.slice(0, end);

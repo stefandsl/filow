@@ -30,6 +30,11 @@ it("keeps model margins click-through and limits the hover IPC to the model rend
  expect(main).toContain('modelHit?.hold(active === true)');
 });
 
+it("requests sentence-only streaming for the cloud voice", () => {
+ const page = fs.readFileSync(new URL("../../app/okfilow/panel/page.tsx", import.meta.url), "utf8");
+ expect(page).toContain('sentenceOnly: voiceRoute(statusRef.current) === "cloud"');
+});
+
 it("remembers speech that started before the first mark arrived", () => {
  const page=fs.readFileSync(new URL("../../app/okfilow/panel/page.tsx",import.meta.url),"utf8");
  expect(page).toContain('onSentence: (index) => reportSpokenSentence(answerCtx.current, spokenBase.current + index,');

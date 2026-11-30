@@ -279,7 +279,8 @@ describe("computer-use panel IPC", () => {
 
 
 describe("idle recognizer preload IPC", () => {
-  it.each(["ready", "disabled", "busy", "held", "take", "missing", "low RAM"])("checks %s at dispatch", async scenario => {
+  it.each(["ready", "disabled", "busy", "held", "take", "missing", "low RAM", "low QA RAM"])("checks %s at dispatch", async scenario => {
+    vi.stubEnv("FILOW_QA_HARDWARE", scenario === "low QA RAM" ? "ramGb=4,cores=2,gpu=none" : "");
     const memory = vi.spyOn(os, "totalmem").mockReturnValue(8 * 1024 ** 3 - Number(scenario === "low RAM"));
     const start = vi.fn();
     const config = { enabled: true };
@@ -294,6 +295,6 @@ describe("idle recognizer preload IPC", () => {
       if (scenario === "held") ipcOn.get("okfilow:press")!(evt);
       expect(await ipcHandle.get("okfilow:stt:warm")!(evt)).toBe(scenario === "ready");
       expect(start.mock.calls).toEqual(scenario === "ready" ? [["auto"]] : []);
-    } finally { memory.mockRestore(); }
+    } finally { memory.mockRestore(); vi.unstubAllEnvs(); }
   });
 });
