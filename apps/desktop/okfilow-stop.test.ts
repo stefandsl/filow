@@ -47,7 +47,10 @@ describe("stopping an answer (desktop shell)", () => {
     expect(main).toContain('if (typeof extra.sees === "boolean") asksSee = extra.sees;');
     expect(main.match(/sees: asksSee \}\);/g)).toHaveLength(2);
     // "Look at my screen" off: the screen is not captured at all
-    expect(main).toMatch(/const wantImages = mayCapture\(want\);[\s\S]{0,1600}await screenSources\(want, async \(\) => \{[\s\S]{0,200}desktopCapturer\.getSources/);
+    const capture = main.slice(main.indexOf("async function capture(opts"), main.indexOf("function status()"));
+    expect(capture).toContain("const wantImages = mayCapture(want);");
+    expect(capture).toContain("const inkStrokes = wantImages ? await ink.snapshot() : [];");
+    expect(capture).toMatch(/await screenSources\(want, async \(\) => \{[\s\S]*?desktopCapturer\.getSources[\s\S]*?ink\.withoutLayer\(getSources\)/);
     expect(main).toContain('if (wantImages && !out.images.length) throw');
     const preload = source("okfilow-preload.js");
     expect(preload).toContain('onStop: on("okfilow:stop")');

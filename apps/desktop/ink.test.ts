@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import { inkModel, screenPoint, viewport, laserAlpha } from "./ink/model.mjs";
+import { picturePlan } from "./ink/picture.mjs";
 import { DICTIONARIES } from "../../packages/core/src/i18n";
 const { createInk, labels } = createRequire(import.meta.url)("./ink/controller");
 const display = { id: 8, scaleFactor: 1, bounds: { x: -1600, y: -300, width: 1600, height: 900 } };
@@ -14,6 +15,19 @@ describe("screen ink", () => {
     expect([v.width,v.height]).toEqual([1600*scale,900*scale]);
     expect(v.transform).toEqual([scale,0,0,scale,1600*scale,300*scale]);
     expect([p.x*scale + v.transform[4], p.y*scale + v.transform[5]]).toEqual([40*scale,100*scale]);
+  });
+  it.each([1, 1.25, 1.5, 2])("maps ink through the actual capture and back from a crop at %s", scale => {
+    const size = { width: 800*scale, height: 450*scale };
+    const stroke = { displayId: display.id, tool: "pen", points: [screenPoint(display, 80, 120), screenPoint(display, 160, 120)] };
+    const plan = picturePlan([stroke, { ...stroke, tool: "laser" }, { ...stroke, displayId: 99 }], display, size, true)!;
+    expect(plan.count).toBe(1);
+    expect(plan.lines[0]).toEqual([{ x:40*scale,y:60*scale },{ x:80*scale,y:60*scale }]);
+    const crop = plan.crop!;
+    const point = plan.lines[0][0];
+    expect(plan.bounds.x+(point.x-crop.x)*plan.bounds.width/crop.width).toBeCloseTo(stroke.points[0].x);
+    expect(plan.bounds.y+(point.y-crop.y)*plan.bounds.height/crop.height).toBeCloseTo(stroke.points[0].y);
+    expect(picturePlan([stroke], display, size, false)?.crop).toBeNull();
+    expect(picturePlan([{ ...stroke, points: [screenPoint(display,0,0),screenPoint(display,1599,899)] }], display, size, true)?.crop).toBeNull();
   });
   it("erases the top touched stroke, undoes and clears", () => {
     const m = inkModel();
@@ -90,6 +104,16 @@ describe("ink mouse ownership", () => {
       expect(layer.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
       expect(layer.destroyed).toBe(true);
       expect(layer.setFocusable).not.toHaveBeenCalled();
+    }
+  });
+  it.each([true,false])("ends drawing and releases the mouse when OK Filow is disabled with keep=%s", keep => {
+    const { api, wins, control } = setup();
+    control(wins[0],"keep",keep);
+    api.setEnabled(false);
+    expect(api.active()).toBe(false);
+    for (const w of wins) {
+      expect(w.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
+      expect(w.destroyed).toBe(!keep);
     }
   });
   it("leaves Escape with the presenter and preserves active and kept ink on a work area change", () => {

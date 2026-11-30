@@ -1,0 +1,53 @@
+import fs from "node:fs";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { createInterface } from "node:readline";
+import { Readable } from "node:stream";
+import cases from "./marked-cases.cjs";
+import { score } from "./score.mts";
+import { buddySystemPrompt, parseBuddyAnswer, pointToDisplay } from "../../../apps/web/lib/buddy/prompt";
+import { pictureLocatorQuestion, markedPictureQuestion } from "../../../apps/web/lib/buddy/local-target-prompt";
+import { localRunnerOptions } from "../../../apps/web/lib/buddy/local-runner";
+import datePrompt from "../../../apps/desktop/prompt-date.js";
+
+const dir = process.argv[2], base = "http://127.0.0.1:11434", model = "lfm3-vl";
+const input = fs.readFileSync(path.join(dir,"marked-pictures.json"));
+const digest = createHash("sha256").update(input).digest("hex");
+const pictures = JSON.parse(input.toString());
+const tags = await (await fetch(base+"/api/tags")).json();
+const modelDigest = tags.models.find((m:{name:string}) => m.name === model+":latest")?.digest;
+if (!modelDigest) throw Error("Local model missing");
+const results = fs.openSync(path.join(dir,"marked-results.jsonl"),"wx");
+try {
+  for (let pass=0; pass<3; pass++) {
+    for (let armOffset=0; armOffset<3; armOffset++) {
+      for (const [i,c] of cases.entries()) {
+        const a = (i+armOffset+pass)%3, arm = ["baseline","full","crop"][a];
+        const { screens,image,bounds } = pictures[i][a];
+        const question = a ? markedPictureQuestion(c.question,"en") : pictureLocatorQuestion("Where is the "+c.target+"?");
+        const system = datePrompt.withLocalDate(buddySystemPrompt(screens,"en",{pictures:true}),new Date(2026,10,30));
+        const body = JSON.stringify({ model,stream:true,think:false,keep_alive:"30m",
+          options:{...localRunnerOptions(model,base),temperature:.3,num_predict:1500},
+          messages:[{role:"system",content:system},{role:"user",content:question,images:[image]}] });
+        const start = performance.now();
+        const res = await fetch(base+"/api/chat",{method:"POST",body,redirect:"error",signal:AbortSignal.timeout(180000)});
+        if (!res.ok || !res.body) throw Error("Ollama "+res.status);
+        let raw="", firstMs, done=false;
+        for await (const line of createInterface({input:Readable.from(res.body)})) {
+          const chunk=JSON.parse(line);
+          if (chunk.error) throw Error("Ollama stream failed");
+          if (chunk.message?.content) { firstMs ??= performance.now()-start; raw+=chunk.message.content; }
+          done=chunk.done;
+        }
+        if (!done || firstMs===undefined) throw Error("Incomplete answer");
+        const parsed=parseBuddyAnswer(raw,screens), point=parsed.points[0];
+        const dip=point && pointToDisplay(point,bounds);
+        const px=dip && {x:dip.x*c.scale,y:dip.y*c.scale};
+        const aliases:Record<string,string[]>={"Display name":["terry"],Department:["operations"],"Time zone":["utc"]};
+        const correct=[c.target,...aliases[c.target]??[]].some(s=>parsed.text.toLowerCase().includes(s.toLowerCase()));
+        fs.writeSync(results,JSON.stringify({pass,arm,id:c.id,target:c.target,shape:c.shape,kind:c.kind,
+          firstMs,correct,spoken:parsed.text,...score(px,c.rect),modelDigest,digest})+"\n");
+      }
+    }
+  }
+} finally { fs.closeSync(results); }

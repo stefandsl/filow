@@ -5,6 +5,7 @@ const canvas = document.querySelector("#preview"), preview = canvas.getContext("
 const commands = new Map();
 const bar = document.querySelector("section"), nav = document.querySelector("nav"), warning = document.querySelector("aside");
 const model = inkModel();
+window.snapshotInk = () => model.strokes;
 const palette = { red: "#e73546", blue: "#2374ff", green: "#14905c", yellow: "#ffd536", black: "#191919" };
 let display, labels, tool = "pen", colour = "red", width = 3, keepButton;
 let active = false, stroke, pointer, frame = 0, painted = 0, dirty = false, clearPreview = false, trail = [];

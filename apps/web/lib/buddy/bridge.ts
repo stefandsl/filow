@@ -113,6 +113,7 @@ export type OkFilowStatus = {
 };
 
 export type OkFilowCapture = {
+  userInk?: boolean;
   images: string[];
   screens: Array<{ index: number; width: number; height: number; cursor?: boolean }>;
   displays: Array<{ index: number; id: number; bounds: { x: number; y: number; width: number; height: number } }>;

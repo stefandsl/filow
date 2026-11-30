@@ -5,7 +5,7 @@ const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","la
 // The main process owns mouse capture. A renderer may request release, never acquisition.
 function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, text, showWindow, changed = () => {} }) {
   const layers = new Map(), listeners = [];
-  let active = false, keep = false;
+  let active = false, keep = false, capturing = 0;
   function listen(source, event, fn) {
     source.on(event, fn);
     listeners.push(() => source.removeListener(event, fn));
@@ -46,7 +46,7 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
     w.setIgnoreMouseEvents(true);
     w.setAlwaysOnTop(true, "screen-saver");
     w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-    w.setContentProtection(hidden());
+    w.setContentProtection(capturing > 0 || hidden());
     const fail = () => { if (layers.get(display.id) === layer) stop(true); };
     w.on("closed", fail);
     w.on("unresponsive", fail);
@@ -70,7 +70,7 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
   }
   function protection() {
     for (const layer of layers.values()) {
-      layer.win.setContentProtection(hidden());
+      layer.win.setContentProtection(capturing > 0 || hidden());
       send(layer, "protected", hidden());
     }
   }
@@ -127,7 +127,28 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
   function raise() {
     if (active) for (const {win, mounted} of layers.values()) if (mounted && win.isVisible()) win.moveTop();
   }
-  return { toggle, menu, raise, protection, active: () => active, stop: () => stop(),
+  async function snapshot() {
+    const mounted = [...layers.values()].filter(layer => layer.mounted);
+    return (await Promise.all(mounted.map(async layer => {
+      try { return await layer.win.webContents.executeJavaScript("window.snapshotInk()"); }
+      catch (error) {
+        if (layer.win.isDestroyed()) return [];
+        throw error;
+      }
+    }))).flat();
+  }
+  async function withoutLayer(capture) {
+    capturing++;
+    try {
+      for (const {win} of layers.values()) win.setContentProtection(true);
+      return await capture();
+    } finally {
+      capturing--;
+      for (const {win} of layers.values()) win.setContentProtection(capturing > 0 || hidden());
+    }
+  }
+  return { toggle, menu, raise, protection, snapshot, withoutLayer, active: () => active, stop: () => stop(),
+    setEnabled(enabled) { if (!enabled && active) stop(); },
     dispose() { reset(); for (const remove of listeners) remove(); } };
 }
 module.exports = { createInk, labels };

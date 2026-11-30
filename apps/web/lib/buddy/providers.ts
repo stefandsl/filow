@@ -28,12 +28,13 @@ import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
 export { LOCAL_CONTEXT } from "./local-runner";
 import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
-import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion } from "./local-target-prompt";
+import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion, markedPictureQuestion } from "./local-target-prompt";
 import { memoryBlock } from "./memory";
 
 export type BuddyProviderId = "local" | "cloud" | "freellm";
 
 export type BuddyAskRequest = {
+  userInk?: boolean;
   question: string;
   /** JPEG data URLs, one per display, in screen order. */
   images: string[];
@@ -358,7 +359,8 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const chosen = helper ?? (await resolveLocalHelper(req.setup, req.question, req.sees));
   const model = chosen.model;
   const pictures = shape?.pictures ?? chosen.pictures;
-  const targetPrompt = !shape && !isPointOnly(req.question) && !isPhoneQuestionForModel(req.question)
+  const marked = req.userInk === true && pictures && req.images.length > 0;
+  const targetPrompt = !marked && !shape && !isPointOnly(req.question) && !isPhoneQuestionForModel(req.question)
     ? localTargetPrompt(req, model, pictures) : null;
   const history = trimHistory(req.history ?? []).map((t) => ({ role: t.role, content: t.text }));
   const images = pictures ? req.images.map(base64Of) : [];
@@ -368,7 +370,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     && isSmallScreenHelper(model) && req.language === "en" && images.length === 1 && req.screens.length === 1
     && req.screens[0].index === 1 && !history.length && !memory && /^where is\b/i.test(req.question)
     && isSimpleLocatorQuestion(req.question);
-  const text = shape ? req.question : targetPrompt?.question
+  const text = shape ? req.question : marked ? markedPictureQuestion(req.question, req.language) : targetPrompt?.question
     ?? (locator ? pictureLocatorQuestion(req.question) : withScreenNote(req.question, pictures, req.language));
   // The full small-helper prompt stays byte-identical when a question recalls a fact.
   const factsWithQuestion = !!memory && isSmallScreenHelper(model) && !shape && !targetPrompt;
@@ -460,6 +462,12 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
 /** Online: the screenshots go unless the user switched "Look at my screen" off or the call needs none. */
 const cloudPictures = (req: BuddyAskRequest, shape?: AskShape) => shape?.pictures ?? req.sees !== false;
 
+function onlineQuestion(req: BuddyAskRequest, pictures: boolean, shape?: AskShape) {
+  if (shape) return req.question;
+  if (req.userInk === true && pictures && req.images.length) return markedPictureQuestion(req.question, req.language);
+  return withScreenNote(req.question, pictures, req.language);
+}
+
 async function* askOpenRouter(req: BuddyAskRequest, signal?: AbortSignal, shape?: AskShape): AsyncGenerator<string> {
   const pictures = cloudPictures(req, shape);
   const apiKey = process.env.OPENROUTER_API_KEY;
@@ -483,7 +491,7 @@ async function* askOpenRouter(req: BuddyAskRequest, signal?: AbortSignal, shape?
         ...history,
         {
           role: "user",
-          content: [{ type: "text", text: shape ? req.question : withScreenNote(req.question, pictures, req.language) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))],
+          content: [{ type: "text", text: onlineQuestion(req, pictures, shape) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))],
         },
       ],
       // Only the company the notice named runs the model (lib/openrouter.ts, openRouterProvider).
@@ -523,7 +531,7 @@ async function* askFreeLlm(req: BuddyAskRequest, signal?: AbortSignal, shape?: A
     messages: [
       { role: "system", content: withLocalDate(shape?.system ?? buddySystemPrompt(req.screens, req.language ?? "", { pictures, quoted: isPhoneQuestionForModel(req.question) }) + memoryBlock(req.memory), new Date()) },
       ...history,
-      { role: "user", content: [{ type: "text", text: shape ? req.question : withScreenNote(req.question, pictures, req.language) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))] },
+      { role: "user", content: [{ type: "text", text: onlineQuestion(req, pictures, shape) }, ...(pictures ? req.images : []).map((url) => ({ type: "image_url", image_url: { url } }))] },
     ],
   }, signal);
 }

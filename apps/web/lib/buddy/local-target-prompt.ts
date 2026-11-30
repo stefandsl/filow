@@ -57,3 +57,8 @@ export function pictureLocatorQuestion(question: string): string {
   return withScreenNote(question, true, "en")
     + "\nIf the named item is visible, give one short sentence then [POINT:x,y:label:screen1] at its center on the 0 to 1000 grid.";
 }
+
+export function markedPictureQuestion(question: string, language?: string): string {
+  return withScreenNote(question, true, language)
+    + "\nThe user is asking about the area marked in magenta. Identify it briefly and point to it with [POINT:x,y:label:screenN].";
+}

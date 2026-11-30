@@ -526,3 +526,7 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R603 (2026-11-30, X-22): Route keyboard movement through the tray. Check the move handle accepts a drag and the four tray directions reposition the toolbar.
 - R604 (2026-11-30, X-22): Gate the tray drawing entry on the same helper setting as the shortcut. Check the enabled and disabled templates.
 - R605 (2026-11-30, X-22): Show how to exit as soon as the drawing toolbar appears. Check the visible localized hint without hovering.
+
+- R606 (2026-11-30, X-22): Disabling OK Filow ends an active drawing session through its ordinary exit path. Check both Keep ink settings and mouse release on every display.
+- R607 (2026-11-30, X-22): Keep keyboard verification evidence in the annotation ticket and its methodology. Check the R-203 coverage row contains only its status and ticket link.
+- R608 (2026-11-30, X-22): A marked crop and whole-display accessibility coordinates have different origins. Check the capture wiring skips the whole-display scan for marked pictures and retains it for ordinary questions.

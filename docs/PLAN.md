@@ -329,10 +329,10 @@ X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and sha
 ### X-22 Draw on the screen for the audience and for Filow
 
 1. Draw for the audience. A teacher marks a shared display, then returns the mouse to the lesson. Verify R-184 through R-211 on the packaged desktop.
-2. Use marks as the subject of an OK Filow question (R-212).
+2. Use marks as the subject of an OK Filow question (R-212, in progress). On 20 targets and three passes, the baseline hit 28/60, the marked full picture 33/60 and the marked crop 34/60. Table hits were 0/24, 10/24 and 17/24. The crop improved overall hits by 10 percentage points against a 15-point requirement. The desktop candidate uses the crop with a full-picture fallback. A Windows worktree replay exercised a typed question and a prerecorded voice question through local speech recognition. A loopback test receiver found the rasterized mark in both request pictures with overlay capture protection enabled. A packaged voice walkthrough is pending. [Marked trial](../scripts/bench/pointing/README.md#marked-questions)
 3. Save the annotated screen and support pen and touch input (R-213 through R-215).
 
-Windows worktree check (30 November 2026): on 4c7ca8af, mouse clicks reached Tool, Ink colour and Stroke width, but none opened or changed value. Drag, Undo, Clear, Keep ink and Close worked. With the pointer-down buttons, all six tools, five colours, three widths and the five existing actions worked with the presenter in the foreground. The laser preview faded and closing with Keep ink retained the stroke.
+Windows worktree check (30 November 2026): on 4c7ca8af, mouse clicks reached Tool, Ink colour and Stroke width, but none opened or changed value. Drag, Undo, Clear, Keep ink and Close worked. With the pointer-down buttons, all six tools, five colours, three widths and the five existing actions worked with the presenter in the foreground. The laser preview faded and closing with Keep ink retained the stroke. For R-203, the tray commands are implemented and their labels were checked in five languages. The packaged keyboard walkthrough is pending.
 
 **Requests**
 
@@ -463,7 +463,7 @@ The IDs and destinations come from the private request register. Status reflects
 
 ## Coverage table
 
-Including the X-22 candidate, 69 requests are Done, 88 are In progress, 54 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
+Including the X-22 candidate, 69 requests are Done, 89 are In progress, 53 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
 
 <details>
 <summary>Show the destination of every request</summary>
@@ -672,7 +672,7 @@ Including the X-22 candidate, 69 requests are Done, 88 are In progress, 54 are O
 | R-200 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-201 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-202 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
-| R-203 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow). Tray commands implemented and labels checked in five languages. Packaged keyboard walkthrough pending. |
+| R-203 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-204 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-205 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-206 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
@@ -681,7 +681,7 @@ Including the X-22 candidate, 69 requests are Done, 88 are In progress, 54 are O
 | R-209 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-210 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-211 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
-| R-212 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-212 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-213 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-214 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-215 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |

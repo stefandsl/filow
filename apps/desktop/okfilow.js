@@ -1035,6 +1035,7 @@ function createOkFilow(deps) {
     if (c.showAlways && c.enabled) showOverlays();
     else if (mode === "idle" && !outbound.active()) hideOverlays();
     if (patch?.enabled === false || dictationOn === false) preview(null);
+    ink.setEnabled(c.enabled);
     if (!c.enabled && (mode === "listening" || mode === "opening")) release();
     if (!c.enabled && handsFree) { handsFree = false; sendPanel("okfilow:handsfree", false); }
     refreshTray();
@@ -1572,11 +1573,18 @@ function createOkFilow(deps) {
     const ordered = (cfg().allScreens ? [cursor, ...displays.filter((d) => d.id !== cursor.id)] : [cursor]).slice(0, 4);
     // The names on those screens, read while the picture is taken; no picture, no scan (okfilow-uia.js).
     // (OK Filow's own windows, kept out of the picture below, are left out of the names too; the main window is in both)
-    const named = scanForShot(uia, ordered, { pictures: wantImages, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: allWindows().map(windowHandle).filter(Boolean) });
+    const inkStrokes = wantImages ? await ink.snapshot() : [];
+    const markedDisplays = new Set(inkStrokes.map(s => s.displayId));
+    const hasInk = ordered.some(display => markedDisplays.has(display.id));
+    const compositor = hasInk ? await import("./ink/picture.mjs") : null;
+    // Whole-display accessibility rectangles would point outside the crop and
+    // can redirect a marked question to an unrelated control with the same name.
+    const named = scanForShot(uia, ordered, { pictures: wantImages && !hasInk, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: allWindows().map(windowHandle).filter(Boolean) });
     const sources = await screenSources(want, async () => {
       if (!hidden()) protectAll(true); // the model never sees OK Filow itself
       try {
-        return await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.min(maxW, 2560), height: Math.min(maxH, 2560) } });
+        const getSources = () => desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.min(maxW, 2560), height: Math.min(maxH, 2560) } });
+        return await ink.withoutLayer(getSources);
       } finally {
         if (!hidden()) protectAll(false);
       }
@@ -1597,13 +1605,18 @@ function createOkFilow(deps) {
       if (!src || src.thumbnail.isEmpty()) return;
       let img = src.thumbnail;
       const size = img.getSize();
-      if (size.width > maxWidth) img = img.resize({ width: maxWidth, quality: "good" });
+      const plan = compositor?.picturePlan(inkStrokes, d, size, markedDisplays.size === 1 && !strokes.length);
+      if (plan) {
+        img = compositor.markPicture(img, plan, maxWidth, nativeImage);
+        out.userInk = true;
+        logLine(`okfilow: question marks present=true count=${plan.count} crop=${Boolean(plan.crop)}`);
+      } else if (size.width > maxWidth) img = img.resize({ width: maxWidth, quality: "good" });
       const { width, height } = img.getSize();
       const index = out.images.length + 1;
       pictured[at] = index;
       out.images.push(`data:image/jpeg;base64,${img.toJPEG(72).toString("base64")}`);
       out.screens.push({ index, width, height, cursor: d.id === cursor.id });
-      out.displays.push({ index, id: d.id, bounds: d.bounds });
+      out.displays.push({ index, id: d.id, bounds: plan?.bounds ?? d.bounds });
       // What the user circled while asking, on the 0-1000 grid of this screen.
       for (const st of strokes.filter((x) => x.displayId === d.id)) {
         out.marked.push({

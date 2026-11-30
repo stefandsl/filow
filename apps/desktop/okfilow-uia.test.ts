@@ -335,7 +335,7 @@ describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)"
   it("okfilow.js starts the helper with OK Filow, scans only when pictures are taken, sends the names with the shot, and stops it at quit", () => {
     const main = readFileSync(new URL("./okfilow.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const capture = main.slice(main.indexOf("async function capture("), main.indexOf("function status()"));
-    expect(capture).toMatch(/scanForShot\(uia, ordered, \{ pictures: wantImages, toRect: [^\n]*dipToScreenRect\(null, b\)\), skip: allWindows\(\)\.map\(windowHandle\)\.filter\(Boolean\) \}\)/);
+    expect(capture).toMatch(/scanForShot\(uia, ordered, \{ pictures: wantImages && !hasInk, toRect: [^\n]*dipToScreenRect\(null, b\)\), skip: allWindows\(\)\.map\(windowHandle\)\.filter\(Boolean\) \}\)/);
     // the scan starts before getSources, so the two run together
     expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("screenSources("));
     expect(capture).toMatch(/pictured\[at\] = index;/);

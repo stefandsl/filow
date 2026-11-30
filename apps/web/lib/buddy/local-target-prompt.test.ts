@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
 import { askBuddy, buddyCloudRecipient, type BuddyAskRequest, type AskShape, type LocalHelper } from "./providers";
 import { buddySystemPrompt, withScreenNote } from "./prompt";
@@ -96,6 +97,20 @@ it.each([
   "Pay now ボタンはどこですか？", "Customer name 欄を見せてください。", "Save draft ボタンは何のためのものですか？",
 ])("recognizes a question about one named control: %s", q => expect(isSimpleLocatorQuestion(q)).toBe(true));
 it.each(["Show me how to export", "Where is Export and what does it do?", "Explain this chart", "Where is Export?\nThen explain it.", "What is on my screen?", "Cosa vedi?"])("keeps broader questions out: %s", q => expect(isSimpleLocatorQuestion(q)).toBe(false));
+
+it("changes only the user text for ink and preserves the unmarked serialized request", async () => {
+  const ordinary = { question: "What is this?", knownTarget: false };
+  const old = await request("local",ordinary);
+  // Captured from the base revision's provider with the same clock, screen and question.
+  expect(createHash("sha256").update(JSON.stringify(old)).digest("hex"))
+    .toBe("9034a42dea177fad8deab7890c62e9b2f319840d278c03a30324dabfc31d9265");
+  expect(old.messages.at(-1)?.content).toBe(withScreenNote(ordinary.question,true,"en"));
+  expect(JSON.stringify(await request("local",{...ordinary,userInk:false}))).toBe(JSON.stringify(old));
+  const marked = await request("local",{...ordinary,userInk:true});
+  expect(marked.messages.at(-1)?.content).toContain("area marked in magenta");
+  marked.messages.at(-1)!.content = old.messages.at(-1)!.content;
+  expect(JSON.stringify(marked)).toBe(JSON.stringify(old));
+});
 
 it("requests one centered point for an English picture-only locator", async () => {
   const question = "Where is the Archive button?";
