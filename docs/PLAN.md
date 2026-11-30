@@ -96,6 +96,10 @@ Register the three verbs, qualify the pinned helpers and ship the runner fixture
 
 **Evidence through 0.9.46.** The runner resolves plan titles, isolates builder edits and binds blind review, replay and judgment to the candidate. An unaided junior's timed run and outside-help record remain outstanding. The judge receives the builder and replay evidence. Coordinator reconciliation and proof of a reviewed skill replay after every agent failure remain partial. [Runner checks](../tools/factory/factory.test.ts) · [Review stages](../tools/factory/review.mjs)
 
+- R-168 | Routing uses risk alone. Complex design and fixes still need a routing rule that distinguishes them from bounded edits.
+- R-172 | The evaluator reuses held-out labels. AR-3 still needs a recorded trial with a fresh, independently labelled split.
+- R-175 | The runner checks the owner login and source SHA. Explicit owner approval still needs to be recorded for each version.
+
 - **Requests** R-057, R-064, R-141, R-165, R-166, R-167, R-168, R-169, R-170, R-171, R-172, R-173, R-174, R-175
 
 ### N-09 Deliver and verify a public download
@@ -310,7 +314,7 @@ Use an existing fixture or saved lesson. Approve the slice when the reply's reve
 
 0.9.46 offers private screen answers during setup, unpacks speech models locally and resumes accepted downloads (X-19-2, -5 and -6). Shortcut feedback appears on press. The request language guides both the answer and the installed voice, with a readable explanation when speech is unavailable (X-19-4, -8 and -10).
 
-Idle prompt preparation, checkpoint reuse, first-clause speech and memory-gated preload reduced the wait from end of question to first spoken word from 23 to 13 seconds on two processors without a GPU. The first question after startup fell from 43 to 20 seconds. The target is 8 seconds. The local server can still delay the first answer chunk. X-19-1, -11, -12 and -14 cover this timing. [0.9.46 measurements](releases/0.9.46.md) · [Prompt and first-byte trials](perf/LATENCY-2026-11.md)
+Idle prompt preparation, checkpoint reuse, first-clause speech and memory-gated preload reduced the wait from end of question to first spoken word from 23 to 13 seconds on two processors without a GPU. The first question after startup fell from 43 to 20 seconds. The measurements for 0.9.46 used 8 seconds as the working target for the first spoken word. The local server can still delay the first answer chunk. X-19-1, -11, -12 and -14 cover this timing. [0.9.46 measurements](releases/0.9.46.md) · [Prompt and first-byte trials](perf/LATENCY-2026-11.md)
 
 X-19-3 and -13 keep the answer card clear of its target and improve first-turn English location prompts. The packaged worksheet replay hit 9 of 10 targets. It marked the wrong month in a table. [Pointing trial](OKF-POINTING.md)
 
@@ -399,15 +403,11 @@ The IDs and destinations come from the private request register. Status reflects
 - R-122, R-123, R-124, R-125, R-126 | Board library, sample privacy, narrated export, Tab and zoom | fdc5408, includes ff37b6c and b82b028.
 - R-138 | Provider placeholder cleanup in cards and drawings | edc47a4.
 - R-139, R-140, R-142 | Verified audit subset, identity remapping and cancelled paid decisions | ddeddd8.
-
-- R-003, R-024, R-088, R-148 | N-01 working baseline, tracker inventory, prepared gates and audit recovery | 20 November 2026. [Source SHA, gate exits, native observations and backup digest](../HANDOFF.md#n-01--working-baseline-20-november-2026).
-- R-167 | Use flagship models and record the chosen reasoning effort. | 30 November 2026. [Role routing](../tools/factory/brief.mjs) and [runner tests](../tools/factory/factory.test.ts).
-- R-168 | Route complex design and fixes separately from bounded edits. | 30 November 2026. [Stakes and routing](../tools/factory/plan.mjs) and [runner tests](../tools/factory/factory.test.ts).
-- R-169 | Send consequential work to a reviewer from a different provider. | 30 November 2026. [Reviewer routing](../tools/factory/brief.mjs) and [runner tests](../tools/factory/factory.test.ts).
-- R-171 | Give every review a fresh context and a separate session. | 30 November 2026. [Session validation](../tools/factory/review.mjs) and [runner tests](../tools/factory/factory.test.ts).
-- R-172 | Freeze an offline evaluator, keep gains above noise and check held-out data. | 30 November 2026. [Frozen offline trials](../tools/factory/offline.mjs) and [runner tests](../tools/factory/factory.test.ts).
-- R-174 | Load scoped provider credentials at runtime and test redaction. | 30 November 2026. [Credential scope](../tools/factory/dispatch.mjs) and [runner tests](../tools/factory/factory.test.ts).
-- R-175 | Require explicit project-owner authorization for release. | 30 November 2026. [Owner release checks](../tools/release/release.ps1) and [runner tests](../tools/factory/factory.test.ts).
+- R-003, R-024, R-088, R-148 | N-01 working baseline, tracker inventory, prepared gates and audit recovery | d2a4181e (20 November 2026). [Source SHA, gate exits, native observations and backup digest](../HANDOFF.md#n-01--working-baseline-20-november-2026).
+- R-167 | Use flagship models and record the chosen reasoning effort. | verified at 9b8e29ef (30 November 2026). [Role routing](../tools/factory/brief.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-169 | Send consequential work to a reviewer from a different provider. | verified at 9b8e29ef (30 November 2026). [Reviewer routing](../tools/factory/brief.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-171 | Give every review a fresh context and a separate session. | verified at 9b8e29ef (30 November 2026). [Session validation](../tools/factory/review.mjs) and [runner tests](../tools/factory/factory.test.ts).
+- R-174 | Load scoped provider credentials at runtime and test redaction. | verified at 9b8e29ef (30 November 2026). [Credential scope](../tools/factory/dispatch.mjs) and [runner tests](../tools/factory/factory.test.ts).
 
 ## Dropped
 
@@ -420,7 +420,7 @@ The IDs and destinations come from the private request register. Status reflects
 
 ## Coverage table
 
-At 0.9.46, 72 requests are Done, 57 are In progress, 50 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
+At 0.9.46, 69 requests are Done, 60 are In progress, 50 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
 
 <details>
 <summary>Show the destination of every request</summary>
@@ -594,14 +594,14 @@ At 0.9.46, 72 requests are Done, 57 are In progress, 50 are Open and 4 are Dropp
 | R-165 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-166 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-167 | Done | [Done](#done-log) |
-| R-168 | Done | [Done](#done-log) |
+| R-168 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-169 | Done | [Done](#done-log) |
 | R-170 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-171 | Done | [Done](#done-log) |
-| R-172 | Done | [Done](#done-log) |
+| R-172 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-173 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-174 | Done | [Done](#done-log) |
-| R-175 | Done | [Done](#done-log) |
+| R-175 | In progress | [N-08](#n-08-make-the-factory-work-from-a-clean-clone) |
 | R-176 | Open | [X-09](#x-09-pilot-google-voices-and-translated-captions) |
 | R-177 | In progress | [X-12](#x-12-give-speech-fixes-a-reproducible-enit-scorecard) |
 | R-178 | In progress | [X-13](#x-13-continue-a-decision-or-factory-assignment-when-an-approved-model-runs-out-of-quota) |

@@ -100,11 +100,11 @@ Use scoped helpers for tasks that benefit from an independent benchmark, a prima
 | Request | Requirement | Status |
 |---|---|---|
 | R-167 | Use flagship models and record the chosen reasoning effort. | Done |
-| R-168 | Route complex design and fixes separately from bounded edits. | Done |
+| R-168 | Route complex design and fixes separately from bounded edits. | In progress |
 | R-169 | Send consequential work to a reviewer from a different provider. | Done |
 | R-170 | Have the coordinator reconcile evidence from independent models. | In progress |
 | R-171 | Give every review a fresh context and a separate session. | Done |
-| R-172 | Freeze an offline evaluator, keep gains above noise and check held-out data. | Done |
+| R-172 | Freeze an offline evaluator, keep gains above noise and check held-out data. | In progress |
 | R-173 | Turn each agent failure into a workflow correction and replay. | In progress |
 | R-174 | Load scoped provider credentials at runtime and test redaction. | Done |
-| R-175 | Require explicit project-owner authorization for release. | Done |
+| R-175 | Require explicit project-owner authorization for release. | In progress |
