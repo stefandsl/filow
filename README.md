@@ -70,6 +70,10 @@ Type a progress update under **Progress report** or say it while listening. Chec
 
 Tomorrow’s list becomes today’s list at local midnight. Earlier unfinished tasks carry forward. Reopen Day-by-day to continue with the microphone off.
 
+## What's new in 0.9.46
+
+OK Filow starts speaking sooner on PCs without a graphics card. Home’s Glass Gold list fits in a 1280 × 720 window, and the whiteboard spaces out crowded arrows. [Read the release notes](docs/releases/0.9.46.md).
+
 ## What's new in 0.9.40
 
 - **Best online model per task.** Measured on fixed synthetic tests (pointing, lessons, decisions): OK Filow screen answers now default to `openai/gpt-6-luna` (100% of points inside the target, against 16% for the previous default), talk-following decisions to `google/gemini-3.1-flash-lite`, lessons to Claude Sonnet 5.5 (quality) or Haiku 5.5 (speed). A model you chose yourself is kept. A new provider gets its own consent before anything is sent to it.

@@ -72,6 +72,10 @@ Scrivi un aggiornamento nel **Resoconto dei progressi** o pronuncialo durante l�
 
 A mezzanotte, secondo l’ora locale, la lista di domani diventa quella di oggi. Le attività precedenti ancora aperte compaiono nella lista di oggi. Quando riapri Giorno per giorno il microfono è spento.
 
+## Novità della 0.9.46
+
+OK Filow inizia a parlare prima sui PC senza scheda grafica. L’elenco della Home in stile Glass Gold entra in una finestra da 1280 × 720 e la lavagna distanzia le frecce troppo vicine. [Leggi le note di rilascio in inglese](docs/releases/0.9.46.md).
+
 ## Novità della 0.9.40
 
 - **Il modello online migliore per ogni compito.** Misurato su test sintetici fissi (puntamento, lezioni, decisioni): le risposte sullo schermo di OK Filow usano ora `openai/gpt-6-luna` (100% dei punti dentro il bersaglio, contro il 16% del modello precedente), le decisioni durante il discorso `google/gemini-3.1-flash-lite`, le lezioni Claude Sonnet 5.5 (qualità) o Haiku 5.5 (velocità). Un modello scelto da te resta quello. Ogni nuovo fornitore riceve il suo consenso prima di qualsiasi invio.

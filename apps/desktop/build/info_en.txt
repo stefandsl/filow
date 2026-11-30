@@ -9,6 +9,12 @@ WHAT'S NEW
 All versions: https://github.com/stefandsl/filow-releases/releases
 Report a problem: in Filow, open the Filow menu > Report a problem. Filow saves a report file that you send privately; it sends nothing itself.
 
+# Filow 0.9.46 (Internal beta)
+
+On PCs without a graphics card, OK Filow can start answering while the rest of the reply is still being written. Ask “Where is the Archive button?” in English for more precise pointing. Italian and Romanian answers use an installed system voice.
+
+Home’s Glass Gold list fits a 1280 × 720 window. Keyboard focus is easier to see in Home, Welcome and Settings. The whiteboard checks for arrows that overlap or meet at a corner.
+
 # Filow 0.9.45 (Internal beta)
 
 Background listening uses less CPU. Whiteboard messages travel along their arrows, and labels and later marks follow boxes you move. The narrated welcome tour has a clearer opening line in Russian.

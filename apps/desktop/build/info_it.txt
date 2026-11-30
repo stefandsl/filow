@@ -9,6 +9,12 @@ NOVITÀ
 Tutte le versioni: https://github.com/stefandsl/filow-releases/releases
 Segnalazioni: in Filow, apri il menu Filow > Segnala un problema. Filow salva un file di segnalazione che invii tu in privato; da solo non invia nulla.
 
+# Filow 0.9.46 (Beta interna)
+
+Sui PC senza scheda grafica, OK Filow può iniziare a parlare mentre sta ancora scrivendo la risposta. Se chiedi in inglese «Where is the Archive button?», indica il pulsante con più precisione. Per le risposte in italiano e romeno può usare una voce di sistema installata.
+
+L’elenco della Home in stile Glass Gold entra in una finestra da 1280 × 720. In Home, Benvenuto e Impostazioni è più facile vedere quale controllo hai selezionato con la tastiera. La lavagna controlla se le frecce si sovrappongono o si incontrano in un angolo.
+
 # Filow 0.9.45 (Beta interna)
 
 L’ascolto in background usa meno CPU. Sulla lavagna i messaggi seguono le frecce. Se sposti un riquadro, le etichette e i segni successivi seguono la nuova posizione. La prima frase della guida vocale in russo è più chiara.
