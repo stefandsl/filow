@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { planFlight } from "../web/lib/buddy/pointer-flight";
 const { overlayRects } = createRequire(import.meta.url)("./okfilow-rects.js");
 it("clips display membership and translates valid rectangles without accepting malformed IPC data", () => {
@@ -18,14 +19,19 @@ it("preload listeners forward the avoidance rectangles and can unsubscribe", asy
   expect(args).toEqual([["mark"],["avoid"]]); off(); expect(handlers.has("okfilow:draw")).toBe(false);
 });
 
-it("lands at an estimated box center after desktop translation and preserves its outline", () => {
-  const bounds = { x: -1280, y: 100, width: 1280, height: 720 };
+it("passes the mark box through the panel without adding a landing override", () => {
+  const panel = readFileSync(new URL("../web/app/okfilow/panel/page.tsx", import.meta.url), "utf8");
+  expect(panel).toMatch(/if\s*\(box\)\s*avoid\.unshift\(box\)/);
+});
+
+it("lands at the translated corner for mark boxes even if the sender supplies a center override", () => {
+  const display = { x: -1280, y: 100, width: 1280, height: 720 };
   const box = { left: -900, right: -820, top: 320, bottom: 350 };
-  const at = { x: 420, y: 235 };
-  for (const estimated of [true, false, "true"]) {
-    const rects = overlayRects([{ ...box, estimated }], bounds);
-    const plan = planFlight(null, at, rects, bounds, 100);
-    expect(plan.targetRect).toEqual(rects[0]);
-    expect(plan.to).toEqual(estimated === true ? at : { x: 460, y: 250 });
+  for (const input of [box, { ...box, estimated: true }]) {
+    const rects = overlayRects([input], display);
+    expect(rects).toEqual([{ left: 380, right: 460, top: 220, bottom: 250 }]);
+    const flight = planFlight(null, { x: 420, y: 235 }, rects, display, 100);
+    expect(flight.to).toEqual({ x: 460, y: 250 });
+    expect(flight.targetRect).toEqual(rects[0]);
   }
 });

@@ -8,7 +8,7 @@ import { localRunnerOptions } from "../../../apps/web/lib/buddy/local-runner";
 import { pictureLocatorQuestion } from "../../../apps/web/lib/buddy/local-target-prompt";
 import datePrompt from "../../../apps/desktop/prompt-date.js";
 const [out, arm] = process.argv.slice(2);
-if (!out || !["baseline", "greedy", "small", "text", "point", "compact"].includes(arm)) throw Error("Use <results-directory> baseline|greedy|small|text|point|compact");
+if (!out || !["baseline", "greedy", "small", "text", "point", "table", "compact"].includes(arm)) throw Error("Use <results-directory> baseline|greedy|small|text|point|table|compact");
 const width = arm === "small" ? 352 : 512;
 const here = path.dirname(fileURLToPath(import.meta.url));
 type Case = {
@@ -57,7 +57,8 @@ try {
         image
       } = shots[i];
       const locator = "Where is the " + c.target + "?";
-      const question = arm === "point" ? pictureLocatorQuestion(locator) : withScreenNote(locator, true, "en");
+      let question = arm === "point" || arm === "table" ? pictureLocatorQuestion(locator) : withScreenNote(locator, true, "en");
+      if (arm === "table") question += " If the item is in a table, locate the cell containing the requested text and point directly at that text within its column.";
       const system = datePrompt.withLocalDate(arm === "compact" ? compact : buddySystemPrompt(screens, "en", {
         pictures: true
       }), new Date(2026, 10, 30));

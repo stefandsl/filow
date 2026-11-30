@@ -988,8 +988,7 @@ export default function OkFilowPanel() {
             : mark.kind === "circle" ? { x: mark.x, y: mark.y }
             : mark.kind === "underline" ? { x: (mark.x1 + mark.x2) / 2, y: mark.y - 4 }
             : { x: mark.x2, y: mark.y2 };
-          // Keep the estimated outline for label placement without moving the tip to its edge.
-          if (box) avoid.unshift(!element && route === "local" && !viaServer ? { ...box, estimated: true } : box);
+          if (box) avoid.unshift(box);
           mapped.push({ ...at, label: mark.label || element?.name || t("pointTarget") });
         }
       }

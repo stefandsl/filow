@@ -360,7 +360,6 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const targetPrompt = !shape && !isPointOnly(req.question) && !isPhoneQuestionForModel(req.question)
     ? localTargetPrompt(req, model, pictures) : null;
   const history = trimHistory(req.history ?? []).map((t) => ({ role: t.role, content: t.text }));
-
   const images = pictures ? req.images.map(base64Of) : [];
   const base = chosen.at?.base ?? OLLAMA_URL();
   const memory = memoryBlock(req.memory);

@@ -787,7 +787,7 @@ Approach an OK Filow bubble to hold it and the pointer still. Click X, press Esc
 
 Screen marks follow the spoken sentences and keep their earlier positions as an answer grows. The pointer and its label travel together through clear space; a blocked route hides the pointer instead of covering detected text. The answer bubble grows smoothly (without size animation when reduced motion is enabled). The 3D view uses surface anchors and spaced leader lanes, with readable labels in both themes; empty model margins let clicks through.
 
-When a local answer marks an estimated box and Windows supplies no matching control, the pointer aims at the center of the box.
+On a first-turn English question such as "Where is the Archive button?", Filow asks the small on-device model to point at the center of the named item when it has one screenshot and no Windows target hint or recalled facts. The pointing benchmark covers this phrasing.
 
 When you ask about a visible table, the on-device screen helper can also read up to 60 visible cell names in row order alongside the screenshot.
 

@@ -1,7 +1,7 @@
 // One distance-paced flight for the tip, body and pill, with a straight final approach.
 import { POINTER } from "./overlay-motion-params";
 export type Point = { x: number; y: number };
-export type Rect = { left: number; top: number; right: number; bottom: number; estimated?: true };
+export type Rect = { left: number; top: number; right: number; bottom: number };
 export type FlightPlan = { from: Point; to: Point; control: Point; dock: Point; width: number; duration: number; overlap: number; targetRect?: Rect; approach?: Point; samples?: Point[]; distances?: number[] };
 export const overlapArea = (a: Rect, b: Rect) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 /** Largest free side in whole display pixels. */
@@ -65,11 +65,11 @@ export function pointerBoxes(p: Point, dock: Point, width: number): Rect[] {
   return [{ left: p.x, top: p.y, right: p.x+32, bottom: p.y+32 }, { left: p.x+dock.x-3, top: p.y+dock.y-3, right: p.x+dock.x+width+3, bottom: p.y+dock.y+31 }];
 }
 export function planFlight(from: Point | null, target: Point, texts: Rect[], view: { width: number; height: number }, width: number): FlightPlan {
-  // The point supplied by grounding is inside its UIA element. Use its bottom-right
+  // A mark or a grounded point can fall inside a target rectangle. Use its bottom-right
   // corner: the up-left glyph extends away from the text, while its hotspot stays on target.
   const targetRect = texts.filter(r => target.x >= r.left && target.x <= r.right && target.y >= r.top && target.y <= r.bottom)
     .sort((a,b) => (a.right-a.left)*(a.bottom-a.top)-(b.right-b.left)*(b.bottom-b.top))[0];
-  const targets = [targetRect && !targetRect.estimated ? { x: targetRect.right, y: targetRect.bottom } : target];
+  const targets = [targetRect ? { x: targetRect.right, y: targetRect.bottom } : target];
   const { dockReach: reach, dockGap: gap } = POINTER;
   const docks = [{ x: reach, y: -gap }, { x: reach, y: 0 }, { x: -width-gap, y: 0 }, { x: 0, y: reach }, { x: 0, y: -reach }];
   let best: FlightPlan | null = null, bestCost = Infinity;

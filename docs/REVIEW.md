@@ -504,3 +504,6 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 
 - R585 (2026-11-30, X-19-13): Preserve the center of an estimated local picture box when planning the pointer landing. Check a 30 DIP high box across display translation and verify the estimated center, Windows control corner and full outline in okfilow-rects.test.ts.
 - R586 (2026-11-30, X-19-13): For a first-turn English picture-only locator, ask the small local helper explicitly for a centered POINT. Check the outgoing request in local-target-prompt.test.ts and compare both hits and unstable cases on the frozen pointing benchmark.
+
+- R587 (2026-11-30, X-19-13): Supersedes R585. Compare individual landings before changing where a marked box puts the pointer. Check the same saved answers for lost hits, then verify the translated outline and corner on a box with and without an estimated flag.
+- R588 (2026-11-30, X-19-13): Exercise each condition that limits a measured locator prompt independently. Check the outgoing messages with the same English locator and change only the language, history, memory, or destination. Remove each language and conversation guard in turn and require a failing request test.

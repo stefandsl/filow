@@ -51,10 +51,8 @@ const output = input.map(line => {
     x: m.x2,
     y: m.y2
   };
-  const tip = planFlight(null, at, box ? [mode === "center" ? {
-    ...box,
-    estimated: true
-  } : box] : [], bounds, 100).to;
+  // Historical center-only trial. The shipped planner uses the corner of a target rectangle.
+  const tip = mode === "center" && box ? at : planFlight(null, at, box ? [box] : [], bounds, 100).to;
   const px = {
     x: tip.x * c.scale,
     y: tip.y * c.scale

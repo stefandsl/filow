@@ -798,7 +798,7 @@ Avvicina il mouse al fumetto di OK Filow per fermare sia il fumetto sia il punta
 
 I segni sullo schermo seguono le frasi pronunciate e mantengono le posizioni precedenti mentre la risposta cresce. Il puntatore e la sua etichetta si muovono insieme nello spazio libero; se il percorso è occupato, il puntatore viene nascosto per non coprire il testo rilevato. Il fumetto cresce gradualmente (senza animare le dimensioni quando è attiva la riduzione del movimento). La vista 3D usa punti sulle superfici e linee distanziate, con etichette leggibili in entrambi i temi; i margini vuoti lasciano passare i clic.
 
-Quando una risposta locale indica un riquadro stimato e Windows non trova il controllo corrispondente, il puntatore mira al centro del riquadro.
+Per una domanda iniziale in inglese come «Where is the Archive button?», Filow chiede al piccolo modello locale di indicare il centro del controllo quando dispone di una sola schermata e non ha né un bersaglio individuato da Windows né informazioni richiamate dalla memoria. Il benchmark copre questa formulazione.
 
 Quando fai una domanda su una tabella visibile, l’assistente schermo sul dispositivo può leggere fino a 60 celle visibili in ordine di riga insieme alla schermata.
 

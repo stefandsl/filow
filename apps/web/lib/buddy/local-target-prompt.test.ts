@@ -1,14 +1,15 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { askBuddy, buddyCloudRecipient, type BuddyAskRequest, type AskShape } from "./providers";
+import { askBuddy, buddyCloudRecipient, type BuddyAskRequest, type AskShape, type LocalHelper } from "./providers";
 import { buddySystemPrompt, withScreenNote } from "./prompt";
 import { isSimpleLocatorQuestion } from "./local-target-prompt";
+import { memoryBlock } from "./memory";
 import { consentKey, freellmRecipient } from "./outbound";
 import { withLocalDate } from "../../../desktop/prompt-date";
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 const screens = [{ index: 1, width: 1920, height: 1080 }];
 const question = 'Where is the Pay now button?\n(Found on the screen: "Pay now" is at 769,906. It is visible: if the question is about it, point at it with exactly that position.)';
-async function request(provider: "local" | "cloud" | "freellm", overrides: Partial<BuddyAskRequest> = {}, model = "lfm3-vl", pictures = true, shape?: AskShape) {
+async function request(provider: "local" | "cloud" | "freellm", overrides: Partial<BuddyAskRequest> = {}, model = "lfm3-vl", pictures = true, shape?: AskShape, at?: LocalHelper["at"]) {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(2026, 10, 14, 12));
   vi.stubEnv("FILOW_OFFLINE", "0"); vi.stubEnv("OPENROUTER_API_KEY", "test");
   vi.stubEnv("FREELLMAPI_API_KEY", "test"); vi.stubEnv("FREELLMAPI_BASE_URL", "http://127.0.0.1:4995");
@@ -19,7 +20,7 @@ async function request(provider: "local" | "cloud" | "freellm", overrides: Parti
     return new Response(provider === "local" ? '{"message":{"content":"Here."},"done":true}\n' : 'data: {"choices":[{"delta":{"content":"Here."}}]}\n\ndata: [DONE]\n\n');
   }));
   const consent = provider === "cloud" ? consentKey("ask", buddyCloudRecipient()) : provider === "freellm" ? consentKey("ask", freellmRecipient()) : undefined;
-  for await (const _piece of askBuddy(provider, {question,images:["data:image/jpeg;base64,AA=="],screens,language:"en",knownTarget:true,consent,...overrides}, undefined, {model,pictures}, shape)) { /* drain */ }
+  for await (const _piece of askBuddy(provider, {question,images:["data:image/jpeg;base64,AA=="],screens,language:"en",knownTarget:true,consent,...overrides}, undefined, {model,pictures,at}, shape)) { /* drain */ }
   if (bodies.length === 2) {
     expect(provider).toBe("local");
     const prefix = bodies.shift();
@@ -103,7 +104,47 @@ it("requests one centered point for an English picture-only locator", async () =
     + "\nIf the named item is visible, give one short sentence then [POINT:x,y:label:screen1] at its center on the 0 to 1000 grid.");
 });
 
-it.each(["Explain this menu.", "Where is the Archive button and what does it do?"])("preserves the general answer request for %s", async question => {
+it.each(["Where's Archive?", "Find Archive.", "Show me Archive.", "Where can I find Archive?", "Explain this menu.", "Where is the Archive button and what does it do?"])("preserves the general answer request for %s", async question => {
   const body = await request("local", { question, knownTarget: false });
   expect(body.messages[1].content).toBe(withScreenNote(question, true, "en"));
+});
+
+const locator = { question: "Where is the Archive button?", knownTarget: false };
+
+it.each(["it", "ro", "ru", "ja", "de"])("keeps the original %s prompt for the same English locator text", async language => {
+  const body = await request("local", { ...locator, language });
+  expect(body.messages[0].content).toBe(withLocalDate(buddySystemPrompt(screens, language, { pictures: true }), new Date()));
+  expect(body.messages.at(-1)?.content).toBe(withScreenNote(locator.question, true, language));
+});
+
+it("keeps a locator follow-up in the conversation", async () => {
+  const history = [{ role: "user" as const, text: "How do I start?" }, { role: "assistant" as const, text: "Open the File menu." }];
+  const body = await request("local", { ...locator, history });
+  expect(body.messages.slice(1)).toMatchObject([
+    { role: "user", content: history[0].text },
+    { role: "assistant", content: history[1].text },
+    { role: "user", content: withScreenNote(locator.question, true, "en") },
+  ]);
+});
+
+it("keeps recalled facts with the ordinary locator question", async () => {
+  const memory = ["Give me a short answer."];
+  const body = await request("local", { ...locator, memory });
+  expect(body.messages.at(-1)?.content).toBe(memoryBlock(memory).trimStart() + "\n\n" + withScreenNote(locator.question, true, "en"));
+});
+
+it.each(["cloud", "freellm"] as const)("keeps the ordinary picture message for a %s locator", async provider => {
+  const body = await request(provider, locator);
+  expect(body.messages.at(-1)?.content).toEqual([
+    { type: "text", text: withScreenNote(locator.question, true) },
+    { type: "image_url", image_url: { url: "data:image/jpeg;base64,AA==" } },
+  ]);
+});
+
+it.each([
+  { base: "http://helper.invalid", headers: {}, server: null },
+  { base: "http://127.0.0.1:4996", headers: {}, server: { id: "test", name: "Pinned server" } },
+])("keeps the ordinary picture prompt at $base", async at => {
+  const body = await request("local", locator, "lfm3-vl", true, undefined, at);
+  expect(body.messages.at(-1)?.content).toBe(withScreenNote(locator.question, true, "en"));
 });
