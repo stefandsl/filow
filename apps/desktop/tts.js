@@ -309,7 +309,7 @@ class TtsSession {
    * Speaks `text` piece by piece: onChunk gets each piece's audio as soon as it exists. A newer
    * speak() or cancel() ends this one at once: nothing more is delivered, { cancelled: true }.
    */
-  async speak({ text, lang, sid, speed, steps, threads, labels = [] }, onChunk) {
+  async speak({ text, lang, sid, speed, steps, threads, labels = [], onLoadStart }, onChunk) {
     const gen = ++this.gen;
     clearTimeout(this.idle);
     const pieces = splitSentences(speakable(text, lang, false), lang).flatMap(piece => {
@@ -323,7 +323,7 @@ class TtsSession {
     if (!pieces.length) return done({ cancelled: false });
     const t0 = Date.now();
     try {
-      await this.start(threads);
+      await this.start(threads, onLoadStart);
     } catch (err) {
       // A newer answer or a cancel took over while the model loaded: this one is simply over.
       if (gen !== this.gen) return done({ cancelled: true });
@@ -533,7 +533,7 @@ function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOff
     const kept = [];
     let rate = 44100;
     try {
-      const out = await tts.speak({ text: String(r.text ?? ""), lang, sid, speed, labels: Array.isArray(r.labels) ? r.labels.filter(x => typeof x === "string").slice(0, 40) : [], steps: used.steps, threads: used.threads }, (chunk) => {
+      const out = await tts.speak({ text: String(r.text ?? ""), lang, sid, speed, labels: Array.isArray(r.labels) ? r.labels.filter(x => typeof x === "string").slice(0, 40) : [], steps: used.steps, threads: used.threads, onLoadStart: onWarmStart }, (chunk) => {
         if (qaDir) {
           rate = chunk.sampleRate;
           kept.push(chunk.samples, new Float32Array(chunk.last ? 0 : Math.round((rate * chunk.pause) / 1000)));

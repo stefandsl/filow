@@ -9,7 +9,7 @@ export const CANARY = "QUOKKA-4417";
 // ---------- the lines ----------
 const NUM = "-?\\d+";
 /** `okfilow: timings run 7 voice done t0 1731456000123: micOpen -2410, release 0, ... ms; afterStop 0` */
-const PIECE_DETAIL = String.raw`(?:; firstPieceLength (\d+), firstPieceCut (clause|sentence|end), firstPiecePreview ("(?:[^"\\\x00-\x1f]|\\["\\]|\\u[0-9a-f]{4}){0,60}"))?`;
+const PIECE_DETAIL = String.raw`(?:; firstPieceLength (\d+), firstPieceCut (clause|sentence|end))?`;
 const VOICE_SKIP = "voiceSkip (?:voiceOff|systemUnavailable|consentDismissed|speechError|noMatchingVoice|phone|typedVoiceOff|noSentence|noStart)";
 export const TIMINGS_LINE = new RegExp(String.raw`^okfilow: timings run (\d+g?|-) (voice|typed|warm) (done|stopped|superseded|error|agent|whiteboard|dismissed) t0 (\d+): ((?:[a-zA-Z]+ ${NUM}(?:, )?)*) ms(?:; ((?:[a-zA-Z]+ \d+(?:, )?)+))?(?:(?:; |, )${VOICE_SKIP})?${PIECE_DETAIL}$`);
 /** `okfilow: server run 7 main: received 0, ... ms; load 0, promptEval 2710 ms, prompt 1840 tok, eval 96 tok; images 1; model lfm3-vl` */
@@ -36,7 +36,7 @@ export function parseServer(line) {
   return { run: m[1], role: m[2], marks: pairs(m[3]), queueWaitMaxMs: work.queueWaitMax, ...(work.eventLoopMax !== undefined && { eventLoopMaxMs: work.eventLoopMax }), slotObservedMs: work.slotObserved, imageEncodeEstMs: work.imageEncodeEst, imageBatchMs: work.imageBatch, loadMs: work.load, promptEvalMs: work.promptEval, promptTokens: work.prompt, evalTokens: work.eval, images: Number(m[5]), model: m[6] };
 }
 
-/** Check the full timing grammar, including the bounded first-piece preview. */
+/** Check the full timing grammar, including the first-piece length and cut. */
 export function grammarBreaks(lines) {
   return lines.map(message).filter((l) => (l.startsWith("okfilow: timings") && !TIMINGS_LINE.test(l)) || (l.startsWith("okfilow: server") && !SERVER_LINE.test(l)));
 }

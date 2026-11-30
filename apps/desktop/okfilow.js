@@ -2039,7 +2039,7 @@ function createOkFilow(deps) {
   }));
 
   /**
-   * The panel's marks and bounded first speech piece preview (okfilow-timings.js).
+   * The panel's timing marks, first-piece length and cut (okfilow-timings.js).
    */
   ipcMain.on("okfilow:timings", (e, payload) => {
     if (!ourSender(e) || !panel || panel.isDestroyed() || e.sender !== panel.webContents) return;

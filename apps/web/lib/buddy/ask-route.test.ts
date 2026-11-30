@@ -1,3 +1,4 @@
+import { NextResponse } from "next/server";
 import { answerTarget } from "./ground";
 import { panelQuestion } from "./phoneAsk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -6,14 +7,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const asked: Array<{ language?: string; uiLanguage?: string; knownTarget?: boolean }> = [];
 /** The speed baseline's timing object each model call was given (lib/buddy/timing.ts). */
 const timed: unknown[] = [];
-vi.mock("@/lib/engineAuth", () => ({ requireEngine: () => null }));
+const monitor = { enable: vi.fn(), disable: vi.fn() };
+vi.mock("node:perf_hooks", async (original) => ({
+  ...await original<typeof import("node:perf_hooks")>(),
+  monitorEventLoopDelay: () => monitor,
+}));
+const waitForAbort = vi.fn<(signal: AbortSignal) => Promise<void>>();
+vi.mock("@/lib/engineAuth", () => ({ requireEngine: vi.fn(() => null) }));
 vi.mock("@/lib/buddy/providers", () => ({
   resolveBuddyProvider: () => "local",
   // the setup's screen helper (T2): a local answer that reads the picture
   resolveLocalHelper: async () => ({ model: "fake-vl", pictures: true }),
-  askBuddy: async function* (_p: string, req: { language?: string; question: string }, _s?: unknown, _h?: unknown, _shape?: unknown, timing?: unknown) {
+  askBuddy: async function* (_p: string, req: { language?: string; question: string }, signal: AbortSignal, _h?: unknown, _shape?: unknown, timing?: unknown) {
     asked.push(req);
     timed.push(timing);
+    await waitForAbort(signal);
+    if (signal.aborted) return;
     const rows = [...req.question.matchAll(/At \d+,\d+: (\[.*\])/g)].map(m => JSON.parse(m[1]) as string[]);
     const counts = rows.filter(row => Number.isFinite(Number(row[1])));
     yield counts.length ? counts.reduce((a, b) => Number(a[1]) > Number(b[1]) ? a : b)[0] + " had the most orders." : "ok";
@@ -122,12 +131,38 @@ describe("/api/buddy/ask speed baseline marks (X-Filow-Run, lib/buddy/timing.ts)
   const lines: string[] = [];
   const g = globalThis as { __filowPerfLog?: (line: string) => void };
   beforeEach(() => { asked.length = 0; timed.length = 0; lines.length = 0; g.__filowPerfLog = (l) => lines.push(l); });
-  const run = (question: string, header?: string) =>
+  const run = (question: string, header?: string, signal?: AbortSignal) =>
     POST(new Request("http://127.0.0.1/api/buddy/ask", {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json", ...(header ? { "X-Filow-Run": header } : {}) },
       body: JSON.stringify({ question, images: [image], screens: [{ index: 1, width: 10, height: 10 }] }),
     }));
+
+  it.each(["done", "aborted", "denied"])("disables the delay monitor once when %s", async (end) => {
+    monitor.enable.mockClear();
+    monitor.disable.mockClear();
+    const controller = new AbortController();
+    if (end === "denied") {
+      const { requireEngine } = await import("@/lib/engineAuth");
+      vi.mocked(requireEngine).mockReturnValueOnce(new NextResponse(null, { status: 403 }));
+    }
+    if (end === "aborted") {
+      waitForAbort.mockImplementationOnce(signal => new Promise(resolve => {
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      }));
+    }
+    const response = await run("Where is Save?", "7", controller.signal);
+    expect(response.status).toBe(end === "denied" ? 403 : 200);
+    if (end === "aborted") {
+      expect(monitor.disable).not.toHaveBeenCalled();
+      controller.abort();
+    }
+    const body = await response.text();
+    expect(body).toBe(end === "done" ? "ok" : "");
+    expect(monitor.enable).toHaveBeenCalledTimes(1);
+    expect(monitor.disable).toHaveBeenCalledTimes(1);
+  });
 
   it("measures the main answer of a run and writes one line of numbers and fixed names", async () => {
     await (await run("Where is the QUOKKA-4417 Pay now button?", "7")).text();

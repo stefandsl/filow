@@ -535,15 +535,22 @@ describe("okfilow:tts channels", () => {
     expect(srv.requests).toBe(0);
   });
 
-  it("defers a shortcut voice warm-up while the recognizer is loading", async () => {
+  it.each(["warm", "speak"])("defers warm-up during recognizer loading and marks a load started by %s", async (start) => {
     let loading = true;
-    const { bus, workers, userData, api } = wire("recognizer-loading", { recognizerLoading: () => loading });
+    let loads = 0;
+    const { bus, workers, userData, api } = wire("recognizer-loading", { recognizerLoading: () => loading, onWarmStart: () => loads++ });
     install(userData);
     const panel = sender();
     expect(await bus.invoke("okfilow:tts:warm", panel)).toBe(false);
     expect(workers).toHaveLength(0);
+    expect(loads).toBe(0);
+    if (start === "speak") {
+      await bus.invoke("okfilow:tts:speak", panel, { id: 1, text: THREE, lang: "en" });
+      expect(loads).toBe(1);
+    }
     loading = false;
     expect(await bus.invoke("okfilow:tts:warm", panel)).toBe(true);
+    expect(loads).toBe(1);
     expect(workers).toHaveLength(1);
     api.dispose();
   });

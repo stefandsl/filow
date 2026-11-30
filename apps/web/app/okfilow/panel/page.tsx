@@ -689,7 +689,7 @@ export default function OkFilowPanel() {
       onFirstPiece: (text, cut) => {
         if (!voiced || tm.ended) return;
         markTime(tm, "firstPiece");
-        tm.firstPiece = { length: text.length, cut, preview: text.slice(0, 60) };
+        tm.firstPiece = { length: text.length, cut };
       },
       speak: async (sentence, base) => {
         markSentence(tm, voiced, Boolean(opts.phone));

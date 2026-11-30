@@ -166,7 +166,7 @@ export type OkFilowJob = {
 export type OkFilowAgentConsent = { needsConsent: { kind: "agent"; recipient: Recipient; cli: string } };
 /** A settings change. Consent goes as `consentChanges` (merged by main), never as a whole map. */
 export type OkFilowPatch = Partial<Omit<OkFilowStatus, "consent">> & { consentChanges?: ConsentChanges };
-export type FirstPieceTiming = { length: number; cut: import("./progressive").PieceCut; preview: string };
+export type FirstPieceTiming = { length: number; cut: import("./progressive").PieceCut };
 
 export type OkFilowBridge = {
   wakeAction?: WakeApi["wakeAction"];
@@ -306,7 +306,7 @@ export type OkFilowBridge = {
   /** Test builds only: a key for the gestures, or "eye" / "pause" for the two shortcuts. */
   qaKey?(type: "down" | "up", key: string): void;
   /**
-   * Wall times, counts and a preview of the first speech piece for the desktop timing log.
+   * Wall times, counts and the cut of the first speech piece for the desktop timing log.
    */
   timings?(payload: { run: number | string; kind: "voice" | "typed" | "warm"; end: string; voiceSkip?: string; firstPiece?: FirstPieceTiming; marks: Record<string, number> }): void;
   /**

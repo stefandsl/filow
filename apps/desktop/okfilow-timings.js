@@ -1,4 +1,4 @@
-// Panel timings are written to startup.log. The only free text is the bounded, single-line first speech piece preview.
+// Panel timings are written to startup.log. Use numbers and fixed names only.
 
 /** Every mark a timings line may carry, in the order it is written. `afterStop` is a count, not a time. */
 const MARKS = Object.freeze([
@@ -73,9 +73,8 @@ function timingsLine(payload, own = {}) {
   let detail = "";
   const first = p.firstPiece;
   if (piece !== null && first && Number.isSafeInteger(first.length) && first.length > 0 &&
-      ["clause", "sentence", "end"].includes(first.cut) && typeof first.preview === "string") {
-    const preview = first.preview.slice(0, Math.min(first.length, 60)).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ");
-    detail = `; firstPieceLength ${first.length}, firstPieceCut ${first.cut}, firstPiecePreview ${JSON.stringify(preview)}`;
+      ["clause", "sentence", "end"].includes(first.cut)) {
+    detail = `; firstPieceLength ${first.length}, firstPieceCut ${first.cut}`;
   }
   const kind = KINDS.includes(p.kind) ? p.kind : "typed";
   const end = ENDS.includes(p.end) ? p.end : "error";

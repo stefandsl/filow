@@ -43,14 +43,16 @@ describe("okfilow timings line (the speed baseline's panel marks in startup.log)
     expect(timingsLine({ kind: "typed", marks: { asked: 100, firstToken: 400 } })).not.toContain("firstByteToVoicePieceMs");
   });
 
-  it("bounds the first-piece preview and reports only loads between release and speech handoff", async () => {
-    const { parseTimings } = await import("../../tools/eval/latency-lib.mjs");
+  it("keeps answer text out of the log and reports only loads between release and speech handoff", async () => {
+    const { CANARY, canaryHits, parseTimings } = await import("../../tools/eval/latency-lib.mjs");
+    const answer = "The answer is " + CANARY;
     const payload = { kind: "voice", end: "done", marks: { firstToken: 210, firstPiece: 240, voice: 250 },
-      firstPiece: { length: 70, cut: "clause", preview: "a\n" + "b".repeat(58) + "SECRET" } };
+      firstPiece: { length: answer.length, cut: "clause", preview: answer } };
     const line = timingsLine(payload, { releaseAt: 200, loadStarts: { voiceWarm: 205, recognizerLoad: 241 } });
     expect(parseTimings(line)?.marks).toMatchObject({ firstToken: 10, voiceWarm: 5 });
-    expect(line).toContain(`firstPieceLength 70, firstPieceCut clause, firstPiecePreview "a ${"b".repeat(58)}"`);
-    expect(line).not.toMatch(/recognizerLoad|SECRET|\n/);
+    expect(line.endsWith(`firstPieceLength ${answer.length}, firstPieceCut clause`)).toBe(true);
+    expect(canaryHits({ startupLog: line })).toEqual([]);
+    expect(line).not.toMatch(/recognizerLoad|\n/);
     expect(timingsLine(payload, { releaseAt: 200, loadStarts: { voiceWarm: 199, recognizerLoad: 240 } }))
       .toMatch(/recognizerLoad 40(?!.*voiceWarm)/);
   });
