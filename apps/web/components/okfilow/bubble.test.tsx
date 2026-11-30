@@ -201,7 +201,7 @@ describe("the overlay page and the bubble", () => {
 
 describe("the panel and the bubble", () => {
   it("tells the overlays which sentence the voice is on, counted in the text the bubble shows", () => {
-    expect(panel).toContain("okFilowBridge()?.spoken?.(n);");
+    expect(panel).toContain("n => okFilowBridge()?.spoken?.(n), releaseRef.current");
     expect(panel).toMatch(/const speak = useCallback\(\(text: string, id: number, lang\?: string, base = 0\) => \{\s*spokenBase\.current = base;/);
     // a Resume says only the rest: its sentences are counted from where they are in the whole text
     expect(panel).toContain("await speak(info.left, id, info.lang, Math.max(0, splitSentences(plan.shown).length - splitSentences(info.left).length));");

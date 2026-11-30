@@ -1,11 +1,10 @@
 import { sentenceParts, splitSentences } from "./turn";
 
-// Mask punctuation that belongs to a label, address or abbreviation. Keep offsets into the
+// Mask clause marks that belong to a label or address. Keep offsets into the
 // original stream, including while a closing quote or the rest of an address is still in flight.
 function boundaryText(text: string) {
-  const quotes = /"[^"]*(?:"|$)|“[^”]*(?:”|$)|„[^“”]*(?:[“”]|$)|«[^»]*(?:»|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|(?<![\p{L}\p{N}])'[^']*(?:'|$)|‘[^’]*(?:’|$)/gu;
+  const quotes = /(?<!\p{N})"[^"]*(?:"|$)|“[^”]*(?:”|$)|„[^“”]*(?:[“”]|$)|«[^»]*(?:»|$)|「[^」]*(?:」|$)|『[^』]*(?:』|$)|(?<![\p{L}\p{N}])'(?!\p{N}|(?:tis|twas|em|cause|til|round|bout|n)\b)[^']*(?:'|$)|‘[^’]*(?:’|$)/giu;
   const addresses = /(?:\b[a-z][a-z\d+.-]*:\/\/|\bwww\.|\b[\w-]+(?:\.[\w-]+)+\/)\S*/giu;
-  const abbreviations = /\b(?:[a-z]\.){2,}|\b(?:Mrs?|Ms|Dr|Prof|Sr|Jr|St)\./giu;
   const mask = (part: string) => "x".repeat(part.length);
   function keepEnding(ending: RegExp) {
     return (part: string, at: number) => {
@@ -14,8 +13,11 @@ function boundaryText(text: string) {
     };
   }
   return text.replace(quotes, keepEnding(/[.!?。！？]+["'”’」』»]$/u))
-    .replace(addresses, keepEnding(/[,;:、，；：.!?。！？]+$/u))
-    .replace(abbreviations, mask);
+    .replace(addresses, keepEnding(/[,;:、，；：.!?。！？]+$/u));
+}
+
+function sentenceBoundaryText(text: string) {
+  return text.replace(/\b(?:[a-z]\.){2,}|\b(?:Mrs?|Ms|Dr|Prof|Sr|Jr|St)\./giu, part => "x".repeat(part.length));
 }
 
 function firstClauseEnd(text: string, safe: string) {
@@ -33,6 +35,19 @@ function firstClauseEnd(text: string, safe: string) {
   return 0;
 }
 
+/** Notify the bubble and advance its drawing gate once for each spoken sentence. */
+export function reportSpokenSentence(ctx: { spoken?: number; gate?: { spoken: number } } | null,
+  index: number, notify: (index: number) => void, release: () => void) {
+  if (ctx?.spoken === index) return;
+  notify(index);
+  if (!ctx) return;
+  ctx.spoken = index;
+  if (ctx.gate && index > ctx.gate.spoken) {
+    ctx.gate.spoken = index;
+    release();
+  }
+}
+
 /** Speak completed sentences in order while the model is still producing the answer.
  * The parser supplies plain text; protocol tags and incomplete visual blocks never reach speech.
  * A turn owns its queue: cancellation prevents queued audio from starting after Stop or an error.
@@ -48,8 +63,8 @@ export function createProgressiveSpeech(options: {
   unpaused?: () => Promise<boolean>;
   /** The start of the answer that was already heard (Resume after Stop): the voice carries on after it. */
   said?: string;
-  /** The cloud voice plays a single recording of the completed answer. */
-  wholeAnswer?: boolean;
+  /** Cloud recordings start at the same completed sentence as the original queue. */
+  sentenceOnly?: boolean;
 }) {
   let committed = options.said ?? "";
   /** Sentences handed to the queue so far, and the ones heard whole. */
@@ -108,7 +123,6 @@ export function createProgressiveSpeech(options: {
   function update(text: string, final = false, more = false) {
     if (!live()) return;
     latest = text;
-    if (options.wholeAnswer && !final) return;
     if (!text.startsWith(committed)) {
       // The parser rewrote something already said (a tag the model closed late). Mid-answer, wait.
       // At the end say what is left: the rest of the answer must never be dropped in silence.
@@ -121,12 +135,11 @@ export function createProgressiveSpeech(options: {
       return;
     }
     let rest = text.slice(committed.length);
-    const first = !committed && !options.wholeAnswer;
+    const first = !committed && !options.sentenceOnly;
     if (first) {
-      const safe = boundaryText(rest);
-      // Search only the first sentence. A final network chunk may contain the entire answer.
-      const stop = safe.search(/[.!?…]["'”’»)]*(?=\s)|[。！？\n]/u);
-      const end = firstClauseEnd(rest, stop < 0 ? safe : safe.slice(0, stop));
+      // An unclosed label can guard a clause mark only within this sentence.
+      const stop = sentenceBoundaryText(rest).search(/[.!?…]["'”’»)]*(?=\s)|[。！？\n]/u);
+      const end = firstClauseEnd(rest, boundaryText(stop < 0 ? rest : rest.slice(0, stop)));
       if (end) {
         push(rest.slice(0, end), true);
         committed += rest.slice(0, end);
@@ -134,12 +147,11 @@ export function createProgressiveSpeech(options: {
         inFirstSentence = true;
       }
     }
-    const safe = first || inFirstSentence ? boundaryText(rest) : rest;
     let end = final ? rest.length : 0;
     if (!final) {
       // A full stop that only ends the network chunk is not a sentence end yet ("example." + "com",
       // "Wait." + ".."): Latin punctuation counts once the next word has started. 。！？ end at once.
-      for (const match of safe.matchAll(/[.!?。！？]+["'”’)]*(?=\s|[\u3000-\u9fff])|[\u3002\uff01\uff1f]+[\u201d\u2019\u300d\u300f\uff09]*/gu)) {
+      for (const match of rest.matchAll(/[.!?。！？]+["'”’)]*(?=\s|[\u3000-\u9fff])|[\u3002\uff01\uff1f]+[\u201d\u2019\u300d\u300f\uff09]*/gu)) {
         const before = rest.slice(0, match.index + 1);
         // A decimal or common title may arrive split across network chunks.
         if (match[0] === "." && /(?:\d|\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St)|\b[A-Z])\.$/i.test(before)) continue;
@@ -147,7 +159,7 @@ export function createProgressiveSpeech(options: {
       }
       // The text ends in a full stop and the model has moved on (a line break, a tag or a picture's
       // block being written): the sentence is over, it must not wait for the whole picture.
-      const tail = more ? /[.!?]+["'”’)]*$/u.exec(safe) : null;
+      const tail = more ? /[.!?]+["'”’)]*$/u.exec(rest) : null;
       if (tail && !(tail[0] === "." && /(?:\d|\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St)|\b[A-Z])\.$/i.test(rest))) end = rest.length;
     }
     if (!end) return;

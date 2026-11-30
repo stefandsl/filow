@@ -8,7 +8,7 @@ export function idleForWarmup(s: Status) {
 
 /** The recognizer stays in the question session. Check for a shortcut or a setting
  * change before beginning the second load, which capture never has to await. */
-export async function warmQuestionVoice(bridge: Pick<OkFilowBridge, "stt" | "tts" | "status">, signal: AbortSignal, systemVoices: () => void) {
+export async function warmQuestionVoice(bridge: Pick<OkFilowBridge, "stt" | "tts" | "status">, signal: AbortSignal) {
   const idle = async () => {
     if (signal.aborted) return null;
     const s = await bridge.status();
@@ -17,7 +17,6 @@ export async function warmQuestionVoice(bridge: Pick<OkFilowBridge, "stt" | "tts
   if (!(await idle()) || !(await bridge.stt.warm?.())) return;
   const s = await idle();
   if (s?.voice === "natural") await bridge.tts?.warm();
-  if (s?.voice === "system" || (s?.voice === "cloud" && s.offline)) systemVoices();
 }
 
 // One opportunity per panel. A shortcut can arrive before status or engine headers resolve.

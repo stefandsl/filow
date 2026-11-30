@@ -28,7 +28,7 @@ The measurement record refers to local benchmark scripts, raw results, logs and 
 - Windows 11 test system under concurrent build and test load, which can introduce timing noise. Each figure is 5 runs: median and worst are both given.
 - Same three sentences per language: a short one, one with a time, a date, a number and an acronym
   ("The meeting starts at 9:30 on March 14, and the PDF has 27 pages."), and a long instruction.
-- First audio = time to synthesize the first piece the app would speak (the first sentence, 11 to 31
+- First audio in this benchmark = time to synthesize the first test sentence (11 to 31
   characters), model already loaded. RTF (real-time factor) = synthesis time / audio length over all
   three sentences; under 1 means faster than speech. RAM = resident memory of the measuring process
   (Node plus the model) after the runs.
@@ -83,8 +83,7 @@ Japanese (needs the Python misaki front end, not shippable inside Electron).
   on a loaded PC the first sentence can take over a second.
 - 4 threads is not faster than 2 for a single short sentence on this machine; the app uses 2 to 4
   threads (cores minus two) for the standard setting and 2 for the light one.
-- Model load: 0.7 to 1.3 s. The panel loads the model when a question starts (`warm`), so the load
-  overlaps the screenshot and the answer, and unloads it after 10 minutes without speech.
+- Model load: 0.7 to 1.3 s. On PCs with at least 8 GiB of RAM, an idle panel preloads the installed question recognizer, then the selected natural voice. A question can also start the voice load. The natural voice unloads after 10 minutes without speech.
 - RAM: Supertonic needs about 420 MB once loaded (measured 417-425 MB in the first run, 451-453 MB
   here including Node). That is the reason for the memory floor below.
 
@@ -121,6 +120,7 @@ the time back as digits, so the score compares digits with digits.
   82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427, resumable from the bytes already on
   disk, stored in <user data>/models/supertonic-3-tts-int8. With FILOW_OFFLINE=1 no download starts;
   an installed voice still speaks.
+- When local speech streams, the first clause can play after four words or 24 letters. Japanese uses the letter threshold. A shorter clause waits for another boundary or the sentence end. The online voice starts recording at the first completed sentence.
 - Runs in a worker thread of the desktop main process; the UI thread never waits on it. The answer is
   cut into pieces (first piece short, each later piece at most three times the one before), each piece
   is synthesized while the previous one plays.

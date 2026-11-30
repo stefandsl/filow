@@ -10,6 +10,7 @@ const INPUT_OFF = globalInputOff();
 const globalShortcut = shortcutsFor(electronShortcuts, INPUT_OFF);
 const { keyboardPermission } = require("./mac-permissions");
 const path = require("node:path");
+const os = require("node:os");
 const { hookKeys, createShakeInput, createGestures, chordHeld, ARM_MS } = require("./okfilow-gestures");
 const { createReleaseTail, RELEASE_TAIL_MS } = require("./dictation-release");
 const { createHookRetry, describeHookError, QUICK_MS } = require("./okfilow-hook-retry");
@@ -1812,6 +1813,7 @@ function createOkFilow(deps) {
   }
   ipcMain.handle("okfilow:stt:warm", guard(async () => {
     if (!cfg().enabled || mode !== "idle" || held || deps.takeRunning?.() || !sttLocal.modelReady(userData)) return false;
+    if (os.totalmem() < 8 * 1024 ** 3) return false;
     await questionSession().start("auto");
     return true;
   }));

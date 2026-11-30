@@ -103,6 +103,7 @@ const original = loader._load;
 beforeAll(() => {
   loader._load = function (request: string, ...rest: unknown[]) {
     if (request === "electron") return fakeElectron;
+    if (request === "./okfilow-selection") return { readSelection: async () => "" };
     return original.call(this, request, ...rest);
   };
   process.env.FILOW_OKF_QA_SCREEN = screenDir;
@@ -273,5 +274,26 @@ describe("computer-use panel IPC", () => {
       expect(observer.inspectTarget).toHaveBeenCalledTimes(2);
     } finally { unblock(target); loader._load = load; }
 
+  });
+});
+
+
+describe("idle recognizer preload IPC", () => {
+  it.each(["ready", "disabled", "busy", "held", "take", "missing", "low RAM"])("checks %s at dispatch", async scenario => {
+    const memory = vi.spyOn(os, "totalmem").mockReturnValue(8 * 1024 ** 3 - Number(scenario === "low RAM"));
+    const start = vi.fn();
+    const config = { enabled: true };
+    try {
+      const evt = initialize({
+        getSettings: () => ({ okFilow: config }),
+        takeRunning: () => scenario === "take",
+        sttLocal: { modelReady: () => scenario !== "missing", SttSession: class { start = start; } },
+      });
+      config.enabled = scenario !== "disabled";
+      if (scenario === "busy") await ipcHandle.get("okfilow:setMode")!(evt, "thinking", {});
+      if (scenario === "held") ipcOn.get("okfilow:press")!(evt);
+      expect(await ipcHandle.get("okfilow:stt:warm")!(evt)).toBe(scenario === "ready");
+      expect(start.mock.calls).toEqual(scenario === "ready" ? [["auto"]] : []);
+    } finally { memory.mockRestore(); }
   });
 });

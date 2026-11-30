@@ -1,4 +1,5 @@
-import { it, expect } from "vitest";
+import { reportSpokenSentence } from "./progressive";
+import { it, expect, vi } from "vitest";
 import { observeBubbleSize } from "./bubble-size";
 import { detachedPosition } from "./motion";
 import fs from "node:fs";
@@ -31,7 +32,13 @@ it("keeps model margins click-through and limits the hover IPC to the model rend
 
 it("remembers speech that started before the first mark arrived", () => {
  const page=fs.readFileSync(new URL("../../app/okfilow/panel/page.tsx",import.meta.url),"utf8");
- expect(page).toContain('if (answerCtx.current) answerCtx.current.spoken = n;');
+ expect(page).toContain('onSentence: (index) => reportSpokenSentence(answerCtx.current, spokenBase.current + index,');
+ const ctx = { spoken: undefined as number | undefined, gate: { spoken: -1 } };
+ const notify = vi.fn(), release = vi.fn();
+ for (const index of [0, 0, 1]) reportSpokenSentence(ctx, index, notify, release);
+ expect(notify.mock.calls).toEqual([[0], [1]]);
+ expect(ctx.spoken).toBe(1);
+ expect(release).toHaveBeenCalledTimes(2);
  expect(page).toContain('spoken: ctx.spoken ?? ctx.gate?.spoken ?? -1');
 });
 it("detaches only on approach, snapshots a glide and clamps subsequent growth", () => {

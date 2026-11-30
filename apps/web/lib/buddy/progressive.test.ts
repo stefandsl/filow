@@ -92,6 +92,10 @@ describe("progressive answer voice", () => {
 
   it.each([
     ["First, open the settings menu", ","],
+    ['Use a 27" monitor at full scale', ","],
+    ["Many PCs from the '90s still run it fine", ","],
+    ["Use a cable 5' in length", ","],
+    ["The sign says 'tis the season", ","],
     ["Use the value of 1,250 or 3.5 GB", ";"],
     ["See the example by Dr. Hill at https://example.org/a;b:c,d", ", "],
     ['Pick the button marked "Open, save; exit: now"', ":"],
@@ -106,16 +110,66 @@ describe("progressive answer voice", () => {
     expect(speak.mock.calls).toEqual([[first, 0]]);
   });
 
-  it("holds a short clause, and keeps a cloud answer in one recording", async () => {
-    for (const wholeAnswer of [false, true]) {
-      const speak = vi.fn(async () => {});
-      const voice = createProgressiveSpeech({ speak, isCurrent: () => true, wholeAnswer });
-      voice.update(wholeAnswer ? "Open the settings menu, then Save. Next" : "Open it, then save");
-      await settle();
-      expect(speak).not.toHaveBeenCalled();
-      const text = wholeAnswer ? "Open the settings menu, then Save. Next." : "Open it, then save.";
-      await voice.finish(text);
-      expect(speak.mock.calls).toEqual([[text, 0]]);
+  // Frozen handoff offsets measured by feeding 370cca27 one character per update.
+  // Length + 1 denotes finish(). Cloud uses that same boundary; local may speak earlier.
+  it.each([
+    [78, "Use a 27\" monitor at full scale with the cable plugged in, then open Display. Then choose the scale. Done."],
+    [54, "Many PCs from the '90s still run it fine, so keep it. Then update. Done."],
+    [27, "Use a 5' cable, then test. Done."],
+    [38, "Click \"Save, then close\" in the menu. Now wait."],
+    [14, "Press “Apply. Then wait. Finish."],
+    [43, "Ask Dr. Hill about version 3.5, then save. Next."],
+    [37, "See https://example.org/a,b;c:d now. Then refresh."],
+    [38, "Don't change the clock at 9:30. Next."],
+    [22, "Nothing to split here"],
+    [44, "Apri il menu delle impostazioni, poi salva. Fatto."],
+    [35, "Usa il monitor da 27\" e controlla. Poi salva."],
+    [26, "Scegli «Apri, poi salva». Conferma."],
+    [20, "L'app è già aperta. Continua."],
+    [49, "Guarda l’indirizzo https://example.it/a,b prima. Poi chiudi."],
+    [33, "Usa il valore 1,25 per la scala. Conferma."],
+    [24, "Premi il tasto “Avanti. Poi conferma."],
+    [27, "Hai scelto questa opzione? Bene!"],
+    [35, "Aggiorna il sistema - poi riavvia. Fatto."],
+    [43, "Откройте панель настроек, затем сохраните. Готово."],
+    [26, "Выберите «Файл, открыть». Затем сохраните."],
+    [30, "В меню «Экран нажмите кнопку. Далее."],
+    [38, "Проверьте монитор 27\" перед запуском. Далее."],
+    [53, "Перейдите на https://example.ru/a;b. Затем обновите."],
+    [39, "Установите масштаб 1,25 и продолжайте. Готово."],
+    [12, "Уже готово? Тогда закройте."],
+    [47, "Выберите нужный пункт меню: затем подтвердите. Далее."],
+    [37, "Нажмите „Сохранить“ и закройте окно. Готово."],
+    [42, "Deschide meniul de setări, apoi salvează. Gata."],
+    [40, "Alege „Salvare, apoi ieșire” din meniu. Confirmă."],
+    [19, "Apasă pe „Afișare. Apoi continuă."],
+    [38, "Verifică ora 9:30 înainte de pornire. Continuă."],
+    [32, "Monitorul de 27\" este conectat. Acum pornește."],
+    [41, "Accesează https://example.ro/a,b:c aici. Continuă."],
+    [39, "Folosește valoarea 3.5 pentru scalare. Confirmă."],
+    [18, "Ai terminat deja? Continuă!"],
+    [47, "Deschide acum meniul principal; apoi salvează. Gata."],
+    [22, "設定を開く，次に表示を選ぶ；保存する：完了。"],
+    [16, "「表示、詳細」を選んでください。次に進む。"],
+    [12, "「設定を開いてください。次の画面です。"],
+    [12, "値を3.5に設定します。確認します。"],
+    [27, "https://example.jp/a,b を開く。次へ。"],
+    [33, "設定画面の表示にあるすべての項目を順番に確認してから、保存します。完了。"],
+    [10, "『保存』を押します！完了。"],
+    [8, "確認しましたか？次へ。"],
+    [12, "27\"の画面を使います。次へ。"],
+  ] as const)("keeps the main handoff deadline %i for %s", async (baseline, stream) => {
+    for (const sentenceOnly of [false, true]) {
+      let at = 0;
+      let first: number | undefined;
+      const voice = createProgressiveSpeech({ sentenceOnly, isCurrent: () => true, speak: async () => { first ??= at; } });
+      for (at = 1; at <= stream.length; at++) {
+        voice.update(stream.slice(0, at));
+        await Promise.resolve();
+      }
+      await voice.finish(stream);
+      if (sentenceOnly) expect(first).toBe(baseline);
+      else expect(first).toBeLessThanOrEqual(baseline);
     }
   });
 

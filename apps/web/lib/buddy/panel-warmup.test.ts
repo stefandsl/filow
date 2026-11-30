@@ -14,8 +14,8 @@ it.each(["natural", "system", "cloud", "off", "disabled", "missing", "interrupte
     } },
     tts: { warm: async () => { calls.push("natural"); return true; } },
   } as unknown as Parameters<typeof warmQuestionVoice>[0];
-  await warmQuestionVoice(bridge, controller.signal, () => { calls.push("system"); });
-  expect(calls).toEqual(scenario === "disabled" ? [] : ["natural", "system"].includes(scenario) ? ["stt", scenario] : ["stt"]);
+  await warmQuestionVoice(bridge, controller.signal);
+  expect(calls).toEqual(scenario === "disabled" ? [] : scenario === "natural" ? ["stt", scenario] : ["stt"]);
 });
 
 afterEach(() => { vi.useRealTimers(); });

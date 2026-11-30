@@ -35,7 +35,7 @@ import { VoiceSettings } from "./voice-settings";
 import { requestLanguage } from "@/lib/buddy/lang";
 import { getSetupPreference } from "@/lib/prefs";
 import { createAnswerTurn, joinContinuation, resumePlan, sentenceParts, splitSentences } from "@/lib/buddy/turn";
-import { createProgressiveSpeech, moreFollows, type ProgressiveSpeech } from "@/lib/buddy/progressive";
+import { reportSpokenSentence, createProgressiveSpeech, moreFollows, type ProgressiveSpeech } from "@/lib/buddy/progressive";
 import { reopenAfterSpeech } from "@/lib/buddy/reopen";
 import { asksAboutScreen, screenQuestionAction, askSees, eyeToggle, screenLeaves, screenYesMissing, seesScreen, slowToSee, stillSees, wordsOnlyAfterYes, type LocalScreenMode } from "@/lib/buddy/sees";
 import { keyLabel, type PillAction } from "@/lib/buddy/pill";
@@ -283,7 +283,7 @@ export default function OkFilowPanel() {
           bridge.timings?.({ run: "-", kind: "warm", end, marks: { warmStart, warmEnd: Date.now() } });
         } catch { /* A cancelled or unavailable warm-up leaves the question to load its model. */ }
       }
-      if (sttReady) await warmQuestionVoice(bridge, signal, () => window.speechSynthesis?.getVoices()).catch(() => {});
+      if (sttReady) await warmQuestionVoice(bridge, signal).catch(() => {});
     });
   }, [appStarted, bridge, status?.enabled, status?.seeScreen, status?.provider, status?.offline, mode, localScreen, sttReady]);
 
@@ -420,14 +420,8 @@ export default function OkFilowPanel() {
     },
     // The bubble next to the pointer keeps the sentence being spoken in view.
     // The marks of that sentence start drawing now (HeyClicky: a line's drawing starts with its audio).
-    onSentence: (index) => {
-      const n = spokenBase.current + index;
-      if (answerCtx.current?.spoken === n) return;
-      okFilowBridge()?.spoken?.(n);
-      if (answerCtx.current) answerCtx.current.spoken = n;
-      const g = answerCtx.current?.gate;
-      if (g && n > g.spoken) { g.spoken = n; releaseRef.current(); }
-    },
+    onSentence: (index) => reportSpokenSentence(answerCtx.current, spokenBase.current + index,
+      n => okFilowBridge()?.spoken?.(n), releaseRef.current),
     // The speed baseline: the first audible sample of the answer (once per run), and the voice's first piece.
     onAudible: (id, at) => {
       const tm = timing.current;
@@ -687,12 +681,11 @@ export default function OkFilowPanel() {
     // place among the bubble's sentences (the pill keeps that one in view), none started during a pause.
     // A phone's question is never read aloud, whatever "Read typed answers aloud" says (askPlan).
     const voiced = plan.voiced;
-    const wholeAnswer = voiceRoute(statusRef.current) === "cloud" && voiced;
     const voice = createProgressiveSpeech({
       isCurrent: () => run.current === id && !abort.signal.aborted,
       unpaused: () => turn.current.unpaused(id),
       said: resume?.said,
-      wholeAnswer,
+      sentenceOnly: voiceRoute(statusRef.current) === "cloud",
       speak: async (sentence, base) => {
         markSentence(tm, voiced, Boolean(opts.phone));
         if (!voiced) return;
@@ -1110,15 +1103,12 @@ export default function OkFilowPanel() {
         : Promise.resolve();
       setMode("speaking");
       // The sentences not said while the text arrived (the queue says each one once).
-      if (wholeAnswer) {
-        await grounding;
-        await voice.finish(speakMissing ? bubbleText : text);
-      } else await Promise.all([voice.finish(text), grounding]);
+      await Promise.all([voice.finish(text), grounding]);
       if (run.current === id && answerCtx.current?.gate) {
         answerCtx.current.gate.spoken = Infinity;
         releaseMarks();
       }
-      if (!wholeAnswer && speakMissing && run.current === id && !abort.signal.aborted) await voice.finish(bubbleText);
+      if (speakMissing && run.current === id && !abort.signal.aborted) await voice.finish(bubbleText);
       const ctx = answerCtx.current;
       if (run.current === id && ctx?.id === id && ctx.voiceNotice) {
         b.text(bubbleText + "\n\n" + ctx.voiceNotice);
