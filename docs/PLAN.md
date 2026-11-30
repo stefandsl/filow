@@ -332,6 +332,8 @@ X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and sha
 2. Use marks as the subject of an OK Filow question (R-212).
 3. Save the annotated screen and support pen and touch input (R-213 through R-215).
 
+Windows worktree check (30 November 2026): on 4c7ca8af, mouse clicks reached Tool, Ink colour and Stroke width, but none opened or changed value. Drag, Undo, Clear, Keep ink and Close worked. With the pointer-down buttons, all six tools, five colours, three widths and the five existing actions worked with the presenter in the foreground. The laser preview faded and closing with Keep ink retained the stroke.
+
 **Requests**
 
 - R-184 Toggle drawing with a configurable global shortcut.
@@ -353,7 +355,7 @@ X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and sha
 - R-200 Choose among five colours.
 - R-201 Choose among three widths.
 - R-202 Move the toolbar.
-- R-203 Operate named toolbar controls by keyboard in every shipped language.
+- R-203 Operate every drawing control by keyboard through the OK Filow tray in every shipped language.
 - R-204 Clear ink on exit by default.
 - R-205 Preserve visible ink on normal exit when requested.
 - R-206 Keep assistant visuals visible beneath the transparent drawing surface. While drawing, mouse input belongs to the ink layer.
@@ -670,7 +672,7 @@ Including the X-22 candidate, 69 requests are Done, 88 are In progress, 54 are O
 | R-200 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-201 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-202 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
-| R-203 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-203 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow). Tray commands implemented and labels checked in five languages. Packaged keyboard walkthrough pending. |
 | R-204 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-205 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-206 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |

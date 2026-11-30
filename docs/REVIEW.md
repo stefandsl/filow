@@ -521,3 +521,8 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R598 (2026-11-30, X-22): Scope the drawing shortcut to the helper's enabled state and report its registration result with the other shortcuts. Check the configured choice, disabled choice and a refused registration.
 - R599 (2026-11-30, X-22): Keep the active transparent drawing surface above an assistant overlay shown later. Check passive assistant visuals and raise each mounted drawing window after showing the overlay.
 - R600 (2026-11-30, X-22): Mark capture visibility feedback as a live status. Check the notice's status role in the mounted drawing toolbar.
+- R601 (2026-11-30, X-22): Use in-page pointer-down buttons for choices on the non-focusable ink layer. Check each option with real mouse input, observe the presenter HWND and reject popup controls in the renderer test.
+- R602 (2026-11-30, X-22): Document the actual keyboard route and its verification status. Check R-203 against the tray commands, translations and packaged evidence.
+- R603 (2026-11-30, X-22): Route keyboard movement through the tray. Check the move handle accepts a drag and the four tray directions reposition the toolbar.
+- R604 (2026-11-30, X-22): Gate the tray drawing entry on the same helper setting as the shortcut. Check the enabled and disabled templates.
+- R605 (2026-11-30, X-22): Show how to exit as soon as the drawing toolbar appears. Check the visible localized hint without hovering.

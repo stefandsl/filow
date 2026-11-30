@@ -754,7 +754,7 @@ ripetere il confronto: `docs/gauntlet/BASELINE.md`.
 
 ## OK Filow, l'aiutante sullo schermo
 
-Seleziona **Disegna sullo schermo** nel menu di OK Filow nell’area di notifica o premi **Ctrl+Alt+Maiusc+D**. Scegli strumento, colore e spessore. Usa Chiudi o premi di nuovo la scorciatoia per terminare. Esc resta alla presentazione. Per usare la tastiera, apri Controlli di disegno nel menu di OK Filow nell’area di notifica. Seleziona prima **Mantieni i tratti** per lasciarli visibili. Puoi cambiare la scorciatoia accanto a quella dell’occhio di OK Filow. L’impostazione di cattura dell’overlay controlla anche la visibilità dei tratti nella condivisione dello schermo intero.
+Con OK Filow attivo, seleziona **Disegna sullo schermo** nel suo menu nell’area di notifica o premi **Ctrl+Alt+Maiusc+D**. Scegli strumento, colore e spessore. Usa Chiudi o premi di nuovo la scorciatoia per terminare. Esc resta alla presentazione. Per usare la tastiera, apri Controlli di disegno nel menu di OK Filow nell’area di notifica. Seleziona prima **Mantieni i tratti** per lasciarli visibili. Puoi cambiare la scorciatoia accanto a quella dell’occhio di OK Filow. L’impostazione di cattura dell’overlay controlla anche la visibilità dei tratti nella condivisione dello schermo intero.
 
 Per pronunciare la richiesta, scegli **Parla o scrivi** sulla lavagna preparata quando la finestra della lezione è pronta. Scegli il pulsante per parlare, di’ «Apri Cloud Lab» e invia le parole registrate. Controlla la bozza sulla lavagna prima di approvare. Se il microfono non è disponibile, puoi scrivere direttamente sulla lavagna.
 

@@ -95,7 +95,7 @@ Run each printed packet dispatch with its assigned provider. The desktop CLI app
 
 Use scoped helpers for tasks that benefit from an independent benchmark, a primary-source check or a review of affected callers. Incorporate reusable checks into the three commands. For a Windows packaged report replay, run the About and Save command in [the release checklist](RELEASE-CHECKLIST.md) against the candidate package and include its result.json in the replay evidence. Pin and review external dependencies, and record the revision, safety assessment and successful invocation from a clean clone before enabling them. Put larger ideas in the backlog for a separate decision.
 
-For X-22, record a whole-display share, physical mixed-scale display test and two-processor drawing timing before marking their requirements Done. [Screen annotation ticket](PLAN.md#x-22-draw-on-the-screen-for-the-audience-and-for-filow)
+For X-22, verify R-203 by operating the drawing controls from the tray with the keyboard in each shipped language. Record a whole-display share, physical mixed-scale display test and two-processor drawing timing before marking their requirements Done. [Screen annotation ticket](PLAN.md#x-22-draw-on-the-screen-for-the-audience-and-for-filow)
 
 ## Factory rule status
 

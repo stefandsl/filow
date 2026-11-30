@@ -93,45 +93,52 @@ function finish(commit) {
 canvas.onpointerup = e => { if (pointer === e.pointerId) { sample(e); finish(true); } };
 canvas.onlostpointercapture = e => { if (pointer === e.pointerId) finish(false); };
 
-function button(key, action) {
+function button(key, action, parent = nav) {
   const b = document.createElement("button");
-  b.textContent = labels[key]; b.onclick = action; nav.append(b);
+  b.type = "button";
+  b.textContent = labels[key];
+  b.onpointerdown = e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    e.preventDefault();
+    action(e);
+  };
+  parent.append(b);
   commands.set(key, action);
   return b;
 }
-function select(keys, name, change) {
-  const s = document.createElement("select");
-  s.setAttribute("aria-label", labels[name]);
+function choices(keys, name, change) {
+  const group = document.createElement("div");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", labels[name]);
   for (const key of keys) {
-    s.add(new Option(labels[key], key));
-    commands.set(key, () => { s.value = key; change(key); });
+    const b = button(key, () => {
+      change(key);
+      for (const item of group.children) item.setAttribute("aria-pressed", String(item === b));
+    }, group);
+    b.setAttribute("aria-pressed", String(key === keys[0]));
   }
-  s.onchange = () => change(s.value);
-  nav.append(s);
-  return s;
+  nav.append(group);
 }
 function place(x,y) {
   bar.style.left = Math.max(0, Math.min(innerWidth-bar.offsetWidth, x)) + "px";
   bar.style.top = Math.max(0, Math.min(innerHeight-bar.offsetHeight, y)) + "px";
 }
 function toolbar(keep) {
-  const move = button("move", () => {});
-  move.className = "move"; move.textContent = "✥"; move.setAttribute("aria-label", labels.move); move.title = labels.move;
   let offset;
-  move.onpointerdown = e => { move.setPointerCapture(e.pointerId); offset = [e.clientX-bar.offsetLeft, e.clientY-bar.offsetTop]; };
+  const move = button("move", e => {
+    move.setPointerCapture(e.pointerId);
+    offset = [e.clientX-bar.offsetLeft, e.clientY-bar.offsetTop];
+  });
+  move.className = "move"; move.textContent = "✥"; move.setAttribute("aria-label", labels.move); move.title = labels.move;
   move.onpointermove = e => { if (offset) place(e.clientX-offset[0], e.clientY-offset[1]); };
   move.onlostpointercapture = () => { offset = null; };
-  const directions = { ArrowLeft: ["←",-16,0], ArrowRight: ["→",16,0], ArrowUp: ["↑",0,-16], ArrowDown: ["↓",0,16] };
-  for (const [key, dx, dy] of Object.values(directions)) {
+  const directions = [["←",-16,0], ["→",16,0], ["↑",0,-16], ["↓",0,16]];
+  for (const [key, dx, dy] of directions) {
     commands.set(key, () => place(bar.offsetLeft+dx, bar.offsetTop+dy));
   }
-  move.onkeydown = e => {
-    const direction = directions[e.key];
-    if (direction) { e.preventDefault(); commands.get(direction[0])(); }
-  };
-  select(["pen","marker","arrow","rect","laser","eraser"], "tool", key => { finish(true); tool = key; });
-  select(Object.keys(palette), "colour", key => { colour = key; });
-  select(["thin","medium","wide"], "width", key => { width = { thin: 3, medium: 6, wide: 10 }[key]; });
+  choices(["pen","marker","arrow","rect","laser","eraser"], "tool", key => { finish(true); tool = key; });
+  choices(Object.keys(palette), "colour", key => { colour = key; });
+  choices(["thin","medium","wide"], "width", key => { width = { thin: 3, medium: 6, wide: 10 }[key]; });
   button("undo", () => { model.undo(); dirty = true; schedule(); });
   button("clear", () => window.ink.control("clear"));
   keepButton = button("keep", () => window.ink.control("keep", keepButton.getAttribute("aria-pressed") !== "true"));
@@ -147,7 +154,7 @@ window.ink.listen((event, value) => {
       surface.getContext("2d").setTransform(...v.transform);
     }
     toolbar(value.keep);
-    bar.title = labels.exitHint;
+    document.querySelector("#exit-hint").textContent = labels.exitHint;
     warning.textContent = labels.hidden; warning.hidden = !value.hidden;
     nav.setAttribute("aria-label", labels.draw);
     window.ink.control("mounted");

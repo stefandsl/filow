@@ -18,6 +18,11 @@ describe("OK Filow tray menu", () => {
     expect(quit).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])("offers drawing only while the helper is enabled (%s)", enabled => {
+    const items = trayTemplate({ ...base, cfg: { ...base.cfg, enabled }, quit() {} });
+    expect(items.find(item => item.label === "ink.draw")).toMatchObject({ enabled });
+  });
+
   it("keeps the existing entries and the phone count first", () => {
     const items = trayTemplate({ ...base, phones: 2, quit() {} });
     expect(items.map((i) => i.label ?? i.type)).toEqual(["okfPhoneWaiting", "okfOpen", "ink.draw", "okfShowAlways", "okfEnabled", "separator", "quit"]);

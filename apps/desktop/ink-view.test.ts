@@ -26,10 +26,16 @@ it("captures pen and shape previews independently of committed ink", async () =>
   };
   try {
     await import("./ink/view.mjs");
-    deliver("init", { display:{id:2,bounds:{x:-800,y:-80,width:800,height:640}}, labels:{exitHint:"Use Close"}, keep:false });
+    deliver("init", { display:{id:2,bounds:{x:-800,y:-80,width:800,height:640}}, labels:{exitHint:"Use Close", rect:"Rectangle"}, keep:false });
     deliver("active", true);
     expect(document.querySelector("aside")?.getAttribute("role")).toBe("status");
-    expect(document.querySelector("section")?.title).toBe("Use Close");
+    expect(document.querySelector("#exit-hint")?.textContent).toBe("Use Close");
+    const nav = document.querySelector("nav")!;
+    expect(nav.querySelectorAll("*:not(button):not(div[role=group])")).toHaveLength(0);
+    expect(nav.querySelector("[aria-haspopup], [popovertarget], [contenteditable]")).toBeNull();
+    const buttons = Array.from(nav.querySelectorAll("button"));
+    expect(buttons).toHaveLength(19);
+    expect(buttons.every(button => typeof button.onpointerdown === "function")).toBe(true);
     expect([base.width, base.height, canvas.width, canvas.height]).toEqual([1000,800,1000,800]);
     expect(saved.setTransform).toHaveBeenCalledWith(1.25,0,0,1.25,1000,100);
     pointer("pointerdown", 10, 20);
@@ -38,7 +44,9 @@ it("captures pen and shape previews independently of committed ink", async () =>
     expect(canvas.setPointerCapture).toHaveBeenCalledWith(7);
     expect(saved.moveTo).toHaveBeenCalledWith(-790,-60);
     expect(saved.lineTo).toHaveBeenCalledWith(-740,40);
-    deliver("command","rect");
+    const rectangle = buttons.find(button => button.textContent === "Rectangle")!;
+    rectangle.onpointerdown!.call(rectangle, Object.assign(new MouseEvent("pointerdown"), { isPrimary: true }) as PointerEvent);
+    expect(rectangle.getAttribute("aria-pressed")).toBe("true");
     pointer("pointerdown", 40, 30);
     pointer("pointermove", 90, 60);
     render(10);
