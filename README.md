@@ -768,8 +768,8 @@ every send shows "Going outside" while it lasts ([docs/okfilow/OUTBOUND.md](docs
 It speaks with a natural voice that runs on this PC, with the system voice as the fallback
 ([docs/okfilow/VOICE.md](docs/okfilow/VOICE.md)). Speech works in English, Italian, Russian, Romanian
 and Japanese ([docs/stt/LANGUAGES.md](docs/stt/LANGUAGES.md)).
-The first sentence is sent to the voice immediately; sentences that arrive while it plays are grouped
-for smoother continuation. Stop, Resume and the highlighted sentence keep their positions.
+The local voice can start at the first clause of a streamed answer. The online voice reads the completed answer in one recording.
+After startup, an idle OK Filow preloads the installed question recognizer and then the selected local voice. Stop, Resume and the highlighted sentence keep their positions.
 In the natural voice settings, Automatic chooses a speaker for the answer's language, using
 one owner's blind listening preferences. Japanese keeps its previous speaker and speaks at speed 1.0.
 You can still choose any of the ten speakers; an existing explicit choice is preserved.

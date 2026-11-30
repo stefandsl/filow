@@ -2,6 +2,8 @@
 // sentence where the voice can tell, nothing is repeated, nothing is skipped.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OkFilowBridge, OkFilowStatus, OkFilowTtsChunk, OkFilowTtsReply } from "./bridge";
+import { createProgressiveSpeech } from "./progressive";
+import { createAnswerTurn } from "./turn";
 import { createSpeaker, sentencesWithin, webAudioPlayer, type ChunkPlayer } from "./voice";
 
 const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
@@ -49,7 +51,7 @@ function recordingPlayer() {
   return p satisfies ChunkPlayer;
 }
 
-function setup(voice: OkFilowStatus["voice"], cloudAudio?: (text: string) => Promise<Blob | "system" | null>) {
+function setup(voice: OkFilowStatus["voice"], cloudAudio?: (text: string) => Promise<Blob | "system" | null>, onSentence?: (index: number) => void) {
   const listeners = new Set<(c: OkFilowTtsChunk) => void>();
   const replies: Array<(r: OkFilowTtsReply) => void> = [];
   const players: Array<ReturnType<typeof recordingPlayer>> = [];
@@ -68,6 +70,7 @@ function setup(voice: OkFilowStatus["voice"], cloudAudio?: (text: string) => Pro
     isCurrent: (id) => id === state.turn,
     uiLang: () => "en",
     cloudAudio,
+    onSentence,
     player: () => { const p = recordingPlayer(); players.push(p); return p; },
   });
   const chunk = (c: Partial<OkFilowTtsChunk>) => { for (const fn of [...listeners]) fn({ id: 1, seq: 0, last: false, samples: new Float32Array(44100), sampleRate: 44100, pause: 0, ...c }); };
@@ -75,6 +78,35 @@ function setup(voice: OkFilowStatus["voice"], cloudAudio?: (text: string) => Pro
 }
 
 describe("pausing this PC's voice", () => {
+  it("resumes the second half of a streamed sentence at the original bubble index", async () => {
+    const synth = fakeSynth();
+    const turn = createAnswerTurn();
+    turn.begin(1, "q");
+    const indices: number[] = [];
+    let base = 0;
+    const { speaker } = setup("system", undefined, index => indices.push(base + index));
+    const queue = createProgressiveSpeech({
+      isCurrent: () => true, unpaused: () => turn.unpaused(1),
+      speak: (text, at) => { base = at; return speaker.speak(text, 1); },
+    });
+    queue.update("Open the settings menu,");
+    await tick();
+    expect(indices).toEqual([0]);
+    turn.pause();
+    speaker.pause();
+    const done = queue.finish("Open the settings menu, then choose Display. Confirm.");
+    await synth.endSentence();
+    expect(queue.where(speaker.left())).toEqual({ heard: 0, left: "then choose Display. Confirm." });
+    turn.resume();
+    speaker.resume();
+    await tick();
+    expect(indices).toEqual([0, 0]);
+    await synth.endSentence();
+    expect(indices).toEqual([0, 0, 1]);
+    await synth.endSentence();
+    await done;
+  });
+
   it("speaks one sentence at a time", async () => {
     const v = fakeSynth();
     const s = setup("system");

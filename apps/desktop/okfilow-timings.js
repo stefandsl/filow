@@ -64,6 +64,9 @@ function timingsLine(payload, own = {}) {
     const v = num(marks[name]);
     if (v !== null && v >= 0) counts.push(`${name} ${Math.round(v)}`);
   }
+  const token = num(marks.firstToken);
+  const piece = num(marks.firstPiece);
+  if (token !== null && piece !== null && piece >= token) counts.push(`firstByteToVoicePieceMs ${Math.round(piece - token)}`);
   if (p.kind !== "warm" && num(marks.voice) === null && VOICE_SKIPS.includes(p.voiceSkip)) counts.push(`voiceSkip ${p.voiceSkip}`);
   const kind = KINDS.includes(p.kind) ? p.kind : "typed";
   const end = ENDS.includes(p.end) ? p.end : "error";

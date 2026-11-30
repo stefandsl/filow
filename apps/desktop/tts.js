@@ -407,7 +407,7 @@ function wavBytes(samples, sampleRate) {
  * OK Filow's windows (okfilow.js ourSender); every channel refuses any other sender. `qaDir` (test
  * builds only) gets a WAV and a JSON line per spoken answer.
  */
-function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOffline = () => false, qaDir = "", hardware, session, download, model = MODEL, onChange = () => {}, downloads = require("./model-files").createDownloads() }) {
+function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOffline = () => false, qaDir = "", hardware, session, download, recognizerLoading = () => false, model = MODEL, onChange = () => {}, downloads = require("./model-files").createDownloads() }) {
   const stt = require("./stt");
   const fetchModel = download || ((onStatus, signal) => stt.ensureModel(userData, onStatus, model, { signal, retryIntegrity: true }));
   const tts = session || new TtsSession(userData, logLine, { model });
@@ -507,6 +507,9 @@ function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOff
 
   /** Loads the model ahead of the answer (the panel calls it when a question starts). */
   handle("okfilow:tts:warm", () => {
+    // An opening shortcut may join the idle recognizer load. Listening and thinking
+    // retry the voice warm-up, so the two model loads need not compete on that key press.
+    if (recognizerLoading()) return false;
     if (profile.mode !== "natural" || !installed()) return false;
     clearTimeout(tts.idle);
     tts.idle = setTimeout(() => tts.stopWorker(), tts.idleMs);

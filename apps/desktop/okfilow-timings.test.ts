@@ -36,6 +36,13 @@ describe("okfilow timings line (the speed baseline's panel marks in startup.log)
     expect(timingsLine({ ...payload, voiceSkip: "private text" })).not.toContain("private text");
   });
 
+  it("logs elapsed time from the first byte to the first voice handoff in the numeric timing grammar", async () => {
+    const { parseTimings } = await import("../../tools/eval/latency-lib.mjs");
+    const line = timingsLine({ kind: "typed", run: 5, end: "done", marks: { asked: 100, firstToken: 400, firstPiece: 525 } });
+    expect(parseTimings(line)?.counts.firstByteToVoicePieceMs).toBe(125);
+    expect(timingsLine({ kind: "typed", marks: { asked: 100, firstToken: 400 } })).not.toContain("firstByteToVoicePieceMs");
+  });
+
   it("writes nothing without a time to measure from", () => {
     expect(timingsLine({ run: 1, kind: "typed", end: "done", marks: { fetchStart: 5 } })).toBe("");
     expect(timingsLine(null as unknown as Payload)).toBe("");

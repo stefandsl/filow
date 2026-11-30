@@ -1807,17 +1807,25 @@ function createOkFilow(deps) {
 
   // Speech-to-text on this PC: its own sherpa session, so it never steals the presenter's.
   ipcMain.handle("okfilow:stt:status", guard(() => ({ ready: sttLocal.modelReady(userData) })));
+  function questionSession() {
+    return stt ??= new sttLocal.SttSession(userData, logLine, { task: () => (purpose === "dictate" ? "dictation" : "questions") });
+  }
+  ipcMain.handle("okfilow:stt:warm", guard(async () => {
+    if (!cfg().enabled || mode !== "idle" || held || deps.takeRunning?.() || !sttLocal.modelReady(userData)) return false;
+    await questionSession().start("auto");
+    return true;
+  }));
   ipcMain.handle("okfilow:stt:start", async (event, language, fromPanelButton) => {
     if (!ourSender(event)) throw new Error("Denied");
     // First use on a clean PC: start the download instead of only refusing.
     if (!sttLocal.modelReady(userData)) { deps.sttDownload?.(); throw new Error(menuText("okfNoStt")); }
     // the model the user chose (Settings > Advanced) for dictation or for OK Filow's questions, whichever is listening
-    if (!stt) stt = new sttLocal.SttSession(userData, logLine, { task: () => (purpose === "dictate" ? "dictation" : "questions") });
+    const session = questionSession();
     const wc = event.sender;
     panelQuestion = fromPanelButton === true && panel?.webContents === wc && panel.isVisible();
-    stt.onResult = (r) => !wc.isDestroyed() && wc.send("okfilow:stt:result", { partial: r.partial, committed: r.committed });
-    stt.onError = (m) => !wc.isDestroyed() && wc.send("okfilow:stt:result", { partial: "", committed: "", error: m });
-    return stt.start(typeof language === "string" ? language : "auto");
+    session.onResult = (r) => !wc.isDestroyed() && wc.send("okfilow:stt:result", { partial: r.partial, committed: r.committed });
+    session.onError = (m) => !wc.isDestroyed() && wc.send("okfilow:stt:result", { partial: "", committed: "", error: m });
+    return session.start(typeof language === "string" ? language : "auto");
   });
   ipcMain.on("okfilow:stt:feed", (e, samples) => {
     if (!ourSender(e)) return;
@@ -1837,6 +1845,7 @@ function createOkFilow(deps) {
   // changes which voice speaks by default, so the windows get the new config.
   tts = require("./tts").wireTts({
     ipcMain, ours: ourSender, userData, logLine, isOffline,
+    recognizerLoading: () => Boolean(stt?.loading),
     qaDir: QA_ALLOWED ? process.env.FILOW_OKF_QA_TTS_DIR || "" : "",
     onChange: () => { sendPanel("okfilow:config", status()); sendOverlays("okfilow:config", status()); },
     // main.js's registry of downloads in flight: Stop works from Filow Settings too (model-files.js)

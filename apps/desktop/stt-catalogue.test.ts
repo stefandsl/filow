@@ -30,6 +30,23 @@ const strong = { ramGb: 16, cores: 8 };
 const weak = { ramGb: 4, cores: 4 };
 
 describe("speech model catalogue", () => {
+  it("joins an in-flight load when a question needs the same model", async () => {
+    const dir = userDataWith("warm-question", ["nemotron"]);
+    const session = new stt.SttSession(dir, undefined, { use: "questions" });
+    const messages: unknown[] = [];
+    session.worker = { postMessage: (message: unknown) => messages.push(message) };
+    session.modelKey = "nemotron";
+    let ready!: () => void;
+    session.loading = new Promise<void>(resolve => { ready = resolve; });
+    const start = session.start("en");
+    await Promise.resolve();
+    expect(messages).toEqual([]);
+    session.ready = true;
+    ready();
+    expect(await start).toMatchObject({ model: "nemotron", loadMs: 0 });
+    expect(messages).toEqual([{ type: "language", language: "en" }]);
+  });
+
   it("pins every entry to the sherpa-onnx release page with a SHA-256 and a size", () => {
     for (const spec of Object.values(CATALOGUE) as any[]) {
       expect(spec.url, spec.key).toMatch(/^https:\/\/github\.com\/k2-fsa\/sherpa-onnx\/releases\/download\/asr-models\//);

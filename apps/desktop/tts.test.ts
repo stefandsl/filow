@@ -535,6 +535,19 @@ describe("okfilow:tts channels", () => {
     expect(srv.requests).toBe(0);
   });
 
+  it("defers a shortcut voice warm-up while the recognizer is loading", async () => {
+    let loading = true;
+    const { bus, workers, userData, api } = wire("recognizer-loading", { recognizerLoading: () => loading });
+    install(userData);
+    const panel = sender();
+    expect(await bus.invoke("okfilow:tts:warm", panel)).toBe(false);
+    expect(workers).toHaveLength(0);
+    loading = false;
+    expect(await bus.invoke("okfilow:tts:warm", panel)).toBe(true);
+    expect(workers).toHaveLength(1);
+    api.dispose();
+  });
+
   it("says the voice is not installed instead of speaking, and never downloads on its own", async () => {
     const { bus, workers } = wire("not-installed");
     const panel = sender();

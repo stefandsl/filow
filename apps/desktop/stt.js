@@ -510,6 +510,7 @@ class SttSession {
     this.hardware = opts.hardware;
     this.worker = null;
     this.modelKey = null;
+    this.loading = null;
     this.ready = false;
     this.stopping = null;
     this.onResult = () => {};
@@ -536,6 +537,9 @@ class SttSession {
     if (!pick.model) throw new Error(lang === "auto" ? "model not downloaded" : `no speech model for ${LANGUAGE_NAMES[lang]} is downloaded`);
     const spec = CATALOGUE[pick.model];
     const info = { model: pick.model, streaming: pick.streaming, notes: pick.notes, language: lang };
+    // A shortcut arriving during the idle load joins that worker, even if the stream
+    // language differs. A different model takes the normal replacement path immediately.
+    if (this.modelKey === pick.model && this.loading) await this.loading;
     if (this.worker && this.ready && this.modelKey === pick.model) {
       this.worker.postMessage({ type: "language", language: lang });
       return { loadMs: 0, ...info };
@@ -547,7 +551,7 @@ class SttSession {
     this.worker = worker;
     this.modelKey = pick.model;
     const threads = this.threads();
-    return new Promise((resolve, reject) => {
+    const loading = new Promise((resolve, reject) => {
       worker.on("message", (m) => {
         if (this.worker !== worker) return;
         if (m.type === "ready") {
@@ -592,6 +596,9 @@ class SttSession {
         language: lang,
       });
     });
+    this.loading = loading;
+    try { return await loading; }
+    finally { if (this.loading === loading) this.loading = null; }
   }
 
   feed(samples) {

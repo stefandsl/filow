@@ -1,6 +1,22 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
-import { createPanelWarmup, idleForWarmup } from "./panel-warmup";
+import { createPanelWarmup, idleForWarmup, warmQuestionVoice } from "./panel-warmup";
+
+it.each(["natural", "system", "cloud", "off", "disabled", "missing", "interrupted"])("preloads the installed question model before the %s voice", async scenario => {
+  const calls: string[] = [];
+  const controller = new AbortController();
+  const bridge = {
+    status: async () => ({ ...idle, enabled: scenario !== "disabled", voice: ["disabled", "missing", "interrupted"].includes(scenario) ? "natural" : scenario }),
+    stt: { warm: async () => {
+      calls.push("stt");
+      if (scenario === "interrupted") controller.abort();
+      return scenario !== "missing";
+    } },
+    tts: { warm: async () => { calls.push("natural"); return true; } },
+  } as unknown as Parameters<typeof warmQuestionVoice>[0];
+  await warmQuestionVoice(bridge, controller.signal, () => { calls.push("system"); });
+  expect(calls).toEqual(scenario === "disabled" ? [] : ["natural", "system"].includes(scenario) ? ["stt", scenario] : ["stt"]);
+});
 
 afterEach(() => { vi.useRealTimers(); });
 const idle = { enabled: true, mode: "idle", provider: "local", offline: false } as const;

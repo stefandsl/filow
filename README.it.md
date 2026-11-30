@@ -777,8 +777,8 @@ dove, e ogni invio mostra "Esce dal PC" finché dura ([docs/okfilow/OUTBOUND.md]
 Parla con una voce naturale che gira su questo PC, con la voce di sistema come riserva
 ([docs/okfilow/VOICE.md](docs/okfilow/VOICE.md)). Il parlato funziona in inglese, italiano, russo,
 rumeno e giapponese ([docs/stt/LANGUAGES.md](docs/stt/LANGUAGES.md)).
-La prima frase viene inviata subito alla voce; quelle che arrivano mentre viene letta sono raggruppate
-per una continuazione più fluida. Stop, Riprendi e la frase evidenziata mantengono la loro posizione.
+La voce locale può iniziare dalla prima proposizione mentre arriva la risposta. La voce online legge la risposta completa in un’unica registrazione.
+Dopo l’avvio, quando è inattivo, OK Filow precarica il riconoscitore installato per le domande e poi la voce locale selezionata. Stop, Riprendi e la frase evidenziata mantengono la loro posizione.
 Nelle impostazioni della voce naturale, Automatico sceglie una voce per la lingua della risposta,
 seguendo le preferenze di un solo ascoltatore in un confronto alla cieca. Il giapponese mantiene la voce precedente e parla a velocità 1,0.
 Puoi comunque scegliere una delle dieci voci; una scelta esplicita già salvata viene mantenuta.

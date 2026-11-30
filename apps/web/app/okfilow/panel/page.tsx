@@ -4,7 +4,7 @@ import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mi
 // screenshots -> /api/buddy/ask streamed -> voice + pointing). Lives in a hidden desktop window.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLang } from "@filow/ui";
-import { createPanelWarmup, idleForWarmup } from "@/lib/buddy/panel-warmup";
+import { createPanelWarmup, idleForWarmup, warmQuestionVoice } from "@/lib/buddy/panel-warmup";
 import { createWakeCapture } from "@/lib/buddy/wake";
 import { floatMicNode, openSelectedMic } from "@filow/stt";
 import { abandonedNote, createHoldRelease, emptyRecordingNote, micNoteText, openMicrophone, type MicOpening } from "@/lib/buddy/micOpen";
@@ -265,21 +265,25 @@ export default function OkFilowPanel() {
   useEffect(() => {
     if (!appStarted || !bridge || !status?.enabled || mode !== "idle" || localScreen === null || sttReady === null) return;
     return warmup.current.schedule(async (signal, claim) => {
-      try {
-        const s = await bridge.status();
-        const headers = await engineHeadersRef.current();
-        if (starting.current || stopping.current || audio.current || !idleForWarmup(s) || !claim()) return;
-        const warmStart = Date.now();
-        const result = await fetch("/api/buddy/warm", {
-          method: "POST", signal,
-          headers: { "Content-Type": "application/json", ...headers },
-          body: JSON.stringify({ setup: getSetupPreference(), language: langRef.current, sees: askSees(s.seeScreen),
-            displayCount: s.displayCount, onBattery: s.onBattery }),
-        });
-        const outcome = result.ok ? await result.json() : null;
-        const end = outcome?.ok ? "done" : outcome?.skipped ? "dismissed" : "error";
-        bridge.timings?.({ run: "-", kind: "warm", end, marks: { warmStart, warmEnd: Date.now() } });
-      } catch { /* A cancelled or unavailable warm-up leaves the question to load its model. */ }
+      const s = await bridge.status().catch(() => null);
+      if (!s || starting.current || stopping.current || audio.current || !s.enabled || s.takeRunning || s.mode !== "idle" || !claim()) return;
+      if (idleForWarmup(s)) {
+        try {
+          const headers = await engineHeadersRef.current();
+          if (signal.aborted) return;
+          const warmStart = Date.now();
+          const result = await fetch("/api/buddy/warm", {
+            method: "POST", signal,
+            headers: { "Content-Type": "application/json", ...headers },
+            body: JSON.stringify({ setup: getSetupPreference(), language: langRef.current, sees: askSees(s.seeScreen),
+              displayCount: s.displayCount, onBattery: s.onBattery }),
+          });
+          const outcome = result.ok ? await result.json() : null;
+          const end = outcome?.ok ? "done" : outcome?.skipped ? "dismissed" : "error";
+          bridge.timings?.({ run: "-", kind: "warm", end, marks: { warmStart, warmEnd: Date.now() } });
+        } catch { /* A cancelled or unavailable warm-up leaves the question to load its model. */ }
+      }
+      if (sttReady) await warmQuestionVoice(bridge, signal, () => window.speechSynthesis?.getVoices()).catch(() => {});
     });
   }, [appStarted, bridge, status?.enabled, status?.seeScreen, status?.provider, status?.offline, mode, localScreen, sttReady]);
 
@@ -418,6 +422,7 @@ export default function OkFilowPanel() {
     // The marks of that sentence start drawing now (HeyClicky: a line's drawing starts with its audio).
     onSentence: (index) => {
       const n = spokenBase.current + index;
+      if (answerCtx.current?.spoken === n) return;
       okFilowBridge()?.spoken?.(n);
       if (answerCtx.current) answerCtx.current.spoken = n;
       const g = answerCtx.current?.gate;
@@ -682,13 +687,16 @@ export default function OkFilowPanel() {
     // place among the bubble's sentences (the pill keeps that one in view), none started during a pause.
     // A phone's question is never read aloud, whatever "Read typed answers aloud" says (askPlan).
     const voiced = plan.voiced;
+    const wholeAnswer = voiceRoute(statusRef.current) === "cloud" && voiced;
     const voice = createProgressiveSpeech({
       isCurrent: () => run.current === id && !abort.signal.aborted,
       unpaused: () => turn.current.unpaused(id),
       said: resume?.said,
+      wholeAnswer,
       speak: async (sentence, base) => {
         markSentence(tm, voiced, Boolean(opts.phone));
         if (!voiced) return;
+        markTime(tm, "firstPiece");
         setMode("speaking");
         await speak(sentence, id, answerLang, base);
       },
@@ -1102,12 +1110,15 @@ export default function OkFilowPanel() {
         : Promise.resolve();
       setMode("speaking");
       // The sentences not said while the text arrived (the queue says each one once).
-      await Promise.all([voice.finish(text), grounding]);
+      if (wholeAnswer) {
+        await grounding;
+        await voice.finish(speakMissing ? bubbleText : text);
+      } else await Promise.all([voice.finish(text), grounding]);
       if (run.current === id && answerCtx.current?.gate) {
         answerCtx.current.gate.spoken = Infinity;
         releaseMarks();
       }
-      if (speakMissing && run.current === id && !abort.signal.aborted) await voice.finish(bubbleText);
+      if (!wholeAnswer && speakMissing && run.current === id && !abort.signal.aborted) await voice.finish(bubbleText);
       const ctx = answerCtx.current;
       if (run.current === id && ctx?.id === id && ctx.voiceNotice) {
         b.text(bubbleText + "\n\n" + ctx.voiceNotice);
