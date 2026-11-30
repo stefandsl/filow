@@ -51,3 +51,9 @@ export function localTargetPrompt(req: { question: string; screens: BuddyScreen[
     || req.screens.length !== 1 || req.screens[0].index !== 1) return null;
   return { system: compactTargetSystem(lang), question: withScreenNote(req.question, true) + sentenceThenPoint(lang) };
 }
+
+/** Model-only, single-screen location requests measured with the local picture benchmark. */
+export function pictureLocatorQuestion(question: string): string {
+  return withScreenNote(question, true, "en")
+    + "\nIf the named item is visible, give one short sentence then [POINT:x,y:label:screen1] at its center on the 0 to 1000 grid.";
+}

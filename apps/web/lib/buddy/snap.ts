@@ -10,7 +10,7 @@ import { nameScore, type ScreenElement } from "./ground";
 
 /** A named thing on screen in global DIP pixels (what the overlays draw in). */
 export type ElementRect = { name: string; screen: number; left: number; top: number; right: number; bottom: number; type?: string };
-export type PlainRect = { left: number; top: number; right: number; bottom: number };
+export type PlainRect = { left: number; top: number; right: number; bottom: number; estimated?: true };
 
 /** Grid (0-1000 per display) to the display's pixels, without rounding: the helper gives 0.1 grid steps. */
 export function elementRects(elements: ScreenElement[], displays: Array<{ index: number; bounds: DisplayRect }>): ElementRect[] {

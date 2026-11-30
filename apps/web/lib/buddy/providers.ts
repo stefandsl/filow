@@ -28,7 +28,7 @@ import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
 export { LOCAL_CONTEXT } from "./local-runner";
 import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
-import { isSmallScreenHelper, localTargetPrompt } from "./local-target-prompt";
+import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion } from "./local-target-prompt";
 import { memoryBlock } from "./memory";
 
 export type BuddyProviderId = "local" | "cloud" | "freellm";
@@ -360,10 +360,16 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const targetPrompt = !shape && !isPointOnly(req.question) && !isPhoneQuestionForModel(req.question)
     ? localTargetPrompt(req, model, pictures) : null;
   const history = trimHistory(req.history ?? []).map((t) => ({ role: t.role, content: t.text }));
-  const text = shape ? req.question : targetPrompt?.question ?? withScreenNote(req.question, pictures, req.language);
+
   const images = pictures ? req.images.map(base64Of) : [];
   const base = chosen.at?.base ?? OLLAMA_URL();
   const memory = memoryBlock(req.memory);
+  const locator = !shape && !targetPrompt && !req.knownTarget && !chosen.at?.server && isLoopback(new URL(base).hostname)
+    && isSmallScreenHelper(model) && req.language === "en" && images.length === 1 && req.screens.length === 1
+    && req.screens[0].index === 1 && !history.length && !memory && /^where is\b/i.test(req.question)
+    && isSimpleLocatorQuestion(req.question);
+  const text = shape ? req.question : targetPrompt?.question
+    ?? (locator ? pictureLocatorQuestion(req.question) : withScreenNote(req.question, pictures, req.language));
   // The full small-helper prompt stays byte-identical when a question recalls a fact.
   const factsWithQuestion = !!memory && isSmallScreenHelper(model) && !shape && !targetPrompt;
   const question = factsWithQuestion ? `${memory.trimStart()}\n\n${text}` : text;

@@ -798,6 +798,8 @@ Avvicina il mouse al fumetto di OK Filow per fermare sia il fumetto sia il punta
 
 I segni sullo schermo seguono le frasi pronunciate e mantengono le posizioni precedenti mentre la risposta cresce. Il puntatore e la sua etichetta si muovono insieme nello spazio libero; se il percorso è occupato, il puntatore viene nascosto per non coprire il testo rilevato. Il fumetto cresce gradualmente (senza animare le dimensioni quando è attiva la riduzione del movimento). La vista 3D usa punti sulle superfici e linee distanziate, con etichette leggibili in entrambi i temi; i margini vuoti lasciano passare i clic.
 
+Quando una risposta locale indica un riquadro stimato e Windows non trova il controllo corrispondente, il puntatore mira al centro del riquadro.
+
 Quando fai una domanda su una tabella visibile, l’assistente schermo sul dispositivo può leggere fino a 60 celle visibili in ordine di riga insieme alla schermata.
 
 Il puntatore raggiunge un riquadro con etichetta sul bersaglio. Con il movimento ridotto appare subito. La risposta si dispone accanto al bersaglio e segnala se Filow non riesce a trovarlo. Le linee del modello usano corsie più ampie e preferiscono punti interni alla superficie visibile di ogni parte. Nel tema chiaro il modello ha uno sfondo grigio-azzurro, bordi del rivestimento più definiti e un'ombra compatta.

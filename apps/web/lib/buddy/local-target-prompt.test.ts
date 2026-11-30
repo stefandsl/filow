@@ -95,3 +95,15 @@ it.each([
   "Pay now ボタンはどこですか？", "Customer name 欄を見せてください。", "Save draft ボタンは何のためのものですか？",
 ])("recognizes a question about one named control: %s", q => expect(isSimpleLocatorQuestion(q)).toBe(true));
 it.each(["Show me how to export", "Where is Export and what does it do?", "Explain this chart", "Where is Export?\nThen explain it.", "What is on my screen?", "Cosa vedi?"])("keeps broader questions out: %s", q => expect(isSimpleLocatorQuestion(q)).toBe(false));
+
+it("requests one centered point for an English picture-only locator", async () => {
+  const question = "Where is the Archive button?";
+  const body = await request("local", { question, knownTarget: false });
+  expect(body.messages[1].content).toBe(withScreenNote(question, true, "en")
+    + "\nIf the named item is visible, give one short sentence then [POINT:x,y:label:screen1] at its center on the 0 to 1000 grid.");
+});
+
+it.each(["Explain this menu.", "Where is the Archive button and what does it do?"])("preserves the general answer request for %s", async question => {
+  const body = await request("local", { question, knownTarget: false });
+  expect(body.messages[1].content).toBe(withScreenNote(question, true, "en"));
+});
