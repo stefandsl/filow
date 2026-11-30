@@ -85,10 +85,11 @@ export type OkFilowStatus = {
   seeScreen?: "auto" | "on" | "off";
   /** Recipients whose yes for questions was given to the notice that said no screenshot is sent (lib/buddy/sees.ts). */
   askWordsOnly?: string[];
-  /** The eye's shortcut and the one for Pause/Resume (lib/buddy/pill.ts), the choices, and whether Windows accepted them. Missing on older builds. */
+  /** Screen drawing shortcut, available choices and registration state. */
   inkKey?: string;
   inkKeys?: string[];
   inkKeyState?: "ok" | "none" | "taken" | "off";
+  /** The eye's shortcut and the one for Pause/Resume (lib/buddy/pill.ts), the choices, and whether Windows accepted them. Missing on older builds. */
   eyeKey?: string;
   pauseKey?: string;
   eyeKeys?: string[];

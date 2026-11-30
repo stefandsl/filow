@@ -514,3 +514,10 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 
 - R592 (2026-11-30, X-22): Preserve existing whiteboard wiring checks when extending the OK Filow controller. Check: run okfilow-whiteboard.test.ts with the additional overlay protection callback exported.
 - R593 (2026-11-30, X-22): Acquire mouse input only after the annotation toolbar mounts. Check: between renderer initialization and mount, verify each display still passes clicks through.
+- R594 (2026-11-30, X-22): Keep mouse-only drawing windows non-focusable throughout their lifetime, including teardown. Check the presenter's foreground HWND before activation, after drawing and after exit, then advance a slide with Right Arrow.
+- R595 (2026-11-30, X-22): Bind drawing exits only to input the app can consume. Check a real Escape with the presenter focused and verify the presenter receives the key while drawing stays active.
+- R596 (2026-11-30, X-22): Retain active and kept ink when a metrics event leaves display bounds and scale unchanged. Check work area, rotation and a real scale change separately.
+- R597 (2026-11-30, X-22): Composite live shape and laser previews independently of committed strokes. Check saved-canvas draw calls during a preview, cancelled capture and laser fade, and time the laser over 200 strokes.
+- R598 (2026-11-30, X-22): Scope the drawing shortcut to the helper's enabled state and report its registration result with the other shortcuts. Check the configured choice, disabled choice and a refused registration.
+- R599 (2026-11-30, X-22): Keep the active transparent drawing surface above an assistant overlay shown later. Check passive assistant visuals and raise each mounted drawing window after showing the overlay.
+- R600 (2026-11-30, X-22): Mark capture visibility feedback as a live status. Check the notice's status role in the mounted drawing toolbar.

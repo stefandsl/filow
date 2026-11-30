@@ -195,6 +195,9 @@ describe("the two shortcuts", () => {
     expect(main).toContain("const globalShortcut = shortcutsFor(electronShortcuts, INPUT_OFF);");
     expect(main).toMatch(/eyeBound = bindKey\(globalShortcut, eyeBound, want\(c\.eyeKey\), \(\) => control\("eye", "key"\), \{ inputOff: INPUT_OFF \}\);/);
     expect(main).toMatch(/pauseBound = bindKey\(globalShortcut, pauseBound, want\(c\.pauseKey\), \(\) => control\(pauseKeyAction\(mode, pill\), "key"\), \{ inputOff: INPUT_OFF \}\);/);
+    expect(main).toContain("inkBound = bindKey(globalShortcut, inkBound, want(c.inkKey)");
+    expect(main).toContain("ink ${inkBound.choice} ${inkBound.state}");
+    expect(main).toMatch(/showWindow\(w, "overlay", true\);[\s\S]*?ink\.raise\(\);\s*startCursor\(\)/);
     // at start, and on every settings change
     expect(main).toMatch(/startHook\(\);\s*bindPillKeys\(\);/);
     expect(main).toMatch(/refreshTray\(\);\s*bindPillKeys\(\);/);

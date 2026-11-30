@@ -1,7 +1,5 @@
 <p align="right"><a href="README.md">English</a> · <strong>Italiano</strong></p>
 
-Seleziona **Disegna sullo schermo** nel menu di OK Filow nell’area di notifica o premi **Ctrl+Alt+Maiusc+D**. Scegli strumento, colore e spessore. Esc restituisce il mouse alla presentazione. Seleziona prima **Mantieni i tratti** per lasciarli visibili. Puoi cambiare la scorciatoia accanto a quella dell’occhio di OK Filow. L’impostazione di cattura dell’overlay controlla anche la visibilità dei tratti nella condivisione dello schermo intero.
-
 Ramo sperimentale: la **parola di attivazione Filow** è disattivata per
 impostazione predefinita. Le Impostazioni offrono l'avviso sui modelli ufficiali
 (35,3 MB), cinque registrazioni da accettare o ripetere, addestramento, prova dal
@@ -755,6 +753,8 @@ soprattutto in modalità locale, dove ogni chiamata al modello è la parte costo
 ripetere il confronto: `docs/gauntlet/BASELINE.md`.
 
 ## OK Filow, l'aiutante sullo schermo
+
+Seleziona **Disegna sullo schermo** nel menu di OK Filow nell’area di notifica o premi **Ctrl+Alt+Maiusc+D**. Scegli strumento, colore e spessore. Usa Chiudi o premi di nuovo la scorciatoia per terminare. Esc resta alla presentazione. Per usare la tastiera, apri Controlli di disegno nel menu di OK Filow nell’area di notifica. Seleziona prima **Mantieni i tratti** per lasciarli visibili. Puoi cambiare la scorciatoia accanto a quella dell’occhio di OK Filow. L’impostazione di cattura dell’overlay controlla anche la visibilità dei tratti nella condivisione dello schermo intero.
 
 Per pronunciare la richiesta, scegli **Parla o scrivi** sulla lavagna preparata quando la finestra della lezione è pronta. Scegli il pulsante per parlare, di’ «Apri Cloud Lab» e invia le parole registrate. Controlla la bozza sulla lavagna prima di approvare. Se il microfono non è disponibile, puoi scrivere direttamente sulla lavagna.
 

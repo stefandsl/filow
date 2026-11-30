@@ -1235,6 +1235,8 @@ export const ro: Dictionary = {
   "menu.ink.medium": "Medie",
   "menu.ink.wide": "Groasă",
   "menu.ink.keep": "Păstrează desenul",
+  "menu.ink.controls": "Comenzi de desen",
+  "menu.ink.exitHint": "Folosește Închide sau comanda rapidă de desen pentru a termina. Esc ajunge la prezentare.",
   "menu.ink.close": "Închide",
   "menu.ink.move": "Mută bara",
   "menu.ink.hidden": "Publicul nu vede desenul. Dezactivează ascunderea suprapunerii din înregistrări în meniul Filow.",

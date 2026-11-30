@@ -1245,6 +1245,8 @@ export const ja: Dictionary = {
   "menu.ink.medium": "標準",
   "menu.ink.wide": "太い",
   "menu.ink.keep": "描画を残す",
+  "menu.ink.controls": "描画コントロール",
+  "menu.ink.exitHint": "描画を終了するには「閉じる」か描画ショートカットを使います。Esc キーはプレゼンテーションに送られます。",
   "menu.ink.close": "閉じる",
   "menu.ink.move": "ツールバーを移動",
   "menu.ink.hidden": "視聴者には描画が見えません。Filow のメニューで録画や画面共有時にオーバーレイを隠す設定を解除してください。",

@@ -279,6 +279,7 @@ function pauseKeyAction(mode, pill) {
 }
 
 /** The shortcut choices (the first is the default): the eye, and Pause/Resume. Three modifiers, so never a talk chord. */
+const INK_KEYS = ["ctrl+alt+shift+d", "ctrl+alt+shift+f6", "none"];
 const EYE_KEYS = ["ctrl+alt+shift+h", "ctrl+alt+shift+f7", "none"];
 const PAUSE_KEYS = ["ctrl+alt+shift+g", "ctrl+alt+shift+f8", "none"];
 const keyChoice = (v, list) => (list.includes(v) ? v : list[0]);
@@ -306,4 +307,4 @@ function bindKey(shortcuts, was, choice, handler, { inputOff = false } = {}) {
   return { choice, accelerator: ok ? acc : null, state: ok ? "ok" : "taken" };
 }
 
-module.exports = { keepsOverlays, MARKS_HOLD_MS, MARKS_UNSPOKEN_MS, marksHold, createMarks, pointsShowMs, BUBBLE, BUBBLE_TEXT_MAX, bubbleText, readingMs, noticeMs, bubbleHold, createBubble, escapePlan, overlayLive, answering, overlayMouse,seeChoice, wordsOnlyList, pillState, pillLive, mayCapture, screenSources, pillAction, pauseKeyAction, EYE_KEYS, PAUSE_KEYS, keyChoice, accelerator, bindKey };
+module.exports = { keepsOverlays, MARKS_HOLD_MS, MARKS_UNSPOKEN_MS, marksHold, createMarks, pointsShowMs, BUBBLE, BUBBLE_TEXT_MAX, bubbleText, readingMs, noticeMs, bubbleHold, createBubble, escapePlan, overlayLive, answering, overlayMouse,seeChoice, wordsOnlyList, pillState, pillLive, mayCapture, screenSources, pillAction, pauseKeyAction, INK_KEYS, EYE_KEYS, PAUSE_KEYS, keyChoice, accelerator, bindKey };

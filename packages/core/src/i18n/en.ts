@@ -1245,6 +1245,8 @@ export const en = {
   "menu.ink.medium": "Medium",
   "menu.ink.wide": "Wide",
   "menu.ink.keep": "Keep ink",
+  "menu.ink.controls": "Drawing controls",
+  "menu.ink.exitHint": "Use Close or the drawing shortcut to finish. Escape goes to your presentation.",
   "menu.ink.close": "Close",
   "menu.ink.move": "Move toolbar",
   "menu.ink.hidden": "Your audience cannot see the ink. Turn off “Hide the overlay from screen recordings and shares” in Filow’s menu.",

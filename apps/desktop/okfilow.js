@@ -19,7 +19,7 @@ const { loadUiohook } = require("./uiohook");
 const { createAgents, agentTask, safeToOpen, pickCli } = require("./okfilow-agents");
 const { createOutboundState, sanitizeConsent, applyConsentChanges, agentRecipient, agentGranted, computerUseRecipient, computerUseGranted } = require("./okfilow-outbound");
 const { readSelection } = require("./okfilow-selection");
-const { createBubble, createMarks, bubbleText, escapePlan, overlayLive, keepsOverlays, pointsShowMs, answering, overlayMouse, seeChoice, wordsOnlyList, pillState, mayCapture, screenSources, pillAction, pauseKeyAction, EYE_KEYS, PAUSE_KEYS, keyChoice, bindKey } = require("./okfilow-stop");
+const { createBubble, createMarks, bubbleText, escapePlan, overlayLive, keepsOverlays, pointsShowMs, answering, overlayMouse, seeChoice, wordsOnlyList, pillState, mayCapture, screenSources, pillAction, pauseKeyAction, EYE_KEYS, PAUSE_KEYS, INK_KEYS, keyChoice, bindKey } = require("./okfilow-stop");
 const { createHitTarget, insideAny, cleanHitReport, localPoint } = require("./okfilow-hit");
 const { cleanShow, showFor } = require("./okfilow-media");
 const { clampBounds, movedBounds, localRect } = require("./okfilow-move");
@@ -42,7 +42,6 @@ function okfilowSender(event, contents, appUrl) {
   return trustedUiSender(event, { pages: contents, appUrl, pathPrefix: "/okfilow/" });
 }
 
-const INK_KEYS = ["ctrl+alt+shift+d", "ctrl+alt+shift+f6", "none"];
 const DEFAULTS = {
   wakeWord: false,
   wakeSensitivity: "balanced",
@@ -86,8 +85,9 @@ const DEFAULTS = {
   seeScreen: "auto",
   /** Recipients whose yes for questions was given while the notice said "no picture of your screen is sent": that yes does not cover a screenshot. */
   askWordsOnly: [],
-  /** The shortcut that opens and closes the eye, and the one for Pause/Resume (okfilow-stop.js EYE_KEYS, PAUSE_KEYS; "none" for no shortcut). */
+  /** The shortcut for drawing on the screen. */
   inkKey: INK_KEYS[0],
+  /** The shortcut that opens and closes the eye, and the one for Pause/Resume (okfilow-stop.js EYE_KEYS, PAUSE_KEYS; "none" for no shortcut). */
   eyeKey: EYE_KEYS[0],
   pauseKey: PAUSE_KEYS[0],
 };
@@ -254,7 +254,7 @@ function createOkFilow(deps) {
     return Boolean(await deps.openPreparedBoard?.());
   });
   const ink = require("./ink/controller").createInk({
-    BrowserWindow, screen, powerMonitor, ipcMain, app, showWindow, focus: !INPUT_OFF, changed: syncEscape,
+    BrowserWindow, screen, powerMonitor, ipcMain, app, showWindow, changed: refreshTray,
     hidden: () => Boolean(getSettings().overlayHidden), text: key => menuText("ink." + key),
   });
   let inkBound = { choice: "", accelerator: null, state: "none" };
@@ -839,6 +839,7 @@ function createOkFilow(deps) {
       if (d) w.setBounds(d.bounds); // after showing: Windows shrinks hidden windows to the work area
       applyMouse(w);
     }
+    ink.raise();
     startCursor();
   }
   function hideOverlays() {
@@ -1014,7 +1015,7 @@ function createOkFilow(deps) {
   function refreshTray() {
     if (!tray) return;
     tray.setContextMenu(Menu.buildFromTemplate(require("./okfilow-tray-menu").trayTemplate({
-      menuText, toggleInk: ink.toggle, cfg: cfg(), phones: phoneCount(), togglePanel, applyConfig, quit: () => app.quit(),
+      menuText, toggleInk: ink.toggle, inkMenu: ink.menu(), cfg: cfg(), phones: phoneCount(), togglePanel, applyConfig, quit: () => app.quit(),
     })));
   }
 
@@ -1063,11 +1064,12 @@ function createOkFilow(deps) {
   function bindPillKeys() {
     const c = cfg();
     const want = (choice) => (c.enabled ? choice : "none");
-    if (inkBound.choice !== c.inkKey) inkBound = bindKey(globalShortcut, inkBound, c.inkKey, ink.toggle, { inputOff: INPUT_OFF });
-    const before = `${eyeBound.state} ${pauseBound.state}`;
+    const signature = () => [eyeBound, pauseBound, inkBound].map(k => k.choice + " " + k.state).join(", ");
+    const before = signature();
+    if (inkBound.choice !== want(c.inkKey)) inkBound = bindKey(globalShortcut, inkBound, want(c.inkKey), ink.toggle, { inputOff: INPUT_OFF });
     if (eyeBound.choice !== want(c.eyeKey)) eyeBound = bindKey(globalShortcut, eyeBound, want(c.eyeKey), () => control("eye", "key"), { inputOff: INPUT_OFF });
     if (pauseBound.choice !== want(c.pauseKey)) pauseBound = bindKey(globalShortcut, pauseBound, want(c.pauseKey), () => control(pauseKeyAction(mode, pill), "key"), { inputOff: INPUT_OFF });
-    if (before !== `${eyeBound.state} ${pauseBound.state}`) logLine(`okfilow: shortcuts: eye ${eyeBound.choice} ${eyeBound.state}, pause ${pauseBound.choice} ${pauseBound.state}`);
+    if (before !== signature()) logLine(`okfilow: shortcuts: eye ${eyeBound.choice} ${eyeBound.state}, pause ${pauseBound.choice} ${pauseBound.state}, ink ${inkBound.choice} ${inkBound.state}`);
   }
 
   /** Test builds only: FILOW_OKF_QA_SHOTS=<dir> saves each overlay as PNG once a drawing has played. */
@@ -1277,11 +1279,10 @@ function createOkFilow(deps) {
   const modelShown = () => Boolean(modelWin && !modelWin.isDestroyed() && modelWin.isVisible());
   function syncEscape() {
     observeEscape(hook, escapeKey, mode, bubble.open(), {
-      ink: ink.active(), model: modelShown(), items: pinned(), dictating: held && purpose === "dictate",
+      model: modelShown(), items: pinned(), dictating: held && purpose === "dictate",
     });
   }
   function pressEsc() {
-    if (ink.active()) return ink.stop();
     const now = Date.now();
     // an answer in progress: Escape stops it first, as before
     if (answering(mode)) { escAt = now; return onEscape(); }

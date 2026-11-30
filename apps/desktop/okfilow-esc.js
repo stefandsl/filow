@@ -28,8 +28,8 @@ function createEscapeObserver(press) {
   function up(event) {
     if (event.keycode === escapeKey) held = false;
   }
-  return (hook, key, mode, open, { model, items, dictating, ink } = {}) => {
-    const next = answering(mode) || mode === "listening" || dictating || open || model || items || ink ? hook : null;
+  return (hook, key, mode, open, { model, items, dictating } = {}) => {
+    const next = answering(mode) || mode === "listening" || dictating || open || model || items ? hook : null;
     if (next === subscribed) return;
     if (subscribed) {
       subscribed.off("keydown", down);

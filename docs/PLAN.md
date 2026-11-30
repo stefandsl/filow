@@ -328,15 +328,15 @@ X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and sha
 
 ### X-22 Draw on the screen for the audience and for Filow
 
-1. Draw for the audience. A teacher marks a shared display, then returns the mouse to the lesson. Verify the following on the packaged desktop.
-2. Use marks as the subject of an OK Filow question.
-3. Save the annotated screen and support pen and touch input.
+1. Draw for the audience. A teacher marks a shared display, then returns the mouse to the lesson. Verify R-184 through R-211 on the packaged desktop.
+2. Use marks as the subject of an OK Filow question (R-212).
+3. Save the annotated screen and support pen and touch input (R-213 through R-215).
 
 **Requests**
 
 - R-184 Toggle drawing with a configurable global shortcut.
 - R-185 Toggle drawing from the OK Filow tray.
-- R-186 Exit drawing with Escape.
+- R-186 Leave Escape with the presentation. The passive keyboard hook cannot consume it safely. Exit drawing with the shortcut or Close.
 - R-187 Exit drawing with the toolbar close control.
 - R-188 With drawing active, clicks reach the drawing surface exclusively.
 - R-189 Restore mouse pass-through after a renderer failure.
@@ -356,7 +356,7 @@ X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and sha
 - R-203 Operate named toolbar controls by keyboard in every shipped language.
 - R-204 Clear ink on exit by default.
 - R-205 Preserve visible ink on normal exit when requested.
-- R-206 Keep assistant visuals visible with user ink.
+- R-206 Keep assistant visuals visible beneath the transparent drawing surface. While drawing, mouse input belongs to the ink layer.
 - R-207 Keep strokes aligned across mixed-scale displays and negative origins.
 - R-208 Share ink in whole-screen capture by default.
 - R-209 Respect overlay capture protection and identify the setting in the toolbar.

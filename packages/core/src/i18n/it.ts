@@ -1235,6 +1235,8 @@ export const it: Dictionary = {
   "menu.ink.medium": "Medio",
   "menu.ink.wide": "Largo",
   "menu.ink.keep": "Mantieni i tratti",
+  "menu.ink.controls": "Controlli di disegno",
+  "menu.ink.exitHint": "Per terminare usa Chiudi o la scorciatoia di disegno. Esc resta alla presentazione.",
   "menu.ink.close": "Chiudi",
   "menu.ink.move": "Sposta la barra",
   "menu.ink.hidden": "Il pubblico non vede i tratti. Disattiva «Nascondi l'overlay da registrazioni e condivisioni dello schermo» nel menu di Filow.",

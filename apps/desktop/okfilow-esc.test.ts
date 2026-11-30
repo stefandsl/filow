@@ -39,7 +39,6 @@ it.each([
   ["opening", { dictating: true }],
   ["idle", { model: true }],
   ["idle", { items: true }],
-  ["idle", { ink: true }],
 ] as const)("observes Escape while %s with %o and releases both listeners on idle", (mode, surfaces) => {
   const input = new EventEmitter();
   const press = vi.fn();
@@ -49,6 +48,12 @@ it.each([
   expect(press).toHaveBeenCalledOnce();
   sync(input, 1, "idle", false, {});
   expect(input.listenerCount("keydown") + input.listenerCount("keyup")).toBe(0);
+});
+
+it("never subscribes the passive hook for ink alone", () => {
+  const input = new EventEmitter();
+  createEscapeObserver(vi.fn())(input, 1, "idle", false, { ink: true });
+  expect(input.listenerCount("keydown")).toBe(0);
 });
 
 describe("what one press closes", () => {

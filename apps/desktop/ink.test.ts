@@ -4,14 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import { inkModel, screenPoint, viewport, laserAlpha } from "./ink/model.mjs";
 import { DICTIONARIES } from "../../packages/core/src/i18n";
 const { createInk, labels } = createRequire(import.meta.url)("./ink/controller");
-const display = { id: 8, bounds: { x: -1600, y: -300, width: 1600, height: 900 } };
+const display = { id: 8, scaleFactor: 1, bounds: { x: -1600, y: -300, width: 1600, height: 900 } };
 
 describe("screen ink", () => {
   it.each([1,1.25,1.5,2])("maps local DIP samples to the same physical pixel at scale %s", scale => {
     const p = screenPoint(display, 40, 100);
     const v = viewport(display, scale);
     expect(p).toEqual({ x: -1560, y: -200 });
-    expect(v.width).toBe(1600*scale);
+    expect([v.width,v.height]).toEqual([1600*scale,900*scale]);
+    expect(v.transform).toEqual([scale,0,0,scale,1600*scale,300*scale]);
     expect([p.x*scale + v.transform[4], p.y*scale + v.transform[5]]).toEqual([40*scale,100*scale]);
   });
   it("erases the top touched stroke, undoes and clears", () => {
@@ -38,17 +39,17 @@ describe("screen ink", () => {
   });
 });
 
-function setup() {
+function setup({ mount = true, failSecond = false, rejectLoad = false } = {}) {
   const wins: Win[] = [];
   class Win extends EventEmitter {
     webContents = Object.assign(new EventEmitter(), { mainFrame: {}, setWindowOpenHandler() {}, send: vi.fn() });
     destroyed = false;
-    constructor() { super(); wins.push(this); }
+    constructor(readonly options: { focusable: boolean }) { super(); if (failSecond && wins.length) throw Error(); wins.push(this); }
     setIgnoreMouseEvents = vi.fn();
     setFocusable = vi.fn();
     setContentProtection = vi.fn();
-    setVisibleOnAllWorkspaces() {} setAlwaysOnTop() {} showInactive() {} focus() {}
-    async loadFile() {} isDestroyed() { return this.destroyed; }
+    setVisibleOnAllWorkspaces() {} setAlwaysOnTop() {} showInactive() {} focus = vi.fn(); setBounds = vi.fn(); moveTop = vi.fn(); isVisible() { return true; }
+    async loadFile() { if (rejectLoad) throw Error(); } isDestroyed() { return this.destroyed; }
     destroy() { this.destroyed = true; this.emit("closed"); }
   }
   const screen = Object.assign(new EventEmitter(), { getAllDisplays: () => [display, { ...display, id: 9 }],
@@ -59,33 +60,79 @@ function setup() {
     ipcMain.emit("ink:control", { sender: w.webContents, senderFrame: w.webContents.mainFrame }, key, value);
   }
   api.toggle();
-  for (const w of wins) {
+  if (mount) for (const w of wins) {
     expect(w.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
     control(w,"ready");
     expect(w.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
     control(w,"mounted");
+    expect(w.options.focusable).toBe(false);
+    expect(w.setFocusable).not.toHaveBeenCalledWith(true);
+    expect(w.focus).not.toHaveBeenCalled();
+    expect(w.setBounds).toHaveBeenCalledWith(display.bounds);
     expect(w.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
   }
   return {api, wins, screen, powerMonitor, control, app};
 }
 describe("ink mouse ownership", () => {
-  it.each(["shortcut","Escape","close","render-process-gone","unresponsive","display-added","display-removed",
+  it.each(["shortcut","close","render-process-gone","unresponsive","display-added","display-removed",
     "display-metrics-changed","suspend","lock-screen","before-quit"])("releases both displays on %s", reason => {
     const {api,wins,screen,powerMonitor,control,app} = setup();
     const w = wins[0];
     if (reason === "shortcut") api.toggle();
-    else if (reason === "Escape") w.webContents.emit("before-input-event",{preventDefault() {}},{type:"keyDown",key:"Escape"});
     else if (reason === "close") control(w,"close");
     else if (reason === "unresponsive") w.emit(reason);
     else if (reason === "render-process-gone") w.webContents.emit(reason);
-    else if (reason.startsWith("display")) screen.emit(reason);
+    else if (reason.startsWith("display")) screen.emit(reason, {}, { ...display, bounds: { ...display.bounds, x: 0 } }, ["bounds"]);
     else if (reason === "before-quit") app.emit(reason);
     else powerMonitor.emit(reason);
     expect(api.active()).toBe(false);
     for (const layer of wins) {
       expect(layer.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
       expect(layer.destroyed).toBe(true);
+      expect(layer.setFocusable).not.toHaveBeenCalled();
     }
+  });
+  it("leaves Escape with the presenter and preserves active and kept ink on a work area change", () => {
+    const {api,wins,control,screen} = setup();
+    const event = { preventDefault: vi.fn() };
+    wins[0].webContents.emit("before-input-event", event, {type:"keyDown",key:"Escape"});
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    control(wins[0],"keep",true);
+    screen.emit("display-metrics-changed", {}, display, ["workArea","rotation","bounds","scaleFactor"]);
+    expect(api.active()).toBe(true);
+    api.stop();
+    screen.emit("display-metrics-changed", {}, display, ["workArea"]);
+    expect(wins.every(w => !w.destroyed)).toBe(true);
+    screen.emit("display-metrics-changed", {}, { ...display, scaleFactor: 2 }, ["scaleFactor"]);
+    expect(wins.every(w => w.destroyed)).toBe(true);
+  });
+  it("releases a partially constructed display set on native or load failure", async () => {
+    for (const options of [{failSecond:true},{rejectLoad:true}]) {
+      const {api,wins} = setup({...options,mount:false});
+      await Promise.resolve();
+      expect(api.active()).toBe(false);
+      expect(wins.every(w => w.destroyed)).toBe(true);
+      for (const w of wins) expect(w.setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
+    }
+  });
+  it("ignores a late mount after a fast double toggle", () => {
+    const {api,wins,control} = setup({mount:false});
+    api.toggle();
+    for (const w of wins) {
+      control(w,"ready"); control(w,"mounted");
+      expect(w.destroyed).toBe(true);
+      expect(w.setIgnoreMouseEvents).not.toHaveBeenCalledWith(false);
+    }
+  });
+  it("raises mounted ink above later assistant visuals and routes keyboard choices per display", () => {
+    const {api,wins} = setup();
+    api.raise();
+    for (const w of wins) expect(w.moveTop).toHaveBeenCalledOnce();
+    api.menu()[0].submenu[1].submenu[0].submenu[1].click();
+    expect(wins[1].webContents.send).toHaveBeenCalledWith("ink:command","marker");
+    expect(wins[0].webContents.send).not.toHaveBeenCalledWith("ink:command","marker");
+    api.stop();
+    expect(api.menu()).toEqual([]);
   });
   it("keeps opted-in ink passive and discards retained layers on lock", () => {
     const {wins,api,control,powerMonitor} = setup();

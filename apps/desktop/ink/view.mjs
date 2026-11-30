@@ -1,13 +1,15 @@
 import { inkModel, screenPoint, viewport, segments, laserAlpha } from "./model.mjs";
 
-const canvas = document.querySelector("canvas"), ctx = canvas.getContext("2d");
+const base = document.querySelector("#ink"), committed = base.getContext("2d");
+const canvas = document.querySelector("#preview"), preview = canvas.getContext("2d");
+const commands = new Map();
 const bar = document.querySelector("section"), nav = document.querySelector("nav"), warning = document.querySelector("aside");
 const model = inkModel();
 const palette = { red: "#e73546", blue: "#2374ff", green: "#14905c", yellow: "#ffd536", black: "#191919" };
 let display, labels, tool = "pen", colour = "red", width = 3, keepButton;
-let active = false, stroke, pointer, frame = 0, painted = 0, dirty = false, trail = [];
+let active = false, stroke, pointer, frame = 0, painted = 0, dirty = false, clearPreview = false, trail = [];
 
-function paint(s, lines, opacity = 1) {
+function paint(ctx, s, lines, opacity = 1) {
   ctx.strokeStyle = ctx.fillStyle = s.colour;
   ctx.lineWidth = s.width;
   ctx.lineCap = ctx.lineJoin = "round";
@@ -26,23 +28,28 @@ function paint(s, lines, opacity = 1) {
   }
   ctx.globalAlpha = 1;
 }
-function drawStroke(s) { paint(s, segments(s), s.tool === "marker" ? 0.4 : 1); }
+function drawStroke(ctx, s) { paint(ctx, s, segments(s), s.tool === "marker" ? 0.4 : 1); }
 function schedule() { if (!frame) frame = requestAnimationFrame(render); }
 function render(now) {
   frame = 0;
-  if (dirty || trail.length || (stroke && stroke.tool !== "pen")) {
-    ctx.clearRect(display.bounds.x, display.bounds.y, display.bounds.width, display.bounds.height);
-    model.strokes.forEach(drawStroke);
-    if (stroke) drawStroke(stroke);
-    painted = stroke?.points.length || 0;
+  const { x, y, width: w, height: h } = display.bounds;
+  if (dirty) {
+    committed.clearRect(x, y, w, h);
+    for (const saved of model.strokes) drawStroke(committed, saved);
     dirty = false;
-  } else if (stroke && painted < stroke.points.length) {
+  }
+  if (clearPreview || trail.length || (stroke && stroke.tool !== "pen")) {
+    preview.clearRect(x, y, w, h);
+    painted = 0;
+    clearPreview = false;
+  }
+  if (stroke && painted < stroke.points.length) {
     const points = stroke.points.slice(Math.max(0, painted - 1));
-    paint(stroke, segments({ ...stroke, points }));
+    drawStroke(preview, { ...stroke, points });
     painted = stroke.points.length;
   }
   trail = trail.filter(s => laserAlpha(s.time, now) > 0);
-  for (const s of trail) paint(s, [[s.a,s.b]], laserAlpha(s.time, now));
+  for (const s of trail) paint(preview, s, [[s.a,s.b]], laserAlpha(s.time, now));
   if (trail.length) schedule();
 }
 function sample(e) {
@@ -74,10 +81,13 @@ canvas.onpointermove = e => {
 };
 canvas.onpointerleave = () => { if (trail.length) trail.at(-1).pointer = null; };
 function finish(commit) {
-  if (stroke && commit) model.add(stroke);
+  if (stroke && commit) {
+    model.add(stroke);
+    if (!dirty) drawStroke(committed, stroke);
+  }
   if (trail.length) trail.at(-1).pointer = null;
   pointer = stroke = null;
-  dirty = true;
+  clearPreview = true;
   schedule();
 }
 canvas.onpointerup = e => { if (pointer === e.pointerId) { sample(e); finish(true); } };
@@ -86,12 +96,16 @@ canvas.onlostpointercapture = e => { if (pointer === e.pointerId) finish(false);
 function button(key, action) {
   const b = document.createElement("button");
   b.textContent = labels[key]; b.onclick = action; nav.append(b);
+  commands.set(key, action);
   return b;
 }
 function select(keys, name, change) {
   const s = document.createElement("select");
   s.setAttribute("aria-label", labels[name]);
-  for (const key of keys) s.add(new Option(labels[key], key));
+  for (const key of keys) {
+    s.add(new Option(labels[key], key));
+    commands.set(key, () => { s.value = key; change(key); });
+  }
   s.onchange = () => change(s.value);
   nav.append(s);
   return s;
@@ -107,9 +121,13 @@ function toolbar(keep) {
   move.onpointerdown = e => { move.setPointerCapture(e.pointerId); offset = [e.clientX-bar.offsetLeft, e.clientY-bar.offsetTop]; };
   move.onpointermove = e => { if (offset) place(e.clientX-offset[0], e.clientY-offset[1]); };
   move.onlostpointercapture = () => { offset = null; };
+  const directions = { ArrowLeft: ["←",-16,0], ArrowRight: ["→",16,0], ArrowUp: ["↑",0,-16], ArrowDown: ["↓",0,16] };
+  for (const [key, dx, dy] of Object.values(directions)) {
+    commands.set(key, () => place(bar.offsetLeft+dx, bar.offsetTop+dy));
+  }
   move.onkeydown = e => {
-    const d = { ArrowLeft: [-16,0], ArrowRight: [16,0], ArrowUp: [0,-16], ArrowDown: [0,16] }[e.key];
-    if (d) { e.preventDefault(); place(bar.offsetLeft+d[0], bar.offsetTop+d[1]); }
+    const direction = directions[e.key];
+    if (direction) { e.preventDefault(); commands.get(direction[0])(); }
   };
   select(["pen","marker","arrow","rect","laser","eraser"], "tool", key => { finish(true); tool = key; });
   select(Object.keys(palette), "colour", key => { colour = key; });
@@ -118,15 +136,18 @@ function toolbar(keep) {
   button("clear", () => window.ink.control("clear"));
   keepButton = button("keep", () => window.ink.control("keep", keepButton.getAttribute("aria-pressed") !== "true"));
   keepButton.setAttribute("aria-pressed", String(keep));
-  button("close", () => window.ink.control("close"));
+  button("close", () => window.ink.control("close")).title = labels.exitHint;
 }
 window.ink.listen((event, value) => {
   if (event === "init") {
     ({ display, labels } = value);
     const v = viewport(display, devicePixelRatio);
-    canvas.width = v.width; canvas.height = v.height;
-    ctx.setTransform(...v.transform);
+    for (const surface of [base, canvas]) {
+      surface.width = v.width; surface.height = v.height;
+      surface.getContext("2d").setTransform(...v.transform);
+    }
     toolbar(value.keep);
+    bar.title = labels.exitHint;
     warning.textContent = labels.hidden; warning.hidden = !value.hidden;
     nav.setAttribute("aria-label", labels.draw);
     window.ink.control("mounted");
@@ -135,7 +156,8 @@ window.ink.listen((event, value) => {
     document.body.classList.toggle("active", active);
     if (!active) { trail = []; finish(true); }
   } else if (event === "keep") keepButton.setAttribute("aria-pressed", String(value));
+  else if (event === "command" && active) commands.get(value)?.();
   else if (event === "protected") warning.hidden = !value;
-  else if (event === "clear") { model.clear(); trail = []; finish(false); }
+  else if (event === "clear") { model.clear(); dirty = true; trail = []; finish(false); }
 });
 window.ink.control("ready");
