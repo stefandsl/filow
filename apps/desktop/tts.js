@@ -251,10 +251,11 @@ class TtsSession {
   }
 
   /** Loads the model (once); resolves when the worker can speak. */
-  start(threads) {
+  start(threads, onLoadStart) {
     if (this.worker && this.threads === threads) return this.loading;
     this.stopWorker();
     const worker = this.makeWorker();
+    onLoadStart?.();
     this.worker = worker;
     this.threads = threads;
     this.loading = new Promise((resolve, reject) => {
@@ -407,7 +408,7 @@ function wavBytes(samples, sampleRate) {
  * OK Filow's windows (okfilow.js ourSender); every channel refuses any other sender. `qaDir` (test
  * builds only) gets a WAV and a JSON line per spoken answer.
  */
-function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOffline = () => false, qaDir = "", hardware, session, download, recognizerLoading = () => false, model = MODEL, onChange = () => {}, downloads = require("./model-files").createDownloads() }) {
+function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOffline = () => false, qaDir = "", hardware, session, download, recognizerLoading = () => false, onWarmStart, model = MODEL, onChange = () => {}, downloads = require("./model-files").createDownloads() }) {
   const stt = require("./stt");
   const fetchModel = download || ((onStatus, signal) => stt.ensureModel(userData, onStatus, model, { signal, retryIntegrity: true }));
   const tts = session || new TtsSession(userData, logLine, { model });
@@ -513,7 +514,7 @@ function wireTts({ ipcMain, ours: ourSender, userData, logLine = () => {}, isOff
     if (profile.mode !== "natural" || !installed()) return false;
     clearTimeout(tts.idle);
     tts.idle = setTimeout(() => tts.stopWorker(), tts.idleMs);
-    void tts.start(profile.threads).catch(() => {});
+    void tts.start(profile.threads, onWarmStart).catch(() => {});
     return true;
   });
 

@@ -232,6 +232,18 @@ describe("progressive answer voice", () => {
     await voice.finish("Click Save. Then choose a folder.");
     expect(speak.mock.calls.map(c => c[0])).toEqual(["Click Save.", "Then choose a folder."]);
   });
+  it.each([
+    ["After the window opens, click", "After the window opens,", "clause"],
+    ["Click Save. Then", "Click Save.", "sentence"],
+    ["Choose a folder", "Choose a folder", "end"],
+  ])("reports the first handoff for %s once", async (text, piece, cut) => {
+    const onFirstPiece = vi.fn();
+    const voice = createProgressiveSpeech({ speak: async () => {}, onFirstPiece, isCurrent: () => true });
+    voice.update(text);
+    await voice.finish(text);
+    expect(onFirstPiece).toHaveBeenCalledExactlyOnceWith(piece, cut);
+  });
+
   it("serializes audio and discards pending sentences on cancellation", async () => {
     let release!: () => void;
     const speak = vi.fn(() => new Promise<void>(r => { release = r; }));

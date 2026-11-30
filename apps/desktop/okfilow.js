@@ -1173,12 +1173,14 @@ function createOkFilow(deps) {
   }
   /** When the talk keys last went up (main's own clock), and when the last Stop came: t0 of the timing lines. */
   let talkReleasedAt = null;
+  // Worker creation only. Record the first start of each kind following the shortcut release.
+  let loadStarts = {};
   let stopAt = null;
   function release() {
     if (!held) return;
     held = false;
     const at = Date.now();
-    if (purpose === "talk") talkReleasedAt = at;
+    if (purpose === "talk") { talkReleasedAt = at; loadStarts = {}; }
     clearTimeout(dictateCap);
     // A hold (not hands-free): the words said as the keys go up are still recorded for RELEASE_TAIL_MS.
     const tail = purpose === "dictate" && !phraseRun ? RELEASE_TAIL_MS : 0;
@@ -1810,7 +1812,9 @@ function createOkFilow(deps) {
   // Speech-to-text on this PC: its own sherpa session, so it never steals the presenter's.
   ipcMain.handle("okfilow:stt:status", guard(() => ({ ready: sttLocal.modelReady(userData) })));
   function questionSession() {
-    return stt ??= new sttLocal.SttSession(userData, logLine, { task: () => (purpose === "dictate" ? "dictation" : "questions") });
+    stt ??= new sttLocal.SttSession(userData, logLine, { task: () => (purpose === "dictate" ? "dictation" : "questions") });
+    stt.onLoadStart = () => { loadStarts.recognizerLoad ??= Date.now(); };
+    return stt;
   }
   ipcMain.handle("okfilow:stt:warm", guard(async () => {
     if (!cfg().enabled || mode !== "idle" || held || deps.takeRunning?.() || !sttLocal.modelReady(userData)) return false;
@@ -1849,6 +1853,7 @@ function createOkFilow(deps) {
   // changes which voice speaks by default, so the windows get the new config.
   tts = require("./tts").wireTts({
     ipcMain, ours: ourSender, userData, logLine, isOffline,
+    onWarmStart: () => { loadStarts.voiceWarm ??= Date.now(); },
     recognizerLoading: () => Boolean(stt?.loading),
     qaDir: QA_ALLOWED ? process.env.FILOW_OKF_QA_TTS_DIR || "" : "",
     onChange: () => { sendPanel("okfilow:config", status()); sendOverlays("okfilow:config", status()); },
@@ -2034,12 +2039,11 @@ function createOkFilow(deps) {
   }));
 
   /**
-   * The speed baseline's marks for one answer (okfilow-timings.js): numbers and fixed names only reach
-   * the log. Only from the panel.
+   * The panel's marks and bounded first speech piece preview (okfilow-timings.js).
    */
   ipcMain.on("okfilow:timings", (e, payload) => {
     if (!ourSender(e) || !panel || panel.isDestroyed() || e.sender !== panel.webContents) return;
-    const line = timingsLine(payload, { releaseAt: talkReleasedAt, stopAt });
+    const line = timingsLine(payload, { releaseAt: talkReleasedAt, stopAt, loadStarts });
     if (line) logLine(line);
   });
   /**

@@ -134,7 +134,7 @@ describe("/api/buddy/ask speed baseline marks (X-Filow-Run, lib/buddy/timing.ts)
     expect(timed).toHaveLength(1);
     expect(timed[0]).toMatchObject({ run: "7", images: 1, model: "fake-vl" });
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^okfilow: server run 7 main: received 0, helperResolved \d+ ms; ; images 1; model fake-vl$/);
+    expect(lines[0]).toMatch(/^okfilow: server run 7 main: received 0, helperResolved \d+, routeFirstChunk \d+ ms; (?:eventLoopMax \d+ ms)?; images 1; model fake-vl$/);
     expect(lines.join("\n")).not.toContain("QUOKKA");
   });
 

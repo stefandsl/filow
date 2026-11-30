@@ -1,11 +1,11 @@
-import { okFilowBridge } from "@/lib/buddy/bridge";
+import { okFilowBridge, type FirstPieceTiming } from "@/lib/buddy/bridge";
 
 /**
  * The speed baseline's marks of one answer (docs/perf/LATENCY-2026-11.md): wall times (Date.now(), ms)
- * handed to the desktop shell once, at the answer's end, which logs numbers and fixed names only
+ * handed to the desktop shell once, at the answer's end, alongside the first speech piece details
  * (apps/desktop/okfilow-timings.js). `ended`: the end is claimed (a Stop sends a moment later).
  */
-export type AnswerTiming = { run: number | "-"; kind: "voice" | "typed"; marks: Record<string, number>; voiceSkip?: string; ended: string | null };
+export type AnswerTiming = { run: number | "-"; kind: "voice" | "typed"; marks: Record<string, number>; voiceSkip?: string; firstPiece?: FirstPieceTiming; ended: string | null };
 /** Live signals for the speed baseline's harness (tools/eval/latency.mjs): numbers or fixed words only. */
 export const perfSignal = (name: "okfMicOpenAt" | "okfRun" | "okfFetchAt" | "okfVoiceAt" | "okfEnd", value?: string | number) => {
   if (typeof document === "undefined") return;
@@ -16,7 +16,7 @@ export const perfSignal = (name: "okfMicOpenAt" | "okfRun" | "okfFetchAt" | "okf
 export function sendTimings(tm: AnswerTiming | null, end: string, bridge = okFilowBridge()) {
   if (!tm || tm.ended) return;
   tm.ended = end;
-  bridge?.timings?.({ run: tm.run, kind: tm.kind, end, marks: tm.marks,
+  bridge?.timings?.({ run: tm.run, kind: tm.kind, end, marks: tm.marks, ...(tm.firstPiece && { firstPiece: tm.firstPiece }),
     ...(tm.marks.voice === undefined && { voiceSkip: tm.voiceSkip ?? (tm.marks.sentence === undefined ? "noSentence" : "noStart") }),
   });
   perfSignal("okfEnd", end);

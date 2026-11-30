@@ -1,3 +1,4 @@
+import { monitorEventLoopDelay } from "node:perf_hooks";
 import { NextResponse } from "next/server";
 import { isPhoneQuestionForModel } from "@filow/core";
 import { requireEngine } from "@/lib/engineAuth";
@@ -36,6 +37,22 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   // The speed baseline (lib/buddy/timing.ts): only a request that carries the panel's run id is measured.
   const timing = createServerTiming(req.headers.get("x-filow-run"));
+  const monitor = timing && typeof (globalThis as { __filowPerfLog?: unknown }).__filowPerfLog === "function"
+    ? monitorEventLoopDelay() : null;
+  monitor?.enable();
+  let streaming = false;
+  try {
+    return await answer(req, timing, () => { streaming = true; }, () => {
+      monitor?.disable();
+      if (timing && monitor && monitor.count) timing.eventLoopMaxMs = monitor.max / 1e6;
+      logServerTiming(timing);
+    });
+  } finally {
+    if (!streaming) monitor?.disable();
+  }
+}
+
+async function answer(req: Request, timing: ReturnType<typeof createServerTiming>, startTiming: () => void, finishTiming: () => void) {
   const denied = requireEngine(req);
   if (denied) return denied;
   let body: BuddyAskRequest;
@@ -215,9 +232,11 @@ export async function POST(req: Request) {
         : withNamedPoint(withPlacedTags(askBuddy(provider, asked, abort.signal, helper, undefined, timing), elements), named, screens.length);
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      startTiming();
       try {
         for await (const piece of pieces()) {
           if (provider !== "local") said += piece;
+          if (piece) markTiming(timing, "routeFirstChunk");
           controller.enqueue(encoder.encode(piece));
         }
         // A placeholder the question did not contain ("[PERSON_NAME]"): a service on the way hid a name
@@ -226,8 +245,7 @@ export async function POST(req: Request) {
       } catch (e) {
         if (!abort.signal.aborted) controller.enqueue(encoder.encode(`\n[ERROR] ${e instanceof Error ? e.message : String(e)}`));
       } finally {
-        controller.close();
-        logServerTiming(timing);
+        try { controller.close(); } finally { finishTiming(); }
       }
     },
     cancel() {

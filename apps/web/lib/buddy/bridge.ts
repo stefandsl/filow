@@ -166,6 +166,8 @@ export type OkFilowJob = {
 export type OkFilowAgentConsent = { needsConsent: { kind: "agent"; recipient: Recipient; cli: string } };
 /** A settings change. Consent goes as `consentChanges` (merged by main), never as a whole map. */
 export type OkFilowPatch = Partial<Omit<OkFilowStatus, "consent">> & { consentChanges?: ConsentChanges };
+export type FirstPieceTiming = { length: number; cut: import("./progressive").PieceCut; preview: string };
+
 export type OkFilowBridge = {
   wakeAction?: WakeApi["wakeAction"];
   wakeFeed?(samples: Float32Array): void | Promise<void>;
@@ -304,10 +306,9 @@ export type OkFilowBridge = {
   /** Test builds only: a key for the gestures, or "eye" / "pause" for the two shortcuts. */
   qaKey?(type: "down" | "up", key: string): void;
   /**
-   * The speed baseline's marks of one answer (wall times, ms since 1970, or counts): main writes numbers
-   * and fixed names only to the log (apps/desktop/okfilow-timings.js). Absent in a desktop build older than it.
+   * Wall times, counts and a preview of the first speech piece for the desktop timing log.
    */
-  timings?(payload: { run: number | string; kind: "voice" | "typed" | "warm"; end: string; voiceSkip?: string; marks: Record<string, number> }): void;
+  timings?(payload: { run: number | string; kind: "voice" | "typed" | "warm"; end: string; voiceSkip?: string; firstPiece?: FirstPieceTiming; marks: Record<string, number> }): void;
   /**
    * How long the microphone took to open: "live" (open, being listened to), "late" (it opened after the
    * wait was abandoned and was closed at once), "waiting" (abandoned, still not open). `fallback`: the

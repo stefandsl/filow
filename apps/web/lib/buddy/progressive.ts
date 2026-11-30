@@ -56,6 +56,8 @@ export function reportSpokenSentence(ctx: { spoken?: number; gate?: { spoken: nu
   }
 }
 
+export type PieceCut = "clause" | "sentence" | "end";
+
 /** Speak completed sentences in order while the model is still producing the answer.
  * The parser supplies plain text; protocol tags and incomplete visual blocks never reach speech.
  * A turn owns its queue: cancellation prevents queued audio from starting after Stop or an error.
@@ -66,6 +68,7 @@ export function reportSpokenSentence(ctx: { spoken?: number; gate?: { spoken: nu
 export function createProgressiveSpeech(options: {
   /** Says one chunk. `base`: how many sentences of the answer come before it. */
   speak: (text: string, base: number) => Promise<void>;
+  onFirstPiece?: (text: string, cut: PieceCut) => void;
   isCurrent: () => boolean;
   /** Resolves true at once when the answer is not paused, else on Resume; false when it ended meanwhile (turn.ts unpaused). */
   unpaused?: () => Promise<boolean>;
@@ -87,13 +90,14 @@ export function createProgressiveSpeech(options: {
   const waiting: Pending[] = [];
   let current: { text: string; at: number; count: number } | null = null;
   let cancelled = false;
+  let onFirstPiece = options.onFirstPiece;
   let queue = Promise.resolve();
   const live = () => !cancelled && options.isCurrent();
-  function push(text: string, partialSentence = false) {
+  function push(text: string, cut: PieceCut) {
     const chunk = text.trim();
     if (!chunk) return;
     const at = base;
-    const count = splitSentences(chunk).length - Number(partialSentence);
+    const count = splitSentences(chunk).length - Number(cut === "clause");
     base += count;
     const pending = { text: chunk, at, count, taken: false };
     waiting.push(pending);
@@ -118,6 +122,8 @@ export function createProgressiveSpeech(options: {
         sentences += next.count;
       }
       current = { text, at, count: sentences };
+      onFirstPiece?.(text, cut);
+      onFirstPiece = undefined;
       await options.speak(text, at);
       // Cut by a stop: `current` stays, where() asks the voice how far into it the user heard.
       if (!live()) return;
@@ -139,7 +145,7 @@ export function createProgressiveSpeech(options: {
       while (same < committed.length && committed[same] === text[same]) same++;
       const gap = text.slice(same).search(/\s/);
       committed = text;
-      if (gap >= 0) push(text.slice(same + gap));
+      if (gap >= 0) push(text.slice(same + gap), "end");
       return;
     }
     let rest = text.slice(committed.length);
@@ -149,7 +155,7 @@ export function createProgressiveSpeech(options: {
       const stop = sentenceBoundaryText(rest).search(/[.!?…]["'”’»)]*(?=\s)|[。！？\n]/u);
       const end = firstClauseEnd(rest, boundaryText(stop < 0 ? rest : rest.slice(0, stop), final || stop >= 0));
       if (end) {
-        push(rest.slice(0, end), true);
+        push(rest.slice(0, end), "clause");
         committed += rest.slice(0, end);
         rest = rest.slice(end);
         inFirstSentence = true;
@@ -173,12 +179,13 @@ export function createProgressiveSpeech(options: {
     if (!end) return;
     const complete = rest.slice(0, end);
     committed += complete;
+    const cut = final ? "end" : "sentence";
     if (inFirstSentence) {
       const [second, ...later] = sentenceParts(complete);
-      if (second) push(second);
-      if (later.length) push(later.join(""));
+      if (second) push(second, cut);
+      if (later.length) push(later.join(""), cut);
       inFirstSentence = false;
-    } else push(complete);
+    } else push(complete, cut);
   }
   return {
     update,

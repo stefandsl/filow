@@ -294,7 +294,7 @@ export function noThinkPrefill(model: string): Array<{ role: "assistant"; conten
 const base64Of =(dataUrl: string) => dataUrl.slice(dataUrl.indexOf(",") + 1);
 
 /** Reads newline-delimited chunks from a fetch body. */
-async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+async function* lines(body: ReadableStream<Uint8Array>, timing?: ServerTiming | null): AsyncGenerator<string> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -302,6 +302,7 @@ async function* lines(body: ReadableStream<Uint8Array>): AsyncGenerator<string> 
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
+    if (value.byteLength) markTiming(timing, "ollamaRawChunk");
     buffer += decoder.decode(value, { stream: true });
     let nl: number;
     while ((nl = buffer.indexOf("\n")) >= 0) {
@@ -428,7 +429,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   if (!res.body) return;
   let received = false;
   try {
-  for await (const line of lines(res.body)) {
+  for await (const line of lines(res.body, timing)) {
     markTiming(timing, "ollamaFirstByte");
     let json: { message?: { content?: string }; error?: string; done?: boolean };
     try {

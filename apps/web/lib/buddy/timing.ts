@@ -7,8 +7,9 @@
 export type ServerTiming = {
   /** The panel's run id (X-Filow-Run), "7" for the answer, "7g" for its grounding request. */
   run: string;
-  marks: { received?: number; helperResolved?: number; ollamaSent?: number; answerSent?: number; ollamaFirstByte?: number };
+  marks: { received?: number; helperResolved?: number; ollamaSent?: number; answerSent?: number; ollamaRawChunk?: number; ollamaFirstByte?: number; routeFirstChunk?: number };
   ollama: { slotObservedMs?: number; imageEncodeEstMs?: number; imageBatchMs?: number; loadMs?: number; promptEvalMs?: number; promptTokens?: number; evalTokens?: number };
+  eventLoopMaxMs?: number;
   images?: number;
   model?: string;
 };
@@ -53,7 +54,7 @@ const finite = (v: unknown): v is number => typeof v === "number" && Number.isFi
 export function serverTimingLine(t: ServerTiming): string {
   const run = RUN.test(String(t.run)) ? String(t.run) : "-";
   const base = finite(t.marks.received) ? t.marks.received : null;
-  const marks = (["received", "helperResolved", "ollamaSent", "answerSent", "ollamaFirstByte"] as const)
+  const marks = (["received", "helperResolved", "ollamaSent", "answerSent", "ollamaRawChunk", "ollamaFirstByte", "routeFirstChunk"] as const)
     .filter((k) => base !== null && finite(t.marks[k]))
     .map((k) => `${k} ${Math.round((t.marks[k] as number) - (base as number))}`);
   const o = t.ollama ?? {};
@@ -64,6 +65,7 @@ export function serverTimingLine(t: ServerTiming): string {
     ? Math.max(0, Math.ceil(ollamaFirstByte - answerSent - o.promptEvalMs)) : undefined;
   const work = [
     finite(queueMax) ? `queueWaitMax ${queueMax} ms` : "",
+    finite(t.eventLoopMaxMs) ? `eventLoopMax ${Math.round(t.eventLoopMaxMs)} ms` : "",
     finite(o.slotObservedMs) ? `slotObserved ${Math.round(o.slotObservedMs)} ms` : "",
     finite(o.imageEncodeEstMs) ? `imageEncodeEst ${Math.round(o.imageEncodeEstMs)} ms` : "",
     finite(o.imageBatchMs) ? `imageBatch ${Math.round(o.imageBatchMs)} ms` : "",

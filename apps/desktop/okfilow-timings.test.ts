@@ -2,9 +2,9 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-type Payload = { run?: unknown; kind?: unknown; end?: unknown; voiceSkip?: unknown; marks?: Record<string, unknown> };
+type Payload = { run?: unknown; kind?: unknown; end?: unknown; voiceSkip?: unknown; firstPiece?: unknown; marks?: Record<string, unknown> };
 const { timingsLine, timingsT0, MARKS } = require("./okfilow-timings.js") as {
-  timingsLine: (p: Payload, own?: { releaseAt?: number | null; stopAt?: number | null }) => string;
+  timingsLine: (p: Payload, own?: { releaseAt?: number | null; stopAt?: number | null; loadStarts?: Record<string, number> }) => string;
   timingsT0: (p: Payload, own?: { releaseAt?: number | null; stopAt?: number | null }) => number | null;
   MARKS: string[];
 };
@@ -41,6 +41,18 @@ describe("okfilow timings line (the speed baseline's panel marks in startup.log)
     const line = timingsLine({ kind: "typed", run: 5, end: "done", marks: { asked: 100, firstToken: 400, firstPiece: 525 } });
     expect(parseTimings(line)?.counts.firstByteToVoicePieceMs).toBe(125);
     expect(timingsLine({ kind: "typed", marks: { asked: 100, firstToken: 400 } })).not.toContain("firstByteToVoicePieceMs");
+  });
+
+  it("bounds the first-piece preview and reports only loads between release and speech handoff", async () => {
+    const { parseTimings } = await import("../../tools/eval/latency-lib.mjs");
+    const payload = { kind: "voice", end: "done", marks: { firstToken: 210, firstPiece: 240, voice: 250 },
+      firstPiece: { length: 70, cut: "clause", preview: "a\n" + "b".repeat(58) + "SECRET" } };
+    const line = timingsLine(payload, { releaseAt: 200, loadStarts: { voiceWarm: 205, recognizerLoad: 241 } });
+    expect(parseTimings(line)?.marks).toMatchObject({ firstToken: 10, voiceWarm: 5 });
+    expect(line).toContain(`firstPieceLength 70, firstPieceCut clause, firstPiecePreview "a ${"b".repeat(58)}"`);
+    expect(line).not.toMatch(/recognizerLoad|SECRET|\n/);
+    expect(timingsLine(payload, { releaseAt: 200, loadStarts: { voiceWarm: 199, recognizerLoad: 240 } }))
+      .toMatch(/recognizerLoad 40(?!.*voiceWarm)/);
   });
 
   it("writes nothing without a time to measure from", () => {

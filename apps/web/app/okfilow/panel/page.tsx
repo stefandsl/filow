@@ -686,10 +686,14 @@ export default function OkFilowPanel() {
       unpaused: () => turn.current.unpaused(id),
       said: resume?.said,
       sentenceOnly: voiceRoute(statusRef.current) === "cloud",
+      onFirstPiece: (text, cut) => {
+        if (!voiced || tm.ended) return;
+        markTime(tm, "firstPiece");
+        tm.firstPiece = { length: text.length, cut, preview: text.slice(0, 60) };
+      },
       speak: async (sentence, base) => {
         markSentence(tm, voiced, Boolean(opts.phone));
         if (!voiced) return;
-        markTime(tm, "firstPiece");
         setMode("speaking");
         await speak(sentence, id, answerLang, base);
       },

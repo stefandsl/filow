@@ -27,10 +27,10 @@ describe("server timing (the speed baseline's server marks)", () => {
 
   it("writes whole milliseconds from `received`, Ollama's own durations and counts, the image count and the model", () => {
     const t = createServerTiming("7", 1000)!;
-    Object.assign(t.marks, { helperResolved: 1210.4, ollamaSent: 1230, answerSent: 1310, ollamaFirstByte: 4120 });
+    Object.assign(t.marks, { helperResolved: 1210.4, ollamaSent: 1230, answerSent: 1310, ollamaRawChunk: 4001, ollamaFirstByte: 4120, routeFirstChunk: 4123 });
     takeOllamaDone(t, { load_duration: 0, prompt_eval_duration: 2_710_000_000, prompt_eval_count: 1840, eval_count: 96 });
-    Object.assign(t, { images: 1, model: "lfm3-vl" });
-    expect(serverTimingLine(t)).toBe("okfilow: server run 7 main: received 0, helperResolved 210, ollamaSent 230, answerSent 310, ollamaFirstByte 3120 ms; queueWaitMax 100 ms, load 0, promptEval 2710 ms, prompt 1840 tok, eval 96 tok; images 1; model lfm3-vl");
+    Object.assign(t, { images: 1, model: "lfm3-vl", eventLoopMaxMs: 53.8 });
+    expect(serverTimingLine(t)).toBe("okfilow: server run 7 main: received 0, helperResolved 210, ollamaSent 230, answerSent 310, ollamaRawChunk 3001, ollamaFirstByte 3120, routeFirstChunk 3123 ms; queueWaitMax 100 ms, eventLoopMax 54 ms, load 0, promptEval 2710 ms, prompt 1840 tok, eval 96 tok; images 1; model lfm3-vl");
   });
 
   it("never lets a word through: strings, unknown names, non-finite values and odd model names are dropped", () => {
@@ -78,6 +78,7 @@ describe("askOllama marks the request it sends and what Ollama says", () => {
     for await (const piece of askOllama(req, undefined, helper, undefined, t)) said += piece;
     expect(said).toBe("Top right.");
     expect(t.marks.ollamaSent).toBeLessThanOrEqual(calledAt);
+    expect(t.marks.ollamaRawChunk).toBeLessThanOrEqual(t.marks.ollamaFirstByte!);
     expect(t.marks.ollamaFirstByte).toBeGreaterThanOrEqual(calledAt);
     expect(t.ollama).toEqual({ loadMs: 5, promptEvalMs: 2000, promptTokens: 900, evalTokens: 12 });
   });

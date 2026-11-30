@@ -1,8 +1,4 @@
-// The speed baseline's marks (docs/perf, tools/eval/latency.mjs): the panel hands main the wall times of
-// one answer (`okfilow:timings`), and main writes them to startup.log as one line of fixed names and
-// whole milliseconds. Nothing else of the payload reaches the log: names off the list, values that are
-// not finite numbers, kinds and ends off their lists are dropped, so no text of a question, an answer
-// or the screen can ever ride along.
+// Panel timings are written to startup.log. The only free text is the bounded, single-line first speech piece preview.
 
 /** Every mark a timings line may carry, in the order it is written. `afterStop` is a count, not a time. */
 const MARKS = Object.freeze([
@@ -68,9 +64,22 @@ function timingsLine(payload, own = {}) {
   const piece = num(marks.firstPiece);
   if (token !== null && piece !== null && piece >= token) counts.push(`firstByteToVoicePieceMs ${Math.round(piece - token)}`);
   if (p.kind !== "warm" && num(marks.voice) === null && VOICE_SKIPS.includes(p.voiceSkip)) counts.push(`voiceSkip ${p.voiceSkip}`);
+  if (p.kind === "voice" && piece !== null) {
+    for (const name of ["voiceWarm", "recognizerLoad"]) {
+      const at = num(own.loadStarts?.[name]);
+      if (at !== null && at >= marks.release && at <= piece) times.push(`${name} ${Math.round(at - t0)}`);
+    }
+  }
+  let detail = "";
+  const first = p.firstPiece;
+  if (piece !== null && first && Number.isSafeInteger(first.length) && first.length > 0 &&
+      ["clause", "sentence", "end"].includes(first.cut) && typeof first.preview === "string") {
+    const preview = first.preview.slice(0, Math.min(first.length, 60)).replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ");
+    detail = `; firstPieceLength ${first.length}, firstPieceCut ${first.cut}, firstPiecePreview ${JSON.stringify(preview)}`;
+  }
   const kind = KINDS.includes(p.kind) ? p.kind : "typed";
   const end = ENDS.includes(p.end) ? p.end : "error";
-  return `okfilow: timings run ${runOf(p.run)} ${kind} ${end} t0 ${Math.round(t0)}: ${times.join(", ")} ms${counts.length ? `; ${counts.join(", ")}` : ""}`;
+  return `okfilow: timings run ${runOf(p.run)} ${kind} ${end} t0 ${Math.round(t0)}: ${times.join(", ")} ms${counts.length ? `; ${counts.join(", ")}` : ""}${detail}`;
 }
 
 module.exports = { MARKS, COUNTS, KINDS, ENDS, timingsT0, timingsLine };

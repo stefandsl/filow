@@ -548,6 +548,7 @@ class SttSession {
     this.dispose();
     const script = path.join(__dirname, "stt-worker.js").replace("app.asar" + path.sep, "app.asar.unpacked" + path.sep);
     const worker = new Worker(script);
+    this.onLoadStart?.();
     this.worker = worker;
     this.modelKey = pick.model;
     const threads = this.threads();
