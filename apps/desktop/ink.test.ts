@@ -101,12 +101,15 @@ function setup({ mount = true, failSecond = false, rejectLoad = false } = {}) {
   return {api, wins, screen, powerMonitor, control, app};
 }
 describe("ink mouse ownership", () => {
-  it("uses only fresh ink once, including kept ink, and excludes a 61-second-old stroke", async () => {
+  it("uses kept strokes as a group once when the newest is at most 60 seconds old", async () => {
     const {api,wins,control} = setup();
     control(wins[0],"keep",true); api.stop();
     const stroke = { displayId:8, tool:"pen", points:[{x:0,y:0}], changedAt:90_000 };
-    wins[0].webContents.executeJavaScript.mockResolvedValue([stroke, {...stroke, changedAt:39_000}]);
-    expect(await api.snapshot({previous:0, started:100_000})).toEqual([stroke]);
+    const older = { ...stroke, displayId:9, changedAt:19_000 };
+    wins[0].webContents.executeJavaScript.mockResolvedValue([stroke]);
+    wins[1].webContents.executeJavaScript.mockResolvedValue([older]);
+    expect(await api.snapshot({previous:0, started:150_000})).toEqual([stroke, older]);
+    expect(await api.snapshot({previous:19_000, started:100_000})).toEqual([stroke]);
     expect(await api.snapshot({previous:100_000, started:100_010})).toEqual([]);
     expect(await api.snapshot({previous:0, started:151_000})).toEqual([]);
   });

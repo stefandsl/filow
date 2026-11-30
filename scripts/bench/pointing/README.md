@@ -20,7 +20,7 @@ To regenerate the PNGs, use `python scripts/bench/pointing/render.py CHROMIUM_EX
 
 ## Marked questions
 
-The 20 frozen cases use eight table targets and three each from menus, toolbars, forms and tabs. Two table cases use the February cell directly below January in the existing scale pair. Each case keeps its target, shape (box, freehand circle or underline) and deictic question over three passes. Arm order rotates across cases and passes. The worded unmarked question uses the English locator with the target name. Before this feature, a deictic question could include the native ink layer if capture protection was off. The frozen control does not measure that configuration. Pictures use the application compositor and JPEG settings. A crop includes at least 8% of the screen width and 12% of its height as margin on each side, clipped at the screen edge.
+The 20 cases use eight table targets and three each from menus, toolbars, forms and tabs. Two table cases use the February cell directly below January in the existing scale pair. Each case keeps its target, shape (box, freehand circle or underline) and deictic question over three passes. Arm order rotates across cases and passes. The worded unmarked question uses the English locator with the target name. Before this feature, a deictic question could include the native ink layer if capture protection was off. With stale kept ink, the new request is identical to a question without ink. The app now hides the native ink layer during its own capture even when overlay capture is allowed. Pictures use the application compositor and JPEG settings. A crop includes at least 8% of the screen width and 12% of its height as margin on each side, clipped at the screen edge.
 
 Run these commands after installing the locked dependencies and Electron binary from cache. Use an empty results directory on the project drive.
 
@@ -30,6 +30,8 @@ npx --no-install tsx --tsconfig apps/web/tsconfig.json scripts/bench/pointing/ma
 node scripts/bench/pointing/marked-report.cjs RESULTS
 ```
 
+Second run, after revising the anchored arm:
+
 | Arm | Correct /60 | Table correct /24 | Median first token / total (ms) | Hits / centre control (60) | Table hits / centre control (24) |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Worded unmarked question | 45 | 9 | 1673 / 2533 | 28 / 0 | 1 / 0 |
@@ -37,8 +39,10 @@ node scripts/bench/pointing/marked-report.cjs RESULTS
 | Marked crop, model points | 52 | 21 | 1440 / 2407 | 33 / 42 | 16 / 18 |
 | Marked crop, answer only, rule pointer | 54 | 21 | 647 / 1011 | 60 / 42 | 24 / 18 |
 
-Each arm used the same 60 frozen observations and the same picture and model digests. Correctness requires the target name or accepted form value in the parsed spoken answer. Empty answers receive zero. Timings cover the loopback request to the first nonempty generated content and to completion. Build and verification work overlapped some requests.
+Each arm used the same 20 cases over three passes and the same picture and model digests. Correctness requires the target name or accepted form value in the parsed spoken answer. Empty answers receive zero. Timings cover the loopback request to the first nonempty generated content and to completion. Build and verification work overlapped some requests.
 
-The first hit comparison was biased by the crop geometry. A fixed centre pointer in the crop hits 42/60 without inference, compared with 0/60 on the full picture. The benchmark scores all landings in original pixels. The answer-only arm uses the application anchor on the frozen strokes independently of the generated text. The rule alone hits 60/60 on this set.
+The first hit comparison was biased by the crop geometry. A fixed centre pointer in the crop hits 42/60 without inference, compared with 0/60 on the full picture. The benchmark scores all landings in original pixels. The answer-only arm uses the application anchor on the frozen strokes independently of the generated text. The rule landed on target 54/60 times before revision and 60/60 afterward. Both are in-sample results with strokes constructed from the target rectangles. Real hand-drawn landing accuracy is unmeasured.
 
-With the same prompt, cropping improved correct answers from 51 to 52 and reduced both median times. The desktop uses that crop with an answer-only prompt and lands the pointer on the newest mark by rule. This arm returned 54 correct answers, nine more than the worded unmarked question. Spoken accuracy rose from 75% to 90%, exactly the corrected 15-point threshold. A full-screen fallback retains context when fresh marks span displays, the crop covers at least 70% of the screen or the user also drew while holding the talk keys.
+With the same prompt, cropping improved correct answers from 51 to 52 and reduced both median times. The desktop uses that crop with an answer-only prompt and lands the pointer on the newest mark by rule. The anchored crop first scored 49/60 against 45/60 for the worded control (+6.7 points). After seeing those results, the builder changed the prompt and the anchor rule. On rerun it scored 54/60 against 45/60 (+15.0 points). The set was therefore not frozen for the anchored arm. The reviewer’s paired bootstrap over the 20 cases gave a 95% interval of -3.3 to +33.3 points on the rerun. The required 15-point gain in spoken accuracy remains unverified pending held-out cases.
+
+The anchored crop answered 21/24 table questions correctly on both runs, against 10/24 then 9/24 for the worded control. Both median times were lower on both runs: 1407/2071 ms (first token/total) against 1635/2391 ms on the first, and 647/1011 ms against 1673/2533 ms on the second. A full-screen fallback retains context when fresh marks span displays, the crop covers at least 70% of the screen or the user also drew while holding the talk keys.

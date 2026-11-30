@@ -542,3 +542,6 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R617 (2026-11-30, X-22): Extend the crop beyond an arrow tip in the direction of travel. Check the tip landing and visible context beyond the ordinary margin.
 - R618 (2026-11-30, X-22): Classify a closed loop before testing the underline aspect ratio. Check a wide, shallow loop and replay the deterministic anchor on all frozen cases.
 - R619 (2026-11-30, X-22): Use answer-only system and user instructions for a rule-anchored question. Check the serialized messages for any point-tag request and verify the ordinary request digest.
+- R620 (2026-11-30, X-22): An arm changed after its results are seen needs fresh held-out cases before claiming a pass. Check both versions against their controls and report the held-out gain and uncertainty.
+- R621 (2026-11-30, X-22): Reserve the mark window for the presenter and reuse it on resume. Check a stroke followed by a phone question, a presenter question, a continuation and a new presenter question.
+- R622 (2026-11-30, X-22): Supersedes R609. Select strokes since the previous presenter question as a group when the newest is at most 60 seconds old. Check an older stroke on a second display with the newest at 60 and 61 seconds, and verify the panel status for fresh, stale and off-screen marks.

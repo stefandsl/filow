@@ -136,8 +136,9 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
       const snapshots = await Promise.race([Promise.all(reads), new Promise((_, reject) => {
         timer = setTimeout(reject, 150);
       })]);
-      return snapshots.flat().filter(s => s.changedAt > previous && s.changedAt <= started
-        && started - s.changedAt <= 60_000 && s.tool !== "laser" && s.points.length);
+      const strokes = snapshots.flat().filter(s => s.changedAt > previous && s.changedAt <= started
+        && s.tool !== "laser" && s.points.length);
+      return strokes.some(s => started - s.changedAt <= 60_000) ? strokes : [];
     } catch {
       logLine("okfilow: question marks present=false count=0");
       return [];

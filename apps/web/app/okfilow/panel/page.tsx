@@ -1,4 +1,5 @@
 "use client";
+import { panelInkStatus, panelMarkWindow } from "./ink";
 import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mic-meter";
 // OK Filow panel: settings + the "brain" (hold-to-talk -> speech-to-text on this PC ->
 // screenshots -> /api/buddy/ask streamed -> voice + pointing). Lives in a hidden desktop window.
@@ -216,6 +217,7 @@ export default function OkFilowPanel() {
     void result.then(mode => { if (!mode && screenLookup.current?.result === result) screenLookup.current = null; });
     return result;
   }, []);
+  const lastMarkWindow = useRef<ReturnType<OkFilowBridge["beginQuestion"]> | undefined>(undefined);
   const [inkStatus, setInkStatus] = useState<"usingMark" | "markOffScreen" | null>(null);
   const [asksSee, setAsksSee] = useState(true);
   /** The last answer's visuals in global DIP, for "Replay last answer". */
@@ -587,7 +589,7 @@ export default function OkFilowPanel() {
    * is the conversation's last answer (Resume after Stop, lib/buddy/turn.ts resumePlan); `said`: the
    * start of it the user already heard, which the voice does not say again.
    */
-  const ask = useCallback(async (question: string, opts: { typed?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string } } = {}) => {
+  const ask = useCallback(async (question: string, opts: { typed?: boolean; retry?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string } } = {}) => {
     if (lessonTurn.current) return;
     setRecovery(null);
     const b = okFilowBridge();
@@ -597,7 +599,7 @@ export default function OkFilowPanel() {
     const source: AskSource = opts.phone ? "phone" : "presenter";
     const plan = askPlan(source, { typed: opts.typed, typedVoice: statusRef.current?.typedVoice });
     if (opts.phone && (modeRef.current !== "idle" || opts.resume)) return;
-    const questionWindow = b.beginQuestion?.();
+    const questionWindow = panelMarkWindow(plan.capture, Boolean(opts.resume || opts.retry), lastMarkWindow, b.beginQuestion);
     setInkStatus(null);
     // The presenter asks something: a phone's question still waiting for their yes is dropped, never asked after.
     if (!opts.phone && phoneNoticeRef.current) { b.phoneAskDone?.(phoneNoticeRef.current.key, "dropped"); setPhoneNotice(null); }
@@ -764,7 +766,7 @@ export default function OkFilowPanel() {
       const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;
       markTime(tm, "captured");
       if (run.current !== id) return sendTimings(tm, "superseded", b);
-      setInkStatus(shot.userInk ? "usingMark" : shot.inkOffScreen ? "markOffScreen" : null);
+      setInkStatus(panelInkStatus(shot));
       let anchor = shot.inkAnchor;
       // What the user circled goes in two ways: burnt into the screenshot, and as grid boxes in words.
       const marked = shot.marked ?? [];
@@ -1206,7 +1208,7 @@ export default function OkFilowPanel() {
     }
     // A continuation's voice starts at the first sentence the user did not hear whole, not at the top.
     const said = sentenceParts(plan.shown).slice(0, info.heard).join("");
-    void ask(plan.question, plan.kind === "continue" ? { typed: info.typed, resume: { shown: plan.shown, said } } : { typed: info.typed });
+    void ask(plan.question, plan.kind === "continue" ? { typed: info.typed, resume: { shown: plan.shown, said } } : { typed: info.typed, retry: true });
     return true;
   }, [ask, sendMarks, setMode, speak, speaker]);
 

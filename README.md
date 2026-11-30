@@ -748,7 +748,7 @@ rerun the comparison: `docs/gauntlet/BASELINE.md`.
 
 With OK Filow enabled, use **Draw on screen** in its tray menu or press **Ctrl+Alt+Shift+D**. Choose a tool, colour and width. Use Close or the shortcut again to finish. Escape goes to your presentation. For keyboard access, open Drawing controls in the OK Filow tray menu. Select **Keep ink** first to leave the marks visible. Change the shortcut beside the OK Filow eye shortcut. The overlay capture setting also controls whether a whole-screen share includes the ink.
 
-With **Look at my screen** on, circle, underline or box a detail and ask “What is this?” while drawing or after choosing **Keep ink**. The panel shows **Using your mark** when a stroke from the past minute was added since your previous question. OK Filow answers about that area and points there. Draw again to use a mark for another question. Laser trails fade and are excluded.
+With **Look at my screen** on, circle, underline or box a detail and ask “What is this?” while drawing or after choosing **Keep ink**. The panel shows **Using your mark** for strokes added or changed since your previous question if the newest is at most a minute old. Audience phone questions leave those marks for you. Kept strokes from earlier questions stay visible on your screen and are left out of the question picture. OK Filow answers about that area and points there. Draw again to use a mark for another question. Laser trails fade and are excluded.
 
 To speak the Cloud Lab request, choose **Talk or type** on the prepared board after the lesson window is ready. Choose **Speak**, say “Open Cloud Lab”, then send the spoken words. Check the draft back on the board before approving. Typing in the board also works when the microphone is unavailable.
 

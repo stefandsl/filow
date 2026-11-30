@@ -34,6 +34,12 @@ describe("the panel and the eye", () => {
     expect(panel).toMatch(/const withScreen = stillSees\(seeing, statusRef\.current\?\.seeScreen\);\n\s*if \(seeing && !withScreen\) \{ setAsksSee\(false\); setInkStatus\(null\); anchor = undefined; \}\n(\s*(markTime|if \(tm\.marks\.fetchStart)[^\n]*\n)*\s*const res = await fetch\("\/api\/buddy\/ask", \{/);
   });
 
+  it("shows the captured mark status while thinking or speaking with the eye open", () => {
+    expect(panel).toContain('const answering = mode === "thinking" || mode === "speaking";');
+    expect(panel).toContain("setInkStatus(panelInkStatus(shot));");
+    expect(panel).toContain('answering && asksSee && inkStatus && <span>{coreText(`screenRoute.${inkStatus}`, lang)}</span>');
+  });
+
   it("the second request that finds the point is skipped once the eye is closed", () => {
     expect(panel).toMatch(/&& !seesText && stillSees\(seeing, statusRef\.current\?\.seeScreen\)\n\s*\? groundAnswer\(/);
     // and groundAnswer is called from nowhere else
