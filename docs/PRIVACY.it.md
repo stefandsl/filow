@@ -12,7 +12,7 @@ effettua richieste di rete. Dopo il riconoscimento, la domanda ordinaria conserv
 le regole del fornitore e del consenso all'invio già previste.
 Vedi [prove della parola di attivazione](okfilow/WAKE-WORD.md).
 
-Ultimo aggiornamento: 29 novembre 2026. Questo testo descrive quello che l'app Filow fa davvero,
+Ultimo aggiornamento: 1 dicembre 2026. Questo testo descrive quello che l'app Filow fa davvero,
 verificato sul suo codice (l'elenco tecnico completo è docs/okfilow/OUTBOUND.md nel codice sorgente di
 Filow). È disponibile anche in inglese: imposta la lingua di Filow sull'inglese.
 

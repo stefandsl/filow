@@ -545,3 +545,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R620 (2026-11-30, X-22): An arm changed after its results are seen needs fresh held-out cases before claiming a pass. Check both versions against their controls and report the held-out gain and uncertainty.
 - R621 (2026-11-30, X-22): Reserve the mark window for the presenter and reuse it on resume. Check a stroke followed by a phone question, a presenter question, a continuation and a new presenter question.
 - R622 (2026-11-30, X-22): Supersedes R609. Select strokes since the previous presenter question as a group when the newest is at most 60 seconds old. Check an older stroke on a second display with the newest at 60 and 61 seconds, and verify the panel status for fresh, stale and off-screen marks.
+
+- R623 (2026-12-01, 0.9.47): Identify how benchmark marks were drawn and which run produced the published figures. Check release wording against the recorded method, per-mode counts and timing after any adjustment.

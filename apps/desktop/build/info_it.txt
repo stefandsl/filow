@@ -13,7 +13,7 @@ Segnalazioni: in Filow, apri il menu Filow > Segnala un problema. Filow salva un
 
 Scegli «Disegna sullo schermo» dal menu di OK Filow nell’area di notifica o premi Ctrl+Alt+Shift+D. Puoi sottolineare una frase, evidenziare un numero o indicarlo con il puntatore laser che svanisce. La tastiera continua a controllare le diapositive. Per finire usa la stessa scorciatoia o «Chiudi». Se vuoi lasciare visibili i segni, scegli prima «Mantieni i tratti».
 
-Quando OK Filow può vedere lo schermo, cerchia un dettaglio e chiedi «Cos’è questo?». Il pannello segnala quando Filow usa il tuo segno per rispondere e indicare quel punto. Per la domanda successiva traccia un nuovo segno.
+Quando OK Filow può vedere lo schermo, cerchia un dettaglio e, mentre il segno è ancora visibile, chiedi «Cos’è questo?». Il pannello segnala quando Filow usa il tuo segno per rispondere e indicare quel punto. Per la domanda successiva traccia un nuovo segno.
 
 # Filow 0.9.46 (Beta interna)
 

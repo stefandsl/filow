@@ -13,7 +13,7 @@ Raportează o problemă: în Filow, deschide meniul Filow > Raportează o proble
 
 Alege „Desenează pe ecran” din meniul pictogramei OK Filow din zona de notificare sau apasă Ctrl+Alt+Shift+D. Poți sublinia o frază, evidenția un număr sau folosi indicatorul laser cu urmă temporară. Tastatura controlează în continuare prezentarea. Pentru a încheia, folosește aceeași combinație de taste sau alege „Închide”. Dacă vrei ca semnele să rămână vizibile, alege mai întâi „Păstrează desenul”.
 
-Când OK Filow poate vedea ecranul, încercuiește un detaliu și întreabă „Ce este aici?”. Panoul arată când Filow folosește semnul tău pentru a răspunde și a indica acel loc. Pentru următoarea întrebare, trasează un semn nou.
+Când OK Filow poate vedea ecranul, încercuiește un detaliu și, cât timp semnul este încă vizibil, întreabă „Ce este aici?”. Panoul arată când Filow folosește semnul tău pentru a răspunde și a indica acel loc. Pentru următoarea întrebare, trasează un semn nou.
 
 # Filow 0.9.46 (Beta internă)
 
