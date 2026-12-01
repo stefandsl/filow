@@ -30,11 +30,43 @@ async function savePng(pictures, bytes, now = new Date()) {
   }
 }
 
+async function bounded(operation, milliseconds) {
+  let timer;
+  try {
+    return await Promise.race([operation, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(Error("Picture capture timed out")), milliseconds);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+
+async function withoutPictureWindows(inkContents, windows, capture) {
+  const dimmed = new Map();
+  try {
+    // Native opacity also hides the background of an opaque panel without moving keyboard focus.
+    if (process.platform !== "linux") for (const win of windows) {
+      if (!win || win.isDestroyed() || !win.isVisible()) continue;
+      dimmed.set(win, win.getOpacity());
+      win.setOpacity(0);
+    }
+    await bounded(inkContents.executeJavaScript("window.prepareInkPicture()"), 1500);
+    const screens = await bounded(capture(), 5000);
+    if (inkContents.isDestroyed()) throw Error("Drawing display changed");
+    return screens;
+  } finally {
+    try {
+      if (!inkContents.isDestroyed()) await bounded(inkContents.executeJavaScript(
+        'document.documentElement.classList.remove("saving-picture")'), 1500);
+    } finally {
+      for (const [win, opacity] of dimmed) if (!win.isDestroyed()) win.setOpacity(opacity);
+    }
+  }
+}
+
 async function savePicture({ display, snapshot, allowed, sources, onlyDisplay, nativeImage, pictures }) {
   if (!allowed()) return "saveOff";
   const size = { width: Math.round(display.bounds.width * display.scaleFactor),
     height: Math.round(display.bounds.height * display.scaleFactor) };
-  const overlay = nativeImage.createFromDataURL(await snapshot());
+  const overlay = nativeImage.createFromDataURL(await bounded(snapshot(), 1500));
   if (!allowed()) return "saveOff";
   const screens = await sources(size);
   const source = screens.find(s => String(s.display_id) === String(display.id))
@@ -48,4 +80,4 @@ async function savePicture({ display, snapshot, allowed, sources, onlyDisplay, n
   await savePng(pictures(), png);
   return black ? "savedBlack" : "saved";
 }
-module.exports = { savePng, savePicture };
+module.exports = { savePng, savePicture, withoutPictureWindows };

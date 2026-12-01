@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, readdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
-import { savePng, savePicture } from "./ink/save.js";
+import { savePng, savePicture, withoutPictureWindows } from "./ink/save.js";
 import { composeInk } from "./ink/picture.mjs";
 
 it("reserves different local-time names for simultaneous saves and requires Pictures to exist", async () => {
@@ -65,4 +65,22 @@ it("preserves the write error if closing and removing the partial PNG fail", asy
     expect(close).toHaveBeenCalledOnce();
     expect(unlink).toHaveBeenCalledOnce();
   } finally { vi.restoreAllMocks(); }
+});
+
+it.each(["error", "capture timeout", "paint timeout"])("restores picture windows on %s", async failure => {
+  vi.useFakeTimers();
+  const hung = new Promise(() => {});
+  const executeJavaScript = vi.fn().mockResolvedValue(undefined);
+  const win = { isVisible: () => true, isDestroyed: () => false, getOpacity: () => 0.7, setOpacity: vi.fn() };
+  const capture = vi.fn(() => failure === "error" ? Promise.reject(Error("capture failed")) : hung);
+  if (failure === "paint timeout") executeJavaScript.mockReturnValueOnce(hung);
+  try {
+    const attempt = withoutPictureWindows({ isDestroyed: () => false, executeJavaScript }, [win], capture);
+    const rejected = expect(attempt).rejects.toThrow(failure === "error" ? "capture failed" : "timed out");
+    await vi.advanceTimersByTimeAsync(5000);
+    await rejected;
+    expect(capture).toHaveBeenCalledTimes(failure === "paint timeout" ? 0 : 1);
+    expect(executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('classList.remove'));
+    if (process.platform !== "linux") expect(win.setOpacity.mock.calls).toEqual([[0],[0.7]]);
+  } finally { vi.useRealTimers(); }
 });

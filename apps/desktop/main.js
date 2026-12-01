@@ -2241,7 +2241,7 @@ async function withoutPresenterOverlay(capture) {
   pictureCaptures++;
   try {
     if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(true);
-    return await capture();
+    return await capture(overlayWin);
   } finally {
     pictureCaptures--;
     if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(protectPresenter());

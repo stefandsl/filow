@@ -11,7 +11,7 @@ Segnalazioni: in Filow, apri il menu Filow > Segnala un problema. Filow salva un
 
 # Filow 0.9.48 (Beta interna)
 
-Attiva «Guarda il mio schermo» e scegli «Salva immagine» nella barra di disegno o nei controlli di disegno dell’area di notifica. Filow salva quello schermo con i tratti visibili in un PNG nella sottocartella Filow di Immagini. La barra resta fuori dall’immagine. Filow salva solo su richiesta e non invia nulla.
+Attiva «Guarda il mio schermo» e scegli «Salva immagine» nella barra di disegno o nei controlli di disegno dell’area di notifica. Filow salva quello schermo con i tratti visibili in un PNG nella sottocartella Filow di Immagini. La barra, l’avviso sulla visibilità dei tratti e la conferma del salvataggio restano fuori dall’immagine. Le altre finestre di Filow possono comparire. Filow salva solo su richiesta e non invia nulla.
 
 Puoi disegnare e toccare i comandi della barra con la penna o con un dito. La pressione non cambia lo spessore del tratto. Finora abbiamo provato penna e tocco solo con input simulati. La barra lascia visibile l’indicatore di stato di OK Filow e resta ferma finché il puntatore è sopra di essa.
 

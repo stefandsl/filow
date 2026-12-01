@@ -3,7 +3,7 @@ const { app, BrowserWindow, ipcMain, nativeImage } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { savePicture } = require("../apps/desktop/ink/save");
+const { savePicture, withoutPictureWindows } = require("../apps/desktop/ink/save");
 const { labels } = require("../apps/desktop/ink/controller");
 
 const dir = process.argv[2];
@@ -13,8 +13,8 @@ app.disableHardwareAcceleration();
 
 app.whenReady().then(async () => {
   const ink = path.resolve(__dirname, "../apps/desktop/ink");
-  const win = new BrowserWindow({ show:false, frame:false, webPreferences:{
-    preload:path.join(ink, "preload.js"), backgroundThrottling:false,
+  const win = new BrowserWindow({ show:false, transparent:true, backgroundColor:"#00000000", frame:false, webPreferences:{
+    offscreen:true, preload:path.join(ink, "preload.js"), backgroundThrottling:false,
   } });
   const wc = win.webContents;
   await win.loadURL("about:blank");
@@ -67,12 +67,30 @@ app.whenReady().then(async () => {
     const background = black ? [0,0,0,255] : [80,100,40,255];
     const pictures = path.join(dir, black ? "black" : "colour");
     await fs.mkdir(pictures);
+    // Exercise the toolbar's pointer handler and sandboxed IPC before reading the display.
+    const saveRequest = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(Error("Toolbar click did not request a save")), 2000);
+      ipcMain.once("ink:control", (_, action) => { clearTimeout(timer); resolve(action); });
+    });
+    const button = await wc.executeJavaScript(`(() => {
+      const r = [...document.querySelectorAll("button")].find(b => b.textContent === ${JSON.stringify(dict["menu.ink.save"])}).getBoundingClientRect();
+      return {x:r.x+r.width/2, y:r.y+r.height/2};
+    })()`);
+    for (const [type,buttons] of [["mousePressed",1],["mouseReleased",0]]) {
+      await device("Input.dispatchMouseEvent", { type, ...button, button:"left", buttons, clickCount:1 });
+    }
+    assert.equal(await saveRequest, "save");
     const status = await savePicture({ display, nativeImage, allowed:()=>true, onlyDisplay:()=>false,
       pictures:()=>pictures, snapshot:()=>wc.executeJavaScript("window.snapshotInk(true)"),
-      sources:async requested=>{
+      sources:requested=>withoutPictureWindows(wc, [], async () => {
         assert.deepEqual(requested,size);
-        return [other,{display_id:"2",thumbnail:screenImage(size, background)}];
-      },
+        // Model a capturer which sees the painted window even when protection is on.
+        const { composeInk } = await import("../apps/desktop/ink/picture.mjs");
+        const layer = (await wc.capturePage()).resize(size);
+        assert.ok(layer.toBitmap().every(byte => byte === 0), "All ink window pixels must be transparent");
+        const { image } = composeInk(screenImage(size, background), layer, size, nativeImage);
+        return [other,{display_id:"2",thumbnail:image}];
+      }),
     });
     const files = await fs.readdir(path.join(pictures,"Filow"));
     assert.equal(files.length,1);
@@ -92,7 +110,18 @@ app.whenReady().then(async () => {
       assert.ok(pixels.subarray(start,start+row.length).equals(row), "Toolbar area must show only the display");
     }
     assert.equal(status,black ? "savedBlack" : "saved");
+    wc.send("ink:notice", status);
+    const notice = () => wc.executeJavaScript(`(() => {
+      const hint = document.querySelector("#exit-hint"), box = hint.getBoundingClientRect();
+      return { text:hint.innerText, readable:document.elementFromPoint(box.x+2,box.y+2) === hint &&
+        box.right <= innerWidth && box.bottom <= innerHeight && getComputedStyle(hint).color === "rgb(20, 24, 49)" };
+    })()`);
+    if (!black) await new Promise(resolve => setTimeout(resolve, 5100));
+    const message = await notice();
+    assert.equal(message.text, dict["menu.ink."+status]);
+    assert.ok(message.text.includes("Filow") && message.readable);
   }
+  await device("Input.dispatchMouseEvent", { type:"mouseMoved", x:810, y:410 });
   // A 1280x720 monitor at 150% exposes only 853x480 DIPs.
   const compact = [{ left:169, top:10, right:684, bottom:42 }, { left:465, top:0, right:845, bottom:440 }];
   await device("Emulation.setDeviceMetricsOverride", { width:853, height:480, deviceScaleFactor:1.5, mobile:false });

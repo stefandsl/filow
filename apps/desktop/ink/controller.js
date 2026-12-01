@@ -5,7 +5,7 @@ const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","la
 // The main process owns mouse capture. A renderer may request release, never acquisition.
 function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, savePicture, hidden, text, showWindow, obstacles = () => [], logLine = () => {}, changed = () => {} }) {
   const layers = new Map(), listeners = [];
-  let active = false, keep = false, capturing = 0;
+  let active = false, keep = false, capturing = 0, saving = false;
   function listen(source, event, fn) {
     source.on(event, fn);
     listeners.push(() => source.removeListener(event, fn));
@@ -89,15 +89,15 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, savePict
       layer.mounted = true;
       activate(layer);
     }
-    else if (action === "save" && layer.mounted && !layer.saving) {
-      layer.saving = true;
-      savePicture(layer.display, () => layer.win.webContents.executeJavaScript("window.snapshotInk(true)"))
+    else if (action === "save" && layer.mounted && !saving) {
+      saving = true;
+      savePicture(layer.display, layer.win.webContents)
         .then(key => send(layer, "notice", key), error => {
           const reason = { ENOENT: "saveFolder", ENOTDIR: "saveFolder", EACCES: "saveDenied",
             EPERM: "saveDenied", EROFS: "saveDenied", ENOSPC: "saveFull", EDQUOT: "saveFull" };
           send(layer, "notice", reason[error?.code] ?? "saveFailed");
         })
-        .finally(() => { layer.saving = false; });
+        .finally(() => { saving = false; });
     }
     else if (action === "close") stop();
     else if (action === "keep" && typeof value === "boolean") {

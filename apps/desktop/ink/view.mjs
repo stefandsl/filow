@@ -5,6 +5,11 @@ const canvas = document.querySelector("#preview"), preview = canvas.getContext("
 const commands = new Map();
 const bar = document.querySelector("section"), nav = document.querySelector("nav"), warning = document.querySelector("aside");
 const model = inkModel();
+// Keep the window and its pointer targets in place while Chromium submits a transparent frame.
+window.prepareInkPicture = () => {
+  document.documentElement.classList.add("saving-picture");
+  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+};
 window.snapshotInk = (visible = false) => {
   if (!visible) return model.strokes;
   const image = document.createElement("canvas");
@@ -239,9 +244,16 @@ window.ink.listen((event, value) => {
   } else if (event === "notice") {
     const hint = document.querySelector("#exit-hint");
     hint.textContent = labels[value];
+    hint.classList.add("notice");
     arrange();
+    place(bar.offsetLeft, bar.offsetTop);
+    hint.scrollIntoView({ block: "nearest" });
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => { hint.textContent = labels.exitHint; arrange(); }, 5000);
+    noticeTimer = setTimeout(() => {
+      hint.classList.remove("notice");
+      hint.textContent = labels.exitHint;
+      arrange();
+    }, 6500);
   } else if (event === "keep") keepButton.setAttribute("aria-pressed", String(value));
   else if (event === "command" && active) commands.get(value)?.();
   else if (event === "obstacles" && JSON.stringify(obstacles) !== JSON.stringify(value)) {

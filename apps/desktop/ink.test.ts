@@ -104,6 +104,19 @@ function setup({ mount = true, failSecond = false, rejectLoad = false, obstacles
   return {api, wins, screen, powerMonitor, control, app, savePicture};
 }
 describe("ink mouse ownership", () => {
+  it("blocks another save on either display until the first finishes", async () => {
+    const { control, wins, savePicture } = setup();
+    let finish!: (key: string) => void;
+    savePicture.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    control(wins[0], "save");
+    control(wins[1], "save");
+    control(wins[0], "save");
+    expect(savePicture).toHaveBeenCalledTimes(1);
+    finish("saved");
+    await vi.waitFor(() => expect(wins[0].webContents.send).toHaveBeenCalledWith("ink:notice","saved"));
+    control(wins[1], "save");
+    expect(savePicture).toHaveBeenCalledTimes(2);
+  });
   it.each([["ENOENT","saveFolder"],["EACCES","saveDenied"],["ENOSPC","saveFull"],["unknown","saveFailed"]])(
     "reports %s on the requesting toolbar, without focusing it", async (code, message) => {
       const { control, wins, savePicture } = setup();
@@ -111,7 +124,7 @@ describe("ink mouse ownership", () => {
       savePicture.mockRejectedValueOnce({code});
       control(wins[1],"save");
       await vi.waitFor(() => expect(wins[1].webContents.send).toHaveBeenCalledWith("ink:notice",message));
-      expect(savePicture).toHaveBeenCalledWith(expect.objectContaining({id:9}),expect.any(Function));
+      expect(savePicture).toHaveBeenCalledWith(expect.objectContaining({id:9}),wins[1].webContents);
       expect(wins[1].focus).not.toHaveBeenCalled();
     });
 

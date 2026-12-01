@@ -25,6 +25,7 @@ const { cleanShow, showFor } = require("./okfilow-media");
 const { clampBounds, movedBounds, localRect, panelPosition } = require("./okfilow-move");
 const { createEscapeObserver, escTarget } = require("./okfilow-esc");
 const { createPractice } = require("./tour");
+const { savePicture, withoutPictureWindows } = require("./ink/save");
 const { overlayRects, inkPlacement } = require("./okfilow-rects");
 const { modelBounds } = require("./okfilow-model-place");
 const { answerRoot, defaultAnswerDir, writeAnswer, deleteAnswers } = require("./okfilow-answers");
@@ -257,9 +258,11 @@ function createOkFilow(deps) {
   const ink = require("./ink/controller").createInk({
     BrowserWindow, screen, powerMonitor, ipcMain, app, showWindow, logLine, changed: refreshTray,
     obstacles: placement.forDisplay,
-    savePicture: (display, snapshot) => require("./ink/save").savePicture({
-      display, snapshot, nativeImage, pictures: () => app.getPath("pictures"),
-      allowed: () => mayCapture(cfg()), sources: size => deps.withoutPresenterOverlay(() => protectedSources(size)),
+    savePicture: (display, inkContents) => savePicture({
+      display, nativeImage, pictures: () => app.getPath("pictures"),
+      snapshot: () => inkContents.executeJavaScript("window.snapshotInk(true)"),
+      allowed: () => mayCapture(cfg()),
+      sources: size => deps.withoutPresenterOverlay(presenter => protectedSources(size, true, { inkContents, presenter })),
       onlyDisplay: () => screen.getAllDisplays().length === 1,
     }),
     hidden: () => Boolean(getSettings().overlayHidden), text: key => menuText("ink." + key),
@@ -1572,14 +1575,18 @@ function createOkFilow(deps) {
     previousQuestion = Date.now();
     return { previous, started: previousQuestion };
   }
-  async function protectedSources(thumbnailSize, images) {
+  async function protectedSources(thumbnailSize, images, picture) {
     if (qaScreen) return [];
     const want = { images, seeScreen: cfg().seeScreen };
     return await screenSources(want, async () => {
       pendingCaptures++;
       try {
         protectAll(true);
-        return await ink.withoutLayer(() => desktopCapturer.getSources({ types: ["screen"], thumbnailSize }));
+        const read = () => mayCapture(cfg())
+          ? desktopCapturer.getSources({ types: ["screen"], thumbnailSize }) : [];
+        return await ink.withoutLayer(() => picture
+          ? withoutPictureWindows(picture.inkContents, [...allWindows(), picture.presenter], read)
+          : read());
       } finally {
         pendingCaptures--;
         protectAll(hidden());

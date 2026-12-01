@@ -51,7 +51,7 @@ describe("stopping an answer (desktop shell)", () => {
     expect(capture).toContain("const wantImages = mayCapture(want);");
     expect(capture).toContain("const pendingInk = wantImages ? ink.snapshot(opts.questionWindow ?? beginQuestion()) : [];");
     expect(capture).toContain("await protectedSources(");
-    expect(main).toMatch(/await screenSources\(want, async \(\) => \{[\s\S]*?ink\.withoutLayer\(\(\) => desktopCapturer\.getSources/);
+    expect(main).toMatch(/await screenSources\(want, async \(\) => \{[\s\S]*?desktopCapturer\.getSources[\s\S]*?ink\.withoutLayer\(\(\) => picture/);
     expect(main).toContain('if (wantImages && !out.images.length) throw');
     const preload = source("okfilow-preload.js");
     expect(preload).toContain('onStop: on("okfilow:stop")');

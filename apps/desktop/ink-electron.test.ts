@@ -5,12 +5,12 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { DICTIONARIES } from "../../packages/core/src/i18n";
 
-it("saves the marked display and fits the Russian touch toolbar around its pill and panel", () => {
+it.each(["en","it","ja","ro","ru"] as const)("saves the marked display and shows the %s destination on the restored toolbar", lang => {
   const temp = path.resolve("tmp");
   mkdirSync(temp, { recursive:true });
   const dir = mkdtempSync(path.join(temp, "ink-electron-"));
   try {
-    writeFileSync(path.join(dir, "labels.json"), JSON.stringify(DICTIONARIES.ru));
+    writeFileSync(path.join(dir, "labels.json"), JSON.stringify(DICTIONARIES[lang]));
     const env = { ...process.env };
     delete env.ELECTRON_RUN_AS_NODE;
     const electron = createRequire(import.meta.url)("electron");
