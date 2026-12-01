@@ -547,3 +547,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R622 (2026-11-30, X-22): Supersedes R609. Select strokes since the previous presenter question as a group when the newest is at most 60 seconds old. Check an older stroke on a second display with the newest at 60 and 61 seconds, and verify the panel status for fresh, stale and off-screen marks.
 
 - R623 (2026-12-01, 0.9.47): Identify how benchmark marks were drawn and which run produced the published figures. Check release wording against the recorded method, per-mode counts and timing after any adjustment.
+
+- R624 (2026-12-01, X-22): Place the default drawing toolbar using the visible overlay elements and panel bounds on its display. Check a late or resized pill and panel, wrapped translations at 150% scaling, and a toolbar moved by drag or tray command.

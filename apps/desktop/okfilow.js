@@ -253,8 +253,15 @@ function createOkFilow(deps) {
         || new URL(event.senderFrame.url).pathname !== "/okfilow/panel") return false;
     return Boolean(await deps.openPreparedBoard?.());
   });
+  const overlayObstacles = new WeakMap();
   const ink = require("./ink/controller").createInk({
     BrowserWindow, screen, powerMonitor, ipcMain, app, showWindow, logLine, changed: refreshTray,
+    obstacles: display => {
+      const w = overlays.get(display.id);
+      const rects = w && !w.isDestroyed() && w.isVisible() ? overlayObstacles.get(w) || [] : [];
+      const panelRect = panel && !panel.isDestroyed() && panel.isVisible() && localRect(panel.getBounds(), display.bounds);
+      return panelRect ? [...rects, panelRect] : rects;
+    },
     hidden: () => Boolean(getSettings().overlayHidden), text: key => menuText("ink." + key),
   });
   let inkBound = { choice: "", accelerator: null, state: "none" };
@@ -718,6 +725,15 @@ function createOkFilow(deps) {
     });
   });
 
+  ipcMain.on("okfilow:inkObstacles", (e, rects) => {
+    if (!ourSender(e) || !Array.isArray(rects)) return;
+    const w = [...overlays.values()].find(win => !win.isDestroyed() && win.webContents === e.sender);
+    if (!w) return;
+    overlayObstacles.set(w, rects.slice(0, 2).filter(r => r &&
+      [r.left, r.top, r.right, r.bottom].every(Number.isFinite) && r.right > r.left && r.bottom > r.top));
+    ink.refreshPlacement();
+  });
+
   // ---- overlays ----
   function buildOverlays() {
     const displays = screen.getAllDisplays();
@@ -752,6 +768,8 @@ function createOkFilow(deps) {
         });
         applyMouse(w);
         watchHitRects(w);
+        for (const event of ["show", "hide", "closed"]) w.on(event, ink.refreshPlacement);
+        w.webContents.on("did-start-loading", () => { overlayObstacles.delete(w); ink.refreshPlacement(); });
         w.setAlwaysOnTop(true, "screen-saver");
         w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         w.setContentProtection(hidden()); // out of the user's recordings unless they allow it
@@ -976,6 +994,7 @@ function createOkFilow(deps) {
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload, backgroundThrottling: false },
     });
     panel.setContentProtection(hidden());
+    for (const event of ["show", "hide", "closed", "move", "resize"]) panel.on(event, ink.refreshPlacement);
     panel.on("blur", () => panel && !panel.isDestroyed() && !noticeOpen && panel.hide());
     panel.on("hide", () => { panelQuestion = false; clearLessonDraft(); });
     panel.on("closed", () => { lessonDraft.clear(); panelReady = false; panelQuestion = false; panel = null; noticeOpen = false; outbound.clear("web:"); });

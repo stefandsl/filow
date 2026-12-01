@@ -3,7 +3,7 @@ const path = require("node:path");
 const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls"];
 
 // The main process owns mouse capture. A renderer may request release, never acquisition.
-function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, text, showWindow, logLine = () => {}, changed = () => {} }) {
+function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, text, showWindow, obstacles = () => [], logLine = () => {}, changed = () => {} }) {
   const layers = new Map(), listeners = [];
   let active = false, keep = false, capturing = 0;
   function listen(source, event, fn) {
@@ -27,9 +27,13 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
     }
     if (wasActive) changed();
   }
+  function refreshPlacement() {
+    if (active) for (const layer of layers.values()) send(layer, "obstacles", obstacles(layer.display));
+  }
   function activate(layer) {
     if (!active || !layer.mounted) return;
     const w = layer.win;
+    send(layer, "obstacles", obstacles(layer.display));
     send(layer, "active", true);
     if (!showWindow(w, "screen ink", true)) return;
     w.setIgnoreMouseEvents(false);
@@ -154,7 +158,7 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
       for (const {win} of layers.values()) win.setContentProtection(capturing > 0 || hidden());
     }
   }
-  return { toggle, menu, raise, protection, snapshot, withoutLayer, active: () => active, stop: () => stop(),
+  return { toggle, menu, raise, refreshPlacement, protection, snapshot, withoutLayer, active: () => active, stop: () => stop(),
     setEnabled(enabled) { if (!enabled && active) stop(); },
     dispose() { reset(); for (const remove of listeners) remove(); } };
 }

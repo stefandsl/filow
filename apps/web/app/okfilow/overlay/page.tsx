@@ -437,12 +437,23 @@ export default function OkFilowOverlay() {
   // handles. Main lets clicks in only under the real cursor there (apps/desktop/okfilow-hit.js).
   useEffect(() => {
     let sent = "";
+    let lastLayout = "";
     const report = () => {
       const rects = itemHitRects(document.querySelectorAll('.okf-media-tile, .okf-slide:not(.okf-slide--measuring), .okf-cards:not(.okf-cards--measuring):not(.okf-cards--leaving) :is(.okf-card, .okf-cards-bar), .okf-cards[data-okf-grip-active="true"], .okf-bubble--answer:not(.okf-hidden)'), bubble.current);
       keepOff.current.media = Array.from(document.querySelectorAll(".okf-media-tile, .okf-slide:not(.okf-slide--measuring)"), (el) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       });
+      const layout = [pillSpot.current, holds.current.shown ? bubble.current : null].flatMap(el => {
+        if (!el) return [];
+        const { left, top, right, bottom } = el.getBoundingClientRect();
+        return [{ left, top, right, bottom }];
+      });
+      const layoutKey = JSON.stringify(layout);
+      if (layoutKey !== lastLayout) {
+        lastLayout = layoutKey;
+        okFilowBridge()?.inkObstacles?.(layout);
+      }
       const key = JSON.stringify(rects);
       if (key !== sent) { sent = key; okFilowBridge()?.overlayRects?.(rects); }
     };

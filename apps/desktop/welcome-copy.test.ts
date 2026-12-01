@@ -8,6 +8,7 @@ const SHIPPED_BRAND_FEATURES = [
   { key: "welcome.featureSlides", icon: "slides" },
   { key: "welcome.featurePhone", icon: "phone" },
   { key: "welcome.featureBuddy", icon: "ask" },
+  { key: "welcome.featureInk", icon: "edit" },
   { key: "welcome.featureWhiteboard", icon: "board" },
   { key: "welcome.featureDictation", icon: "mic" },
   { key: "welcome.featureDaily", icon: "calendar" },
@@ -18,6 +19,7 @@ const SHIPPED_GUIDE_FEATURES = [
   { key: "welcome.guideSlides", icon: "slides" },
   { key: "welcome.guidePhone", icon: "phone" },
   { key: "welcome.guideBuddy", icon: "ask" },
+  { key: "welcome.guideInk", icon: "edit" },
   { key: "welcome.guideWhiteboard", icon: "board" },
   { key: "welcome.guideDictation", icon: "mic" },
   { key: "welcome.guideDaily", icon: "calendar" },
@@ -51,7 +53,7 @@ describe("setup card copy is true", () => {
 describe("onboarding shows every shipped feature and never advertises held ones", () => {
   const html = readFileSync(new URL("./welcome.html", import.meta.url), "utf8");
 
-  it("lists all seven shipped features in the brand panel with shared icons", () => {
+  it("lists all eight shipped features in the brand panel with shared icons", () => {
     const brandBlock = html.match(/<ul class="features"[\s\S]*?<\/ul>/)?.[0] ?? "";
     expect(brandBlock).toBeTruthy();
     for (const { key, icon } of SHIPPED_BRAND_FEATURES) {

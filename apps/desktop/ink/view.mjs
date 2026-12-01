@@ -125,6 +125,49 @@ function place(x,y) {
   bar.style.left = Math.max(0, Math.min(innerWidth-bar.offsetWidth, x)) + "px";
   bar.style.top = Math.max(0, Math.min(innerHeight-bar.offsetHeight, y)) + "px";
 }
+let obstacles = [], moved = false;
+function moveBar(x, y) {
+  moved = true;
+  place(x, y);
+}
+
+function arrange() {
+  if (!active) return;
+  if (moved) return place(bar.offsetLeft, bar.offsetTop);
+  // Try the widest clear column first. Measure wrapped labels at that width.
+  const gap = 12;
+  const lefts = [gap, ...obstacles.map(r => Math.ceil(r.right + gap))];
+  const rights = [innerWidth, ...obstacles.map(r => Math.floor(r.left - gap))];
+  const tops = [gap, ...obstacles.map(r => Math.ceil(r.bottom + gap))];
+  bar.style.width = "";
+  bar.style.maxHeight = "";
+  const normalWidth = bar.offsetWidth;
+  const columns = lefts.flatMap(x => rights.map(right => ({ x, width: Math.min(normalWidth, right - x) })))
+    .filter(c => c.width > 0 && c.x >= 0 && c.x + c.width <= innerWidth)
+    .sort((a, b) => b.width - a.width || a.x - b.x);
+  let best;
+  for (const { x, width } of columns) {
+    bar.style.width = width + "px";
+    if (bar.offsetWidth > width) continue;
+    const height = Math.ceil(bar.getBoundingClientRect().height);
+    for (const y of tops) {
+      let bottom = innerHeight;
+      for (const r of obstacles) {
+        if (x + width <= r.left || x >= r.right || y >= r.bottom) continue;
+        bottom = Math.min(bottom, r.top);
+      }
+      const room = Math.floor(bottom - y);
+      if (room >= height) return place(x, y);
+      if (room > 0 && (!best || width * room > best.width * best.room)) best = { x, y, width, room };
+    }
+  }
+  // With very little free space keep the controls reachable by scrolling.
+  bar.style.width = best ? best.width + "px" : "";
+  bar.style.maxHeight = best ? best.room + "px" : "";
+  place(best?.x ?? gap, best?.y ?? gap);
+}
+window.addEventListener("resize", arrange);
+
 function toolbar(keep) {
   let offset;
   const move = button("move", e => {
@@ -132,11 +175,11 @@ function toolbar(keep) {
     offset = [e.clientX-bar.offsetLeft, e.clientY-bar.offsetTop];
   });
   move.className = "move"; move.textContent = "✥"; move.setAttribute("aria-label", labels.move); move.title = labels.move;
-  move.onpointermove = e => { if (offset) place(e.clientX-offset[0], e.clientY-offset[1]); };
+  move.onpointermove = e => { if (offset) moveBar(e.clientX-offset[0], e.clientY-offset[1]); };
   move.onlostpointercapture = () => { offset = null; };
   const directions = [["←",-16,0], ["→",16,0], ["↑",0,-16], ["↓",0,16]];
   for (const [key, dx, dy] of directions) {
-    commands.set(key, () => place(bar.offsetLeft+dx, bar.offsetTop+dy));
+    commands.set(key, () => moveBar(bar.offsetLeft+dx, bar.offsetTop+dy));
   }
   choices(["pen","marker","arrow","rect","laser","eraser"], "tool", key => { finish(true); tool = key; });
   choices(Object.keys(palette), "colour", key => { colour = key; });
@@ -163,10 +206,12 @@ window.ink.listen((event, value) => {
   } else if (event === "active") {
     active = value; bar.hidden = !active;
     document.body.classList.toggle("active", active);
+    arrange();
     if (!active) { trail = []; finish(true); }
   } else if (event === "keep") keepButton.setAttribute("aria-pressed", String(value));
   else if (event === "command" && active) commands.get(value)?.();
-  else if (event === "protected") warning.hidden = !value;
+  else if (event === "obstacles") { obstacles = value; arrange(); }
+  else if (event === "protected") { warning.hidden = !value; arrange(); }
   else if (event === "clear") { model.clear(); dirty = true; trail = []; finish(false); }
 });
 window.ink.control("ready");

@@ -41,6 +41,7 @@ contextBridge.exposeInMainWorld("okFilow", {
   onResetLayout: on("okfilow:resetLayout"),
   onModelBounds: on("okfilow:modelBounds"),
   media: (show) => ipcRenderer.send("okfilow:media", show),
+  inkObstacles: (rects) => ipcRenderer.send("okfilow:inkObstacles", rects),
   overlayRects: (rects) => ipcRenderer.send("okfilow:overlay:rects", rects),
   closeModel: () => ipcRenderer.send("okfilow:model:close"),
   askAbout: (text) => ipcRenderer.send("okfilow:askAbout", text),

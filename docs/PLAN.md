@@ -336,6 +336,8 @@ X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and sha
    The run leaves open whether marks help answer accuracy. The measured difference was -1.7 points. The paired 95% interval across cases (-10.0 to +5.0 points) includes zero, so the run detected no clear harm and remains compatible with a loss. The marked answer started sooner (median 796 vs 2000 ms), though concurrent tests made timings noisy. A valid rerun still needs questions that ask for a value read at the mark and a grader that checks that value. Freeze the set before either arm runs. R-212 remains In progress pending the packaged voice check and physical mixed-scale display test. [Marked trial](../scripts/bench/pointing/README.md#marked-questions)
 3. Save the annotated screen and support pen and touch input (R-213 through R-215).
 
+The default drawing toolbar covered the status pill. It now fits around the visible pill, answer bubble and panel until moved by the user. Packaged placement and physical mixed-scale displays await verification.
+
 Windows worktree check (30 November 2026): on 4c7ca8af, mouse clicks reached Tool, Ink colour and Stroke width, but none opened or changed value. Drag, Undo, Clear, Keep ink and Close worked. With the pointer-down buttons, all six tools, five colours, three widths and the five existing actions worked with the presenter in the foreground. The laser preview faded and closing with Keep ink retained the stroke. For R-203, the tray commands are implemented and their labels were checked in five languages. The packaged keyboard walkthrough is pending.
 
 **Requests**

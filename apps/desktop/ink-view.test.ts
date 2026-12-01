@@ -67,3 +67,70 @@ it("captures pen and shape previews independently of committed ink", async () =>
     expect(saved.stroke).toHaveBeenCalledTimes(1);
   } finally { vi.unstubAllGlobals(); }
 });
+
+// Pill widths and full-width toolbar heights measured in Electron with the shipped labels.
+it.each([
+  { lang: "en", pillWidth: 400, barHeight: 122 },
+  { lang: "it", pillWidth: 466, barHeight: 122 },
+  { lang: "ru", pillWidth: 515, barHeight: 141 },
+  { lang: "ro", pillWidth: 418, barHeight: 141 },
+  { lang: "ja", pillWidth: 427, barHeight: 146 },
+])("keeps the $lang toolbar clear until the presenter moves it", async ({ lang, pillWidth, barHeight }) => {
+  vi.resetModules();
+  document.body.innerHTML = new DOMParser().parseFromString(
+    readFileSync("apps/desktop/ink/index.html", "utf8"), "text/html",
+  ).body.innerHTML;
+  const css = document.createElement("style");
+  css.textContent = readFileSync("apps/desktop/ink/style.css", "utf8");
+  document.head.append(css);
+  const bar = document.querySelector("section")!;
+  const coord = (axis: "top" | "left") => parseFloat(getComputedStyle(bar)[axis]);
+  // The ink CSS caps width at 560. The packaged English pill measured x445..842,
+  // with the overlay stylesheet placing its 32px box at y10.
+  Object.defineProperties(bar, {
+    offsetWidth: { get: () => parseFloat(bar.style.width) || 560 },
+    offsetHeight: { get: () => barHeight },
+    offsetLeft: { get: () => coord("left") }, offsetTop: { get: () => coord("top") },
+  });
+  vi.spyOn(bar, "getBoundingClientRect").mockImplementation(() => new DOMRect(coord("left"), coord("top"), bar.offsetWidth, bar.offsetHeight));
+  vi.stubGlobal("innerWidth", 1280);
+  vi.stubGlobal("innerHeight", 720);
+  let deliver!: (key: string, value: unknown) => void;
+  vi.stubGlobal("ink", { listen: (fn: typeof deliver) => { deliver = fn; }, control: vi.fn() });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({ setTransform() {} }) as CanvasRenderingContext2D);
+  try {
+    await import("./ink/view.mjs");
+    deliver("init", { display: { id: 2, bounds: { x: -1280, y: -80, width: 1280, height: 720 } }, labels: {}, keep: false });
+    deliver("active", true);
+    expect([coord("left"), coord("top")]).toEqual([12, 12]);
+    deliver("obstacles", [{ left: 445, top: 10, right: 842, bottom: 42 }]);
+    expect(coord("top")).toBeGreaterThanOrEqual(42);
+    // 1280x720 at 150%. The separate panel is 380x520 DIP and can span
+    // the full viewport height. Send its intersection on the negative-origin display.
+    vi.stubGlobal("innerWidth", 853);
+    vi.stubGlobal("innerHeight", 480);
+    const { localRect } = await import("./okfilow-move.js");
+    const display = { x: -853, y: -80, width: 853, height: 480 };
+    const panel = localRect({ x: display.x + 8, y: display.y + 8, width: 380, height: 520 }, display);
+    const left = (853 - pillWidth) / 2;
+    deliver("obstacles", [panel, { left, top: 10, right: left + pillWidth, bottom: 42 }]);
+    expect(coord("left")).toBeGreaterThanOrEqual(panel.right);
+    expect(coord("top")).toBeGreaterThanOrEqual(42);
+    expect(coord("left") + bar.offsetWidth).toBeLessThanOrEqual(853);
+    expect(coord("top") + bar.offsetHeight).toBeLessThanOrEqual(480);
+
+    const autoY = coord("top");
+    if (lang === "en") {
+      const handle = bar.querySelector<HTMLButtonElement>(".move")!;
+      handle.setPointerCapture = vi.fn();
+      const pointer = (y: number) => Object.assign(new MouseEvent("pointermove", {
+        clientX: coord("left") + 2, clientY: y,
+      }), { isPrimary: true, pointerId: 7 }) as PointerEvent;
+      handle.onpointerdown!.call(handle, pointer(autoY + 2));
+      handle.onpointermove!.call(handle, pointer(autoY + 18));
+    } else deliver("command", "↓");
+    const manualX = coord("left");
+    deliver("obstacles", []);
+    expect([coord("left"), coord("top")]).toEqual([manualX, autoY + 16]);
+  } finally { css.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); }
+});
