@@ -257,6 +257,11 @@ function createOkFilow(deps) {
   const ink = require("./ink/controller").createInk({
     BrowserWindow, screen, powerMonitor, ipcMain, app, showWindow, logLine, changed: refreshTray,
     obstacles: placement.forDisplay,
+    savePicture: (display, snapshot) => require("./ink/save").savePicture({
+      display, snapshot, nativeImage, pictures: () => app.getPath("pictures"),
+      allowed: () => mayCapture(cfg()), sources: size => deps.withoutPresenterOverlay(() => protectedSources(size)),
+      onlyDisplay: () => screen.getAllDisplays().length === 1,
+    }),
     hidden: () => Boolean(getSettings().overlayHidden), text: key => menuText("ink." + key),
   });
   let inkBound = { choice: "", accelerator: null, state: "none" };
@@ -284,7 +289,8 @@ function createOkFilow(deps) {
 
   const preload = path.join(__dirname, "okfilow-preload.js");
   /** Content protection keeps OK Filow out of screenshots and recordings unless the user allows them. */
-  const hidden = () => !QA_VISIBLE && !cfg().allowScreenshots;
+  let pendingCaptures = 0;
+  const hidden = () => pendingCaptures > 0 || (!QA_VISIBLE && !cfg().allowScreenshots);
   const allWindows = () => [panel, modelWin, boardWin, ...overlays.values()].filter((w) => w && !w.isDestroyed());
   const protectAll = (on) => {
     for (const w of allWindows()) w.setContentProtection(on);
@@ -1566,6 +1572,20 @@ function createOkFilow(deps) {
     previousQuestion = Date.now();
     return { previous, started: previousQuestion };
   }
+  async function protectedSources(thumbnailSize, images) {
+    if (qaScreen) return [];
+    const want = { images, seeScreen: cfg().seeScreen };
+    return await screenSources(want, async () => {
+      pendingCaptures++;
+      try {
+        protectAll(true);
+        return await ink.withoutLayer(() => desktopCapturer.getSources({ types: ["screen"], thumbnailSize }));
+      } finally {
+        pendingCaptures--;
+        protectAll(hidden());
+      }
+    });
+  }
   async function capture(opts = {}) {
     // The eye closed (the stored setting is "off"): no picture is taken, whoever asks and whatever they ask for.
     const want = { images: opts.images, seeScreen: cfg().seeScreen };
@@ -1591,15 +1611,7 @@ function createOkFilow(deps) {
     const named = scanForShot(uia, ordered, { pictures: wantImages, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: allWindows().map(windowHandle).filter(Boolean) });
     // Starting native capture can block Electron from delivering a ready renderer reply.
     const inkStrokes = await pendingInk;
-    const sources = await screenSources(want, async () => {
-      if (!hidden()) protectAll(true); // the model never sees OK Filow itself
-      try {
-        const getSources = () => desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: Math.min(maxW, 2560), height: Math.min(maxH, 2560) } });
-        return await ink.withoutLayer(getSources);
-      } finally {
-        if (!hidden()) protectAll(false);
-      }
-    });
+    const sources = await protectedSources({ width: Math.min(maxW, 2560), height: Math.min(maxH, 2560) }, wantImages);
     const markedDisplays = new Set(inkStrokes.map(s => s.displayId));
     const compositor = inkStrokes.length ? await import("./ink/picture.mjs") : null;
     const selected = await Promise.race([selection, new Promise((r) => setTimeout(() => r(""), 1200))]);

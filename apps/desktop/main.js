@@ -1797,6 +1797,7 @@ function startOkFilow() {
   try {
     okFilow = require("./okfilow").createOkFilow({
       firstWindowShown: firstWindowShown.promise,
+      withoutPresenterOverlay,
       appUrl: APP_URL,
       getSettings: () => settings,
       saveSettings,
@@ -2234,6 +2235,18 @@ async function offerLocalAi() {
 
 const { createFloatingWindow, createPointsWindow } = require("./points-window");
 let overlayWin = null;
+let pictureCaptures = 0;
+const protectPresenter = () => pictureCaptures > 0 || Boolean(settings.overlayHidden);
+async function withoutPresenterOverlay(capture) {
+  pictureCaptures++;
+  try {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(true);
+    return await capture();
+  } finally {
+    pictureCaptures--;
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(protectPresenter());
+  }
+}
 let stopSlideShowWatch = null;
 let slideShow = { running: false, index: -1, total: 0, title: "" };
 
@@ -2310,7 +2323,7 @@ async function openOverlay() {
     bounds: { width: b.width || 440, height: b.height || 360, x: b.x, y: b.y },
     background: uiTheme() === "dark" ? "#121212" : "#f6f7f9",
     opacity: settings.overlayOpacity || 0.94,
-    hidden: settings.overlayHidden,
+    hidden: protectPresenter(),
     saveBounds: (bounds) => {
       settings.overlayBounds = bounds;
       saveSettings();
@@ -2681,7 +2694,7 @@ function buildMenu(win) {
             settings.overlayHidden = item.checked;
             okFilow?.updateInkProtection();
             saveSettings();
-            if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(item.checked);
+            if (overlayWin && !overlayWin.isDestroyed()) overlayWin.setContentProtection(protectPresenter());
           },
         },
         {

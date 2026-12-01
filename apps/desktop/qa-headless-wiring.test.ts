@@ -42,10 +42,11 @@ describe("FILOW_QA_HEADLESS wiring in main.js and okfilow.js", () => {
     const c = code(source("okfilow.js"));
     expect(c).not.toMatch(/showMessageBox/);
     expect(c).toMatch(/const TrayClass = trayFor\(Tray\);\s*tray = new TrayClass\(img\);/);
+    expect(c).toMatch(/async function protectedSources\([^)]*\) \{\s*if \(qaScreen\) return \[\];/);
     const capture = c.slice(c.indexOf("async function capture("));
     expect(capture.indexOf("if (qaScreen)")).toBeGreaterThan(0);
     expect(capture.indexOf("if (qaScreen)")).toBeLessThan(capture.indexOf("screen.getAllDisplays()"));
-    expect(capture.indexOf("if (qaScreen)")).toBeLessThan(capture.indexOf("desktopCapturer.getSources"));
+    expect(capture.indexOf("if (qaScreen)")).toBeLessThan(capture.indexOf("await protectedSources("));
   });
 
   it("main.js keeps the test switches of the speed baseline out of a released build", () => {

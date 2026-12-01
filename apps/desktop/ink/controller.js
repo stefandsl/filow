@@ -1,9 +1,9 @@
 "use strict";
 const path = require("node:path");
-const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls"];
+const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls","save","saved","saveOff","saveFailed","saveFolder","saveDenied","saveFull"];
 
 // The main process owns mouse capture. A renderer may request release, never acquisition.
-function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, text, showWindow, obstacles = () => [], logLine = () => {}, changed = () => {} }) {
+function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, savePicture, hidden, text, showWindow, obstacles = () => [], logLine = () => {}, changed = () => {} }) {
   const layers = new Map(), listeners = [];
   let active = false, keep = false, capturing = 0;
   function listen(source, event, fn) {
@@ -89,6 +89,16 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
       layer.mounted = true;
       activate(layer);
     }
+    else if (action === "save" && layer.mounted && !layer.saving) {
+      layer.saving = true;
+      savePicture(layer.display, () => layer.win.webContents.executeJavaScript("window.snapshotInk(true)"))
+        .then(key => send(layer, "notice", key), error => {
+          const reason = { ENOENT: "saveFolder", ENOTDIR: "saveFolder", EACCES: "saveDenied",
+            EPERM: "saveDenied", EROFS: "saveDenied", ENOSPC: "saveFull", EDQUOT: "saveFull" };
+          send(layer, "notice", reason[error?.code] ?? "saveFailed");
+        })
+        .finally(() => { layer.saving = false; });
+    }
     else if (action === "close") stop();
     else if (action === "keep" && typeof value === "boolean") {
       keep = value;
@@ -119,7 +129,7 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, hidden, 
       { label: text("move"), submenu: ["←","→","↑","↓"].map(key => ({
         label: key, click: () => send(layer, "command", key),
       })) },
-      ...["undo","clear","keep","close"].map(key => ({
+      ...["undo","clear","keep","save","close"].map(key => ({
         label: text(key), click: () => send(layer, "command", key),
       })),
     ];

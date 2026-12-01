@@ -84,7 +84,8 @@ function setup({ mount = true, failSecond = false, rejectLoad = false, obstacles
   const screen = Object.assign(new EventEmitter(), { getAllDisplays: () => [display, { ...display, id: 9 }],
     getDisplayNearestPoint: () => display, getCursorScreenPoint: () => ({x: 0,y: 0}) });
   const powerMonitor = new EventEmitter(), ipcMain = new EventEmitter(), app = new EventEmitter();
-  const api = createInk({ BrowserWindow: Win, screen, powerMonitor, ipcMain, app, obstacles, hidden: () => false, text: String, showWindow: () => true });
+  const savePicture = vi.fn().mockResolvedValue("saved");
+  const api = createInk({ savePicture, BrowserWindow: Win, screen, powerMonitor, ipcMain, app, obstacles, hidden: () => false, text: String, showWindow: () => true });
   function control(w: Win, key: string, value?: boolean) {
     ipcMain.emit("ink:control", { sender: w.webContents, senderFrame: w.webContents.mainFrame }, key, value);
   }
@@ -100,9 +101,20 @@ function setup({ mount = true, failSecond = false, rejectLoad = false, obstacles
     expect(w.setBounds).toHaveBeenCalledWith(display.bounds);
     expect(w.setIgnoreMouseEvents).toHaveBeenLastCalledWith(false);
   }
-  return {api, wins, screen, powerMonitor, control, app};
+  return {api, wins, screen, powerMonitor, control, app, savePicture};
 }
 describe("ink mouse ownership", () => {
+  it.each([["ENOENT","saveFolder"],["EACCES","saveDenied"],["ENOSPC","saveFull"],["unknown","saveFailed"]])(
+    "reports %s on the requesting toolbar, without focusing it", async (code, message) => {
+      const { control, wins, savePicture } = setup();
+      expect(savePicture).not.toHaveBeenCalled();
+      savePicture.mockRejectedValueOnce({code});
+      control(wins[1],"save");
+      await vi.waitFor(() => expect(wins[1].webContents.send).toHaveBeenCalledWith("ink:notice",message));
+      expect(savePicture).toHaveBeenCalledWith(expect.objectContaining({id:9}),expect.any(Function));
+      expect(wins[1].focus).not.toHaveBeenCalled();
+    });
+
   it("routes changes to the status pill from the reporting overlay to its ink layer", () => {
     const overlay = { webContents: {}, isVisible: () => true, isDestroyed: () => false };
     const placement = inkPlacement(new Map([[display.id, overlay]]), () => null);
@@ -223,6 +235,8 @@ describe("ink mouse ownership", () => {
     api.menu()[0].submenu[1].submenu[0].submenu[1].click();
     expect(wins[1].webContents.send).toHaveBeenCalledWith("ink:command","marker");
     expect(wins[0].webContents.send).not.toHaveBeenCalledWith("ink:command","marker");
+    api.menu()[0].submenu[1].submenu.find((item: {label:string}) => item.label === "save").click();
+    expect(wins[1].webContents.send).toHaveBeenCalledWith("ink:command","save");
     api.stop();
     expect(api.menu()).toEqual([]);
   });

@@ -345,7 +345,7 @@ describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)"
     expect(capture).toMatch(/scanForShot\(uia, ordered, \{ pictures: wantImages, toRect: [^\n]*dipToScreenRect\(null, b\)\), skip: allWindows\(\)\.map\(windowHandle\)\.filter\(Boolean\) \}\)/);
     expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("await pendingInk"));
     // the scan starts before getSources, so the two run together
-    expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("screenSources("));
+    expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("protectedSources("));
     expect(capture).toMatch(/pictured\[at\] = index;/);
     expect(capture).toMatch(/out\.elements = await named\(pictured, crops\);\n\s*return out;/);
     const start = main.slice(main.indexOf("  function start() {"), main.indexOf("  function dispose() {"));

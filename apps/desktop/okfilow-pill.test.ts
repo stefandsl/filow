@@ -70,9 +70,9 @@ describe("the eye closed means no picture of the screen, whoever asks", () => {
     expect(nextCfg(restarted, { seeScreen: "on" }).seeScreen).toBe("on");
     // A value that is not a choice falls back to "auto", never to a guess.
     expect(nextCfg(restarted, { seeScreen: "yes" }).seeScreen).toBe("auto");
-    // The only writers of the setting: the stored default and its check here; the panel sends the user's own on or off.
+    // Both capture callers read the current setting. Only the settings path writes it.
     const writes = source("okfilow.js").split(/\r?\n/).filter((l) => /seeScreen\s*[:=]/.test(l)).map((l) => l.trim());
-    expect(writes).toEqual(['seeScreen: "auto",', "next.seeScreen = seeChoice(next.seeScreen);", "const want = { images: opts.images, seeScreen: cfg().seeScreen };"]);
+    expect(writes).toEqual(['seeScreen: "auto",', "next.seeScreen = seeChoice(next.seeScreen);", "const want = { images, seeScreen: cfg().seeScreen };", "const want = { images: opts.images, seeScreen: cfg().seeScreen };"]);
   });
 });
 

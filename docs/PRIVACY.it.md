@@ -94,6 +94,8 @@ quella di Filow.
 **La tua voce non viene registrata in un file.** Il parlato diventa testo in memoria e l'audio viene
 scartato. La trascrizione dal vivo di una sessione resta in memoria e sparisce quando chiudi Filow.
 
+Solo quando scegli Salva immagine, Filow salva lo schermo annotato in un PNG nella sottocartella Filow di Immagini e non invia mai il file.
+
 Quando fai una domanda su un dettaglio che hai segnato, OK Filow aggiunge i segni recenti alla schermata, talvolta la ritaglia attorno ai segni e la invia alla stessa destinazione delle altre domande sullo schermo (di norma il modello locale).
 Quando fai una domanda su una tabella visibile, l’assistente schermo sul dispositivo può leggere fino a 60 celle visibili in ordine di riga insieme alla schermata.
 

@@ -5,7 +5,16 @@ const canvas = document.querySelector("#preview"), preview = canvas.getContext("
 const commands = new Map();
 const bar = document.querySelector("section"), nav = document.querySelector("nav"), warning = document.querySelector("aside");
 const model = inkModel();
-window.snapshotInk = () => model.strokes;
+window.snapshotInk = (visible = false) => {
+  if (!visible) return model.strokes;
+  const image = document.createElement("canvas");
+  image.width = base.width;
+  image.height = base.height;
+  const context = image.getContext("2d");
+  context.drawImage(base, 0, 0);
+  context.drawImage(canvas, 0, 0);
+  return image.toDataURL("image/png");
+};
 const palette = { red: "#e73546", blue: "#2374ff", green: "#14905c", yellow: "#ffd536", black: "#191919" };
 let display, labels, tool = "pen", colour = "red", width = 3, keepButton;
 let active = false, stroke, pointer, frame = 0, painted = 0, dirty = false, clearPreview = false, trail = [];
@@ -53,32 +62,39 @@ function render(now) {
   for (const s of trail) paint(preview, s, [[s.a,s.b]], laserAlpha(s.time, now));
   if (trail.length) schedule();
 }
+let contactTool;
 function sample(e) {
+  const drawing = contactTool ?? tool;
   const events = e.getCoalescedEvents?.() || [];
   for (const p of events.length ? events : [e]) {
     const at = screenPoint(display, p.clientX, p.clientY);
-    if (tool === "eraser") dirty = model.erase(at) || dirty;
-    else if (tool === "laser") {
+    if (drawing === "eraser") dirty = model.erase(at) || dirty;
+    else if (drawing === "laser") {
       const last = trail.at(-1);
       const a = last && last.pointer === e.pointerId ? last.b : at;
       trail.push({ a, b: at, pointer: e.pointerId, colour: palette[colour], width, time: performance.now() });
-    } else if ((tool === "rect" || tool === "arrow") && stroke.points.length) stroke.points[1] = at;
+    } else if ((drawing === "rect" || drawing === "arrow") && stroke.points.length) stroke.points[1] = at;
     else stroke.points.push(at);
   }
   schedule();
 }
+// Pointer Events exposes contact geometry, but no palm classification. Reject
+// broad touch contacts in addition to the device's primary-pointer filtering.
+function palm(e) { return e.pointerType === "touch" && Math.min(e.width, e.height) >= 45; }
 canvas.onpointerdown = e => {
-  if (!active || pointer != null || e.button !== 0) return;
+  const eraser = e.pointerType === "pen" && (e.button === 5 || (e.buttons & 32) !== 0);
+  if (!active || !e.isPrimary || palm(e) || pointer != null || (e.button !== 0 && !eraser) || pressed.size) return;
+  contactTool = eraser ? "eraser" : tool;
   pointer = e.pointerId;
   canvas.setPointerCapture(pointer);
-  if (!["eraser","laser"].includes(tool)) {
+  if (!["eraser","laser"].includes(contactTool)) {
     stroke = { displayId: display.id, tool, colour: palette[colour], width: tool === "marker" ? width*4 : width, points: [] };
     painted = 0;
   }
   sample(e);
 };
 canvas.onpointermove = e => {
-  if (active && (pointer === e.pointerId || (pointer == null && tool === "laser"))) sample(e);
+  if (active && e.isPrimary && (pointer === e.pointerId || (pointer == null && e.pointerType !== "touch" && tool === "laser"))) sample(e);
 };
 canvas.onpointerleave = () => { if (trail.length) trail.at(-1).pointer = null; };
 function finish(commit) {
@@ -88,19 +104,19 @@ function finish(commit) {
     if (!dirty) drawStroke(committed, stroke);
   }
   if (trail.length) trail.at(-1).pointer = null;
-  pointer = stroke = null;
+  pointer = stroke = contactTool = null;
   clearPreview = true;
   schedule();
 }
 canvas.onpointerup = e => { if (pointer === e.pointerId) { sample(e); finish(true); } };
-canvas.onlostpointercapture = e => { if (pointer === e.pointerId) finish(false); };
+canvas.onpointercancel = canvas.onlostpointercapture = e => { if (pointer === e.pointerId) finish(false); };
 
 function button(key, action, parent = nav) {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = labels[key];
   b.onpointerdown = e => {
-    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.button !== 0 || !e.isPrimary || palm(e) || pointer != null || pressed.size) return;
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
     pressed.add(e.pointerId);
@@ -183,11 +199,11 @@ window.addEventListener("resize", arrange);
 function toolbar(keep) {
   let offset;
   const move = button("move", e => {
-    offset = [e.clientX-bar.offsetLeft, e.clientY-bar.offsetTop];
+    offset = [e.pointerId, e.clientX-bar.offsetLeft, e.clientY-bar.offsetTop];
   });
   move.className = "move"; move.textContent = "✥"; move.setAttribute("aria-label", labels.move); move.title = labels.move;
-  move.onpointermove = e => { if (offset) moveBar(e.clientX-offset[0], e.clientY-offset[1]); };
-  move.onlostpointercapture = () => { offset = null; };
+  move.onpointermove = e => { if (offset?.[0] === e.pointerId) moveBar(e.clientX-offset[1], e.clientY-offset[2]); };
+  move.onpointercancel = move.onlostpointercapture = e => { if (offset?.[0] === e.pointerId) offset = null; };
   const directions = [["←",-16,0], ["→",16,0], ["↑",0,-16], ["↓",0,16]];
   for (const [key, dx, dy] of directions) {
     commands.set(key, () => moveBar(bar.offsetLeft+dx, bar.offsetTop+dy));
@@ -199,8 +215,10 @@ function toolbar(keep) {
   button("clear", () => window.ink.control("clear"));
   keepButton = button("keep", () => window.ink.control("keep", keepButton.getAttribute("aria-pressed") !== "true"));
   keepButton.setAttribute("aria-pressed", String(keep));
+  button("save", () => window.ink.control("save"));
   button("close", () => window.ink.control("close")).title = labels.exitHint;
 }
+let noticeTimer;
 window.ink.listen((event, value) => {
   if (event === "init") {
     ({ display, labels } = value);
@@ -219,6 +237,12 @@ window.ink.listen((event, value) => {
     document.body.classList.toggle("active", active);
     arrange();
     if (!active) { pending = false; hovered.clear(); pressed.clear(); trail = []; finish(true); }
+  } else if (event === "notice") {
+    const hint = document.querySelector("#exit-hint");
+    hint.textContent = labels[value];
+    arrange();
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => { hint.textContent = labels.exitHint; arrange(); }, 5000);
   } else if (event === "keep") keepButton.setAttribute("aria-pressed", String(value));
   else if (event === "command" && active) commands.get(value)?.();
   else if (event === "obstacles" && JSON.stringify(obstacles) !== JSON.stringify(value)) {

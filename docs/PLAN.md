@@ -334,7 +334,7 @@ X-21-1 shipped in 0.9.46. The connector check detects overlapping arrows and sha
    The marked crop did not meet the 15-point accuracy bar on the held-out set. It scored 58/60 against 59/60 for the worded control (tables 22/24 against 23/24). With only one control miss, the largest possible gain was 1.7 points. On both sets the worded question asks where a named item is, and the grader accepts an answer that repeats the name. It credited wrong or ambiguous answers in h05, h06, h07 and h17. The held-out control's pointer hit the target only 27/60 times.
 
    The run leaves open whether marks help answer accuracy. The measured difference was -1.7 points. The paired 95% interval across cases (-10.0 to +5.0 points) includes zero, so the run detected no clear harm and remains compatible with a loss. The marked answer started sooner (median 796 vs 2000 ms), though concurrent tests made timings noisy. A valid rerun still needs questions that ask for a value read at the mark and a grader that checks that value. Freeze the set before either arm runs. R-212 remains In progress pending the packaged voice check and physical mixed-scale display test. [Marked trial](../scripts/bench/pointing/README.md#marked-questions)
-3. Save the annotated screen and support pen and touch input (R-213 through R-215).
+3. Save the annotated screen and support pen and touch input (R-213 through R-215, In progress). Ink stays in memory unless the presenter explicitly saves a local PNG. An Electron worktree run verified a 1920 × 1080 PNG with the expected ink and toolbar-background pixels using a presenter-window fixture. The remote desktop returned an empty native thumbnail. Live display capture and the packaged save check are pending. Pen and touch have synthetic event coverage only, with fixed stroke widths.
 
 The default drawing toolbar covered the status pill. It now fits around the visible pill and panel, stays still during toolbar interaction and ignores the pointer-following bubble. Dragging or using a tray arrow keeps the chosen position. Packaged placement and physical mixed-scale displays await verification.
 
@@ -469,7 +469,7 @@ The IDs and destinations come from the private request register. Status reflects
 
 ## Coverage table
 
-Including the X-22 candidate, 69 requests are Done, 89 are In progress, 53 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
+Including the X-22 candidate, 69 requests are Done, 92 are In progress, 50 are Open and 4 are Dropped. X-19 through X-21 have no separate register IDs.
 
 <details>
 <summary>Show the destination of every request</summary>
@@ -688,9 +688,9 @@ Including the X-22 candidate, 69 requests are Done, 89 are In progress, 53 are O
 | R-210 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-211 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 | R-212 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
-| R-213 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
-| R-214 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
-| R-215 | Open | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-213 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-214 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
+| R-215 | In progress | [X-22](#x-22-draw-on-the-screen-for-the-audience-and-for-filow) |
 
 </details>
 

@@ -551,3 +551,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R624 (2026-12-01, X-22): Place the default drawing toolbar using the visible overlay elements and panel bounds on its display. Check a late or resized pill and panel, wrapped translations at 150% scaling, and a toolbar moved by drag or tray command.
 
 - R625 (2026-12-01, X-22): Use stable display-local obstacles for default toolbar placement and defer automatic movement while a pointer hovers or presses a control. Check a moving answer bubble, a changing pill during a press, and wrapped toolbar labels beside the panel at 150% scaling.
+
+- R626 (2026-12-01, X-22): Guard the shared native screen capture entry point when a synthetic screen is configured, including local picture saves. Check both the question and Save picture paths before accessing the desktop capturer.

@@ -758,6 +758,8 @@ ripetere il confronto: `docs/gauntlet/BASELINE.md`.
 
 ## OK Filow, l'aiutante sullo schermo
 
+Disegna con il mouse, la penna o un dito. Scegli **Salva immagine** nella barra di disegno o nei controlli di disegno del menu nell’area di notifica per salvare lo schermo e i suoi segni nella sottocartella Filow di Immagini. Serve il permesso di leggere lo schermo.
+
 Con OK Filow attivo, seleziona **Disegna sullo schermo** nel suo menu nell’area di notifica o premi **Ctrl+Alt+Maiusc+D**. Scegli strumento, colore e spessore. Usa Chiudi o premi di nuovo la scorciatoia per terminare. Esc resta alla presentazione. Per usare la tastiera, apri Controlli di disegno nel menu di OK Filow nell’area di notifica. Seleziona prima **Mantieni i tratti** per lasciarli visibili. Puoi cambiare la scorciatoia accanto a quella dell’occhio di OK Filow. L’impostazione di cattura dell’overlay controlla anche la visibilità dei tratti nella condivisione dello schermo intero.
 
 Con **Guarda il mio schermo** attivo, cerchia, sottolinea o riquadra un dettaglio e chiedi «Che cos’è?» mentre disegni o dopo aver scelto **Mantieni i tratti**. Il pannello mostra **Uso il tuo segno** per i tratti aggiunti o modificati dopo la tua domanda precedente, se il più recente risale al massimo a un minuto fa. Le domande del pubblico dal telefono lasciano quei segni a tua disposizione. I tratti conservati delle domande precedenti restano visibili sul tuo schermo e sono esclusi dall’immagine della domanda. OK Filow risponde su quella zona e la indica. Per usare un segno in una nuova domanda, disegnalo di nuovo. La scia del laser svanisce ed è esclusa.

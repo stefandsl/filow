@@ -23,12 +23,12 @@ it("captures pen and shape previews independently of committed ink", async () =>
   let deliver!: (key: string, value: unknown) => void;
   vi.stubGlobal("ink", { listen: (fn: typeof deliver) => { deliver = fn; }, control: vi.fn() });
   const pointer = (kind: "pointerdown" | "pointerup" | "pointermove" | "lostpointercapture", x: number, y: number) => {
-    const event = Object.assign(new MouseEvent(kind, { clientX:x, clientY:y }), { pointerId:7 });
+    const event = Object.assign(new MouseEvent(kind, { clientX:x, clientY:y }), { pointerId:7, isPrimary:true, pointerType:"mouse" });
     canvas[`on${kind}`]?.call(canvas, event as PointerEvent);
   };
   try {
     await import("./ink/view.mjs");
-    deliver("init", { display:{id:2,bounds:{x:-800,y:-80,width:800,height:640}}, labels:{exitHint:"Use Close", rect:"Rectangle"}, keep:false });
+    deliver("init", { display:{id:2,bounds:{x:-800,y:-80,width:800,height:640}}, labels:{exitHint:"Use Close", rect:"Rectangle", save:"Save picture"}, keep:false });
     deliver("active", true);
     expect(document.querySelector("aside")?.getAttribute("role")).toBe("status");
     expect(document.querySelector("#exit-hint")?.textContent).toBe("Use Close");
@@ -36,7 +36,40 @@ it("captures pen and shape previews independently of committed ink", async () =>
     expect(nav.querySelectorAll("*:not(button):not(div[role=group])")).toHaveLength(0);
     expect(nav.querySelector("[aria-haspopup], [popovertarget], [contenteditable]")).toBeNull();
     const buttons = Array.from(nav.querySelectorAll("button"));
-    expect(buttons).toHaveLength(19);
+    const drawImage = vi.fn();
+    const ctx = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    const png = vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("visible ink");
+    const visible = (window as unknown as {snapshotInk(visible:boolean):string}).snapshotInk(true);
+    expect(visible).toBe("visible ink");
+    expect(drawImage.mock.calls).toEqual([[base,0,0],[canvas,0,0]]);
+    ctx.mockRestore();
+    png.mockRestore();
+    const input = (type: string, id: number, primary = true, button = 0) => Object.assign(new MouseEvent("pointer", { button, clientX:20, clientY:30 }), {
+      pointerType:type, pointerId:id, isPrimary:primary, pressure:0.8,
+    }) as PointerEvent;
+    const shots = () => (window as unknown as {snapshotInk(): {width:number}[]}).snapshotInk();
+    canvas.onpointerdown!(Object.assign(input("touch", 3), { width:80, height:50 }));
+    canvas.onpointerup!(input("touch", 3));
+    expect(shots()).toHaveLength(0);
+    for (const type of ["pen", "touch"]) {
+      canvas.onpointerdown!(input(type, 2, false));
+      canvas.onpointerdown!(input(type, 1));
+      canvas.onpointermove!(input(type, 2, false));
+      canvas.onpointercancel!(input(type, 2, false));
+      canvas.onpointerup!(input(type, 1));
+      expect(shots().map(s => s.width)).toEqual([3]);
+      canvas.onpointerdown!(input(type, 1));
+      canvas.onpointercancel!(input(type, 1));
+      canvas.onpointerup!(input(type, 1));
+      expect(shots()).toHaveLength(1);
+      canvas.onpointerdown!(input("pen", 1, true, 5));
+      canvas.onpointerup!(input("pen", 1, true, 5));
+      expect(shots()).toHaveLength(0);
+    }
+    saved.stroke.mockClear();
+    render(0);
+    saved.clearRect.mockClear();
+    expect(buttons).toHaveLength(20);
     expect(buttons.every(button => typeof button.onpointerdown === "function")).toBe(true);
     expect([base.width, base.height, canvas.width, canvas.height]).toEqual([1000,800,1000,800]);
     expect(saved.setTransform).toHaveBeenCalledWith(1.25,0,0,1.25,1000,100);
@@ -46,9 +79,17 @@ it("captures pen and shape previews independently of committed ink", async () =>
     expect(canvas.setPointerCapture).toHaveBeenCalledWith(7);
     expect(saved.moveTo).toHaveBeenCalledWith(-790,-60);
     expect(saved.lineTo).toHaveBeenCalledWith(-740,40);
+    const save = buttons.find(button => button.textContent === "Save picture")!;
+    save.setPointerCapture = vi.fn();
+    for (const type of ["pen", "touch"]) {
+      save.onpointerdown!(input(type, 1));
+      expect((window as unknown as { ink:{ control:unknown } }).ink.control).toHaveBeenLastCalledWith("save");
+      save.dispatchEvent(Object.assign(new Event("lostpointercapture", { bubbles:true }), { pointerId:1 }));
+    }
     const rectangle = buttons.find(button => button.textContent === "Rectangle")!;
     rectangle.setPointerCapture = vi.fn();
     rectangle.onpointerdown!.call(rectangle, Object.assign(new MouseEvent("pointerdown"), { isPrimary: true }) as PointerEvent);
+    rectangle.dispatchEvent(new Event("lostpointercapture", { bubbles:true }));
     expect(rectangle.getAttribute("aria-pressed")).toBe("true");
     pointer("pointerdown", 40, 30);
     pointer("pointermove", 90, 60);
@@ -142,12 +183,12 @@ it.each([
     expect(coord("top") + bar.offsetHeight).toBeLessThanOrEqual(480);
 
     const autoY = coord("top");
-    if (lang === "en") {
+    if (["en","it","ja"].includes(lang)) {
       const handle = bar.querySelector<HTMLButtonElement>(".move")!;
       handle.setPointerCapture = vi.fn();
       const pointer = (y: number) => Object.assign(new MouseEvent("pointermove", {
         clientX: coord("left") + 2, clientY: y,
-      }), { isPrimary: true, pointerId: 7 }) as PointerEvent;
+      }), { isPrimary: true, pointerId: 7, pointerType: lang === "en" ? "mouse" : lang === "it" ? "pen" : "touch" }) as PointerEvent;
       handle.onpointerdown!.call(handle, pointer(autoY + 2));
       handle.onpointermove!.call(handle, pointer(autoY + 18));
     } else deliver("command", "↓");

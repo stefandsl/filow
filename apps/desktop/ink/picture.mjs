@@ -95,6 +95,26 @@ function paintDot(bitmap, width, height, cx, cy, radius) {
   }
 }
 
+// Electron bitmaps use premultiplied BGRA. Blend the two ink canvases over the
+// protected capture, preserving marker alpha and the renderer's antialiasing.
+export function composeInk(screen, overlay, size, nativeImage) {
+  for (const image of [screen, overlay]) {
+    const { width, height } = image.getSize();
+    if (width !== size.width || height !== size.height) throw Error("Display size changed");
+  }
+  const bitmap = screen.toBitmap(), ink = overlay.toBitmap();
+  if (bitmap.length !== size.width * size.height * 4 || ink.length !== bitmap.length) throw Error("Invalid bitmap");
+  for (let i = 0; i < bitmap.length; i += 4) {
+    if (!ink[i+3]) continue;
+    const background = 1 - ink[i+3] / 255;
+    for (let channel = 0; channel < 3; channel++) {
+      bitmap[i+channel] = Math.min(255, ink[i+channel] + Math.round(bitmap[i+channel] * background));
+    }
+    bitmap[i+3] = 255;
+  }
+  return nativeImage.createFromBitmap(bitmap, size);
+}
+
 // Draw at the final JPEG resolution to keep a fixed-width magenta line
 // and white outline on both bright and dark backgrounds.
 export function markPicture(img, plan, maxWidth, nativeImage) {
