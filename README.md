@@ -750,7 +750,7 @@ rerun the comparison: `docs/gauntlet/BASELINE.md`.
 
 ## OK Filow, the screen helper
 
-Draw with a mouse, pen or finger. Choose **Save picture** on the drawing toolbar or in the tray drawing controls to save that display and its ink in the Filow folder inside Pictures. Screen access must be on.
+Draw with a mouse, pen or finger. Choose **Save picture** on the drawing toolbar or in the tray drawing controls to save that display and its ink in the Filow folder inside Pictures. Screen access must be on. If the captured screen is entirely black, Filow saves the picture and warns that the content may be protected.
 
 With OK Filow enabled, use **Draw on screen** in its tray menu or press **Ctrl+Alt+Shift+D**. Choose a tool, colour and width. Use Close or the shortcut again to finish. Escape goes to your presentation. For keyboard access, open Drawing controls in the OK Filow tray menu. Select **Keep ink** first to leave the marks visible. Change the shortcut beside the OK Filow eye shortcut. The overlay capture setting also controls whether a whole-screen share includes the ink.
 

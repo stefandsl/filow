@@ -16,9 +16,14 @@ async function savePng(pictures, bytes, now = new Date()) {
     try { file = await fs.open(target, "wx"); }
     catch (error) { if (error.code === "EEXIST") continue; throw error; }
     try {
-      try { await file.writeFile(bytes); } finally { await file.close(); }
+      try { await file.writeFile(bytes); }
+      catch (writeError) {
+        await file.close().catch(() => {});
+        throw writeError;
+      }
+      await file.close();
     } catch (error) {
-      await fs.unlink(target);
+      await fs.unlink(target).catch(() => {});
       throw error;
     }
     return name;
@@ -37,9 +42,10 @@ async function savePicture({ display, snapshot, allowed, sources, onlyDisplay, n
   if (!allowed()) return "saveOff";
   if (!source || source.thumbnail.isEmpty()) throw Error("Display unavailable");
   const { composeInk } = await import("./picture.mjs");
-  const png = composeInk(source.thumbnail, overlay, size, nativeImage).toPNG();
+  const { image, black } = composeInk(source.thumbnail, overlay, size, nativeImage);
+  const png = image.toPNG();
   if (!png.length) throw Error("PNG unavailable");
   await savePng(pictures(), png);
-  return "saved";
+  return black ? "savedBlack" : "saved";
 }
 module.exports = { savePng, savePicture };

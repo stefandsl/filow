@@ -1251,6 +1251,7 @@ export const en = {
   "menu.ink.keep": "Keep ink",
   "menu.ink.save": "Save picture",
   "menu.ink.saved": "Picture saved in Pictures under Filow.",
+  "menu.ink.savedBlack": "Picture saved in Pictures under Filow. The screen content may be protected from capture.",
   "menu.ink.saveOff": "Turn on Look at my screen to save a picture.",
   "menu.ink.saveFolder": "The Pictures folder is unavailable.",
   "menu.ink.saveDenied": "Filow cannot write to the Pictures folder.",

@@ -104,7 +104,9 @@ export function composeInk(screen, overlay, size, nativeImage) {
   }
   const bitmap = screen.toBitmap(), ink = overlay.toBitmap();
   if (bitmap.length !== size.width * size.height * 4 || ink.length !== bitmap.length) throw Error("Invalid bitmap");
+  let black = true;
   for (let i = 0; i < bitmap.length; i += 4) {
+    if (black && (bitmap[i] || bitmap[i+1] || bitmap[i+2])) black = false;
     if (!ink[i+3]) continue;
     const background = 1 - ink[i+3] / 255;
     for (let channel = 0; channel < 3; channel++) {
@@ -112,7 +114,7 @@ export function composeInk(screen, overlay, size, nativeImage) {
     }
     bitmap[i+3] = 255;
   }
-  return nativeImage.createFromBitmap(bitmap, size);
+  return { image: nativeImage.createFromBitmap(bitmap, size), black };
 }
 
 // Draw at the final JPEG resolution to keep a fixed-width magenta line

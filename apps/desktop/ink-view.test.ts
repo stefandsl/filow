@@ -44,13 +44,24 @@ it("captures pen and shape previews independently of committed ink", async () =>
     expect(drawImage.mock.calls).toEqual([[base,0,0],[canvas,0,0]]);
     ctx.mockRestore();
     png.mockRestore();
-    const input = (type: string, id: number, primary = true, button = 0) => Object.assign(new MouseEvent("pointer", { button, clientX:20, clientY:30 }), {
+    const input = (type: string, id: number, primary = true, button = 0, clientX = 20) => Object.assign(new MouseEvent("pointer", { button, clientX, clientY:30 }), {
       pointerType:type, pointerId:id, isPrimary:primary, pressure:0.8,
     }) as PointerEvent;
     const shots = () => (window as unknown as {snapshotInk(): {width:number}[]}).snapshotInk();
-    canvas.onpointerdown!(Object.assign(input("touch", 3), { width:80, height:50 }));
-    canvas.onpointerup!(input("touch", 3));
-    expect(shots()).toHaveLength(0);
+    const saveButton = buttons.find(button => button.textContent === "Save picture")!;
+    saveButton.setPointerCapture = vi.fn();
+    const control = vi.mocked((window as unknown as { ink:{ control:ReturnType<typeof vi.fn> } }).ink.control);
+    for (const [width, height] of [[50,48], [30,30], [1,1], [0,0]]) {
+      const touch = Object.assign(input("touch", 3), { width, height });
+      canvas.onpointerdown!(touch);
+      canvas.onpointerup!(touch);
+      expect(shots()).toHaveLength(1);
+      deliver("command", "undo");
+      control.mockClear();
+      saveButton.onpointerdown!(touch);
+      expect(control).toHaveBeenCalledWith("save");
+      saveButton.dispatchEvent(Object.assign(new Event("lostpointercapture", { bubbles:true }), { pointerId:3 }));
+    }
     for (const type of ["pen", "touch"]) {
       canvas.onpointerdown!(input(type, 2, false));
       canvas.onpointerdown!(input(type, 1));
@@ -59,9 +70,12 @@ it("captures pen and shape previews independently of committed ink", async () =>
       canvas.onpointerup!(input(type, 1));
       expect(shots().map(s => s.width)).toEqual([3]);
       canvas.onpointerdown!(input(type, 1));
+      canvas.onpointermove!(input(type, 1, true, 0, 60));
       canvas.onpointercancel!(input(type, 1));
       canvas.onpointerup!(input(type, 1));
-      expect(shots()).toHaveLength(1);
+      expect(shots()).toHaveLength(2);
+      expect(shots().at(-1)).toMatchObject({points:[{x:-780,y:-50},{x:-740,y:-50}]});
+      deliver("command", "undo");
       canvas.onpointerdown!(input("pen", 1, true, 5));
       canvas.onpointerup!(input("pen", 1, true, 5));
       expect(shots()).toHaveLength(0);

@@ -1241,6 +1241,7 @@ export const ro: Dictionary = {
   "menu.ink.keep": "Păstrează desenul",
   "menu.ink.save": "Salvează imaginea",
   "menu.ink.saved": "Imagine salvată în Imagini, în dosarul Filow.",
+  "menu.ink.savedBlack": "Imagine salvată în Imagini, în dosarul Filow. Conținutul ecranului poate fi protejat împotriva capturării.",
   "menu.ink.saveOff": "Activează accesul la ecran pentru a salva o imagine.",
   "menu.ink.saveFolder": "Dosarul Imagini nu este disponibil.",
   "menu.ink.saveDenied": "Filow nu poate scrie în dosarul Imagini.",

@@ -1241,6 +1241,7 @@ export const it: Dictionary = {
   "menu.ink.keep": "Mantieni i tratti",
   "menu.ink.save": "Salva immagine",
   "menu.ink.saved": "Immagine salvata in Immagini, nella cartella Filow.",
+  "menu.ink.savedBlack": "Immagine salvata in Immagini, nella cartella Filow. Il contenuto dello schermo potrebbe essere protetto dalla cattura.",
   "menu.ink.saveOff": "Attiva Guarda il mio schermo per salvare un’immagine.",
   "menu.ink.saveFolder": "La cartella Immagini non è disponibile.",
   "menu.ink.saveDenied": "Filow non può scrivere nella cartella Immagini.",

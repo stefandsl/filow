@@ -78,12 +78,10 @@ function sample(e) {
   }
   schedule();
 }
-// Pointer Events exposes contact geometry, but no palm classification. Reject
-// broad touch contacts in addition to the device's primary-pointer filtering.
-function palm(e) { return e.pointerType === "touch" && Math.min(e.width, e.height) >= 45; }
+// Contact size cannot distinguish a thumb from a palm. Follow the device's primary pointer.
 canvas.onpointerdown = e => {
   const eraser = e.pointerType === "pen" && (e.button === 5 || (e.buttons & 32) !== 0);
-  if (!active || !e.isPrimary || palm(e) || pointer != null || (e.button !== 0 && !eraser) || pressed.size) return;
+  if (!active || !e.isPrimary || pointer != null || (e.button !== 0 && !eraser) || pressed.size) return;
   contactTool = eraser ? "eraser" : tool;
   pointer = e.pointerId;
   canvas.setPointerCapture(pointer);
@@ -109,14 +107,15 @@ function finish(commit) {
   schedule();
 }
 canvas.onpointerup = e => { if (pointer === e.pointerId) { sample(e); finish(true); } };
-canvas.onpointercancel = canvas.onlostpointercapture = e => { if (pointer === e.pointerId) finish(false); };
+canvas.onpointercancel = e => { if (pointer === e.pointerId) finish(true); };
+canvas.onlostpointercapture = e => { if (pointer === e.pointerId) finish(false); };
 
 function button(key, action, parent = nav) {
   const b = document.createElement("button");
   b.type = "button";
   b.textContent = labels[key];
   b.onpointerdown = e => {
-    if (e.button !== 0 || !e.isPrimary || palm(e) || pointer != null || pressed.size) return;
+    if (e.button !== 0 || !e.isPrimary || pointer != null || pressed.size) return;
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
     pressed.add(e.pointerId);

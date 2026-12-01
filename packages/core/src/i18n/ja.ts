@@ -1251,6 +1251,7 @@ export const ja: Dictionary = {
   "menu.ink.keep": "描画を残す",
   "menu.ink.save": "画像を保存",
   "menu.ink.saved": "「ピクチャ」の Filow フォルダーに保存しました。",
+  "menu.ink.savedBlack": "「ピクチャ」の Filow フォルダーに保存しました。画面の内容はキャプチャから保護されている可能性があります。",
   "menu.ink.saveOff": "画像を保存するには画面の読み取りを許可してください。",
   "menu.ink.saveFolder": "「ピクチャ」フォルダーが見つかりません。",
   "menu.ink.saveDenied": "「ピクチャ」フォルダーに書き込めません。",

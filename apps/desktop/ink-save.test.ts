@@ -1,4 +1,5 @@
 import { mkdtemp, mkdir, readFile, readdir, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { savePng, savePicture } from "./ink/save.js";
@@ -49,4 +50,19 @@ it("composites premultiplied ink over a protected screen at its original size", 
   composeInk(screen, ink, size, nativeImage);
   expect(nativeImage.createFromBitmap).toHaveBeenCalledWith(Buffer.from([255,255,255,255, 0,0,255,255, 153,153,255,255]), size);
   expect(() => composeInk(screen, ink, { ...size, width: 4 }, nativeImage)).toThrow();
+});
+
+it("preserves the write error if closing and removing the partial PNG fail", async () => {
+  const fs = createRequire(import.meta.url)("node:fs/promises");
+  const full = Object.assign(Error("disk full"), { code: "ENOSPC" });
+  const denied = Object.assign(Error("access denied"), { code: "EPERM" });
+  const close = vi.fn().mockRejectedValue(denied);
+  vi.spyOn(fs, "mkdir").mockResolvedValue(undefined);
+  vi.spyOn(fs, "open").mockResolvedValue({ writeFile: vi.fn().mockRejectedValue(full), close });
+  const unlink = vi.spyOn(fs, "unlink").mockRejectedValue(denied);
+  try {
+    await expect(savePng(path.resolve("tmp"), Buffer.from("x"))).rejects.toBe(full);
+    expect(close).toHaveBeenCalledOnce();
+    expect(unlink).toHaveBeenCalledOnce();
+  } finally { vi.restoreAllMocks(); }
 });

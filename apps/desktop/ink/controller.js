@@ -1,6 +1,6 @@
 "use strict";
 const path = require("node:path");
-const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls","save","saved","saveOff","saveFailed","saveFolder","saveDenied","saveFull"];
+const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls","save","saved","savedBlack","saveOff","saveFailed","saveFolder","saveDenied","saveFull"];
 
 // The main process owns mouse capture. A renderer may request release, never acquisition.
 function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, savePicture, hidden, text, showWindow, obstacles = () => [], logLine = () => {}, changed = () => {} }) {

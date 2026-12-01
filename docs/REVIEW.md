@@ -553,3 +553,8 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R625 (2026-12-01, X-22): Use stable display-local obstacles for default toolbar placement and defer automatic movement while a pointer hovers or presses a control. Check a moving answer bubble, a changing pill during a press, and wrapped toolbar labels beside the panel at 150% scaling.
 
 - R626 (2026-12-01, X-22): Guard the shared native screen capture entry point when a synthetic screen is configured, including local picture saves. Check both the question and Save picture paths before accessing the desktop capturer.
+
+- R627 (2026-12-01, X-22): Accept a primary touch regardless of reported contact size. Check drawing and toolbar taps with a 50 by 48 thumb and with 1 or 0 on both axes.
+- R628 (2026-12-01, X-22): Detect uniformly black screen content before blending the ink. Check the saved PNG includes the stroke and the confirmation warns of possible capture protection.
+- R629 (2026-12-01, X-22): Preserve the original PNG write error during cleanup. Check ENOSPC followed by failed close and unlink still reaches the disk-full notice.
+- R630 (2026-12-01, X-22): Commit sampled ink when its pointer is cancelled. Check a secondary cancellation during drawing, then cancel the primary stroke and verify its points survive exactly once.
