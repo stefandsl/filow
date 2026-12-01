@@ -1256,6 +1256,7 @@ export const en = {
   "menu.ink.saveFolder": "The Pictures folder is unavailable.",
   "menu.ink.saveDenied": "Filow cannot write to the Pictures folder.",
   "menu.ink.saveFull": "The disk is full. Free some space before saving.",
+  "menu.ink.saveToolbar": "Picture not saved. The toolbar area still matches its background colour.",
   "menu.ink.saveFailed": "Could not save the picture. Check screen access, the Pictures folder, write permission and free space.",
   "menu.ink.controls": "Drawing controls",
   "menu.ink.exitHint": "Use Close or the drawing shortcut to finish. Escape goes to your presentation.",

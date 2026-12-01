@@ -11,7 +11,7 @@ Report a problem: in Filow, open the Filow menu > Report a problem. Filow saves 
 
 # Filow 0.9.48 (Internal beta)
 
-With “Look at my screen” on, choose “Save picture” on the drawing toolbar or in the tray drawing controls. Filow saves that screen and its visible ink as a PNG in the Filow folder inside Pictures. The toolbar, ink visibility warning and save notice stay out of the picture. Other Filow windows may appear. Filow saves only when you ask and sends nothing.
+With “Look at my screen” on, choose “Save picture” on the drawing toolbar or in the tray drawing controls. Filow saves that screen and its visible ink as a PNG in the Filow folder inside Pictures. The toolbar, ink visibility warning and save notice stay out of the picture. If the toolbar area still matches its background colour after four checks, Filow skips the save. Other Filow windows may appear. Filow saves only when you ask and sends nothing.
 
 You can draw and tap the toolbar with a pen or a finger. Pressure does not change the line width. We tested pen and touch with simulated input only. The toolbar now leaves the OK Filow status sign visible and stays still while your pointer is over it.
 

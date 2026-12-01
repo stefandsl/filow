@@ -11,7 +11,7 @@ Raportează o problemă: în Filow, deschide meniul Filow > Raportează o proble
 
 # Filow 0.9.48 (Beta internă)
 
-Activează „Uită-te la ecranul meu” și alege „Salvează imaginea” din bara de desen sau din comenzile de desen din zona de notificare. Filow salvează ecranul ales și urmele vizibile într-un fișier PNG, în dosarul Filow din Imagini. Bara de desen, avertismentul privind vizibilitatea desenului și confirmarea salvării nu apar în imagine. Alte ferestre Filow pot apărea. Filow salvează doar la cerere și nu trimite nimic.
+Activează „Uită-te la ecranul meu” și alege „Salvează imaginea” din bara de desen sau din comenzile de desen din zona de notificare. Filow salvează ecranul ales și urmele vizibile într-un fișier PNG, în dosarul Filow din Imagini. Bara de desen, avertismentul privind vizibilitatea desenului și confirmarea salvării nu apar în imagine. Dacă după patru verificări zona barei are încă aceeași culoare ca fundalul ei, Filow nu salvează imaginea. Alte ferestre Filow pot apărea. Filow salvează doar la cerere și nu trimite nimic.
 
 Poți desena și atinge comenzile din bară cu un creion digital sau cu degetul. Presiunea nu schimbă grosimea liniei. Am testat aceste gesturi doar prin simulare. Bara lasă la vedere indicatorul de stare OK Filow și stă pe loc cât timp cursorul se află deasupra ei.
 

@@ -559,3 +559,4 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R629 (2026-12-01, X-22): Preserve the original PNG write error during cleanup. Check ENOSPC followed by failed close and unlink still reaches the disk-full notice.
 - R630 (2026-12-01, X-22): Commit sampled ink when its pointer is cancelled. Check a secondary cancellation during drawing, then cancel the primary stroke and verify its points survive exactly once.
 - R631 (2026-12-01, X-22): Verify capture exclusions with OS window protection ineffective. Check the saved PNG against a capture of the painted window, including its toolbar, warning and prior save notice.
+- R632 (2026-12-01, X-22): Verify toolbar disappearance in the captured display pixels before saving. Check zero, one, three and four stale frames, the recorded verdict and restoration of both ink and toolbar.

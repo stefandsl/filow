@@ -5,10 +5,15 @@ const canvas = document.querySelector("#preview"), preview = canvas.getContext("
 const commands = new Map();
 const bar = document.querySelector("section"), nav = document.querySelector("nav"), warning = document.querySelector("aside");
 const model = inkModel();
-// Keep the window and its pointer targets in place while Chromium submits a transparent frame.
-window.prepareInkPicture = () => {
+// Record the toolbar before switching the native window to click-through, which can trigger a pointer leave.
+let restoreTimer;
+window.prepareInkPicture = deadline => {
+  if (Date.now() >= deadline) throw Error("Picture capture timed out");
+  const rect = bar.getBoundingClientRect().toJSON();
+  clearTimeout(restoreTimer);
   document.documentElement.classList.add("saving-picture");
-  return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))));
+  restoreTimer = setTimeout(() => document.documentElement.classList.remove("saving-picture"), deadline - Date.now());
+  return rect;
 };
 window.snapshotInk = (visible = false) => {
   if (!visible) return model.strokes;
@@ -242,18 +247,16 @@ window.ink.listen((event, value) => {
     arrange();
     if (!active) { pending = false; hovered.clear(); pressed.clear(); trail = []; finish(true); }
   } else if (event === "notice") {
-    const hint = document.querySelector("#exit-hint");
-    hint.textContent = labels[value];
-    hint.classList.add("notice");
-    arrange();
-    place(bar.offsetLeft, bar.offsetTop);
-    hint.scrollIntoView({ block: "nearest" });
+    const notice = document.querySelector("#save-notice");
+    const box = bar.getBoundingClientRect();
+    notice.textContent = labels[value];
+    notice.hidden = false;
+    notice.style.width = box.width + "px";
+    notice.style.left = box.left + "px";
+    const below = box.bottom + 4;
+    notice.style.top = (below + notice.offsetHeight <= innerHeight ? below : Math.max(0, box.top - notice.offsetHeight - 4)) + "px";
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => {
-      hint.classList.remove("notice");
-      hint.textContent = labels.exitHint;
-      arrange();
-    }, 6500);
+    noticeTimer = setTimeout(() => { notice.hidden = true; }, 6500);
   } else if (event === "keep") keepButton.setAttribute("aria-pressed", String(value));
   else if (event === "command" && active) commands.get(value)?.();
   else if (event === "obstacles" && JSON.stringify(obstacles) !== JSON.stringify(value)) {

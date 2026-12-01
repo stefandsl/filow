@@ -12,7 +12,7 @@ section { position: absolute; top: 12px; left: 12px; width: min(96vw, 560px); ma
 nav { display: flex; flex-wrap: wrap; align-items: center; gap: 3px }
 nav [role=group] { display: flex; flex-wrap: wrap; gap: 2px }
 #exit-hint { margin: 4px 2px 0 }
-#exit-hint.notice { padding: 4px 6px; background: #e2e8ff; color: #141831; font-weight: 600 }
+#save-notice { position: fixed; pointer-events: none; margin: 0; padding: 4px 6px; background: #e2e8ff; color: #141831; font-weight: 600 }
 button { font: inherit; background: #313749; color: white; border: 1px solid #8991a5; border-radius: 4px; padding: 3px 6px }
 button[aria-pressed=true] { background: #e2e8ff; color: #141831 }
 :focus-visible { outline: 3px solid #ffd23e; outline-offset: 1px }

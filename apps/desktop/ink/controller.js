@@ -1,6 +1,6 @@
 "use strict";
 const path = require("node:path");
-const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls","save","saved","savedBlack","saveOff","saveFailed","saveFolder","saveDenied","saveFull"];
+const labels = ["tool","width","colour","draw","pen","marker","arrow","rect","laser","eraser","undo","clear","red","blue","green","yellow","black","thin","medium","wide","keep","close","move","hidden","exitHint","controls","save","saved","savedBlack","saveOff","saveFailed","saveToolbar","saveFolder","saveDenied","saveFull"];
 
 // The main process owns mouse capture. A renderer may request release, never acquisition.
 function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, savePicture, hidden, text, showWindow, obstacles = () => [], logLine = () => {}, changed = () => {} }) {
@@ -36,7 +36,7 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, savePict
     send(layer, "obstacles", obstacles(layer.display));
     send(layer, "active", true);
     if (!showWindow(w, "screen ink", true)) return;
-    w.setIgnoreMouseEvents(false);
+    w.setIgnoreMouseEvents(Boolean(layer.pictureCapture));
     w.setBounds(layer.display.bounds);
   }
   function open(display) {
@@ -91,9 +91,12 @@ function createInk({ BrowserWindow, screen, powerMonitor, ipcMain, app, savePict
     }
     else if (action === "save" && layer.mounted && !saving) {
       saving = true;
-      savePicture(layer.display, layer.win.webContents)
+      savePicture(layer.display, layer.win, capturing => {
+        layer.pictureCapture = capturing;
+        if (!layer.win.isDestroyed()) layer.win.setIgnoreMouseEvents(capturing || !active);
+      })
         .then(key => send(layer, "notice", key), error => {
-          const reason = { ENOENT: "saveFolder", ENOTDIR: "saveFolder", EACCES: "saveDenied",
+          const reason = { ETOOLBAR: "saveToolbar", ECAPTUREOFF: "saveOff", ENOENT: "saveFolder", ENOTDIR: "saveFolder", EACCES: "saveDenied",
             EPERM: "saveDenied", EROFS: "saveDenied", ENOSPC: "saveFull", EDQUOT: "saveFull" };
           send(layer, "notice", reason[error?.code] ?? "saveFailed");
         })

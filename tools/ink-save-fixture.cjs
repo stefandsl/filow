@@ -82,7 +82,9 @@ app.whenReady().then(async () => {
     assert.equal(await saveRequest, "save");
     const status = await savePicture({ display, nativeImage, allowed:()=>true, onlyDisplay:()=>false,
       pictures:()=>pictures, snapshot:()=>wc.executeJavaScript("window.snapshotInk(true)"),
-      sources:requested=>withoutPictureWindows(wc, [], async () => {
+      logLine:line=>assert.match(line, /^ink: save tries=1 totalMs=\d+ toolbarAbsent=true$/),
+      withWindows:(capture, stats)=>withoutPictureWindows({ inkWindow:win, windows:[], display, setCapturing:()=>{} }, capture, stats),
+      sources:async requested => {
         assert.deepEqual(requested,size);
         // Model a capturer which sees the painted window even when protection is on.
         const { composeInk } = await import("../apps/desktop/ink/picture.mjs");
@@ -90,7 +92,7 @@ app.whenReady().then(async () => {
         assert.ok(layer.toBitmap().every(byte => byte === 0), "All ink window pixels must be transparent");
         const { image } = composeInk(screenImage(size, background), layer, size, nativeImage);
         return [other,{display_id:"2",thumbnail:image}];
-      }),
+      },
     });
     const files = await fs.readdir(path.join(pictures,"Filow"));
     assert.equal(files.length,1);
@@ -110,16 +112,29 @@ app.whenReady().then(async () => {
       assert.ok(pixels.subarray(start,start+row.length).equals(row), "Toolbar area must show only the display");
     }
     assert.equal(status,black ? "savedBlack" : "saved");
+    assert.equal(await wc.executeJavaScript('document.documentElement.classList.contains("saving-picture")'), false);
+    const screenshot = await device("Page.captureScreenshot", {format:"png", captureBeyondViewport:true,
+      clip:{x:0, y:0, width:display.bounds.width, height:display.bounds.height, scale:1}});
+    const frame = nativeImage.createFromBuffer(Buffer.from(screenshot.data,"base64"));
+    assert.deepEqual(frame.getSize(), size);
+    const restored = frame.toBitmap();
+    const restoredPixel = (x,y) => {
+      const i = 4*(Math.floor(y*1.5)*size.width+Math.floor(x*1.5));
+      return [...restored.subarray(i,i+4)];
+    };
+    assert.deepEqual(restoredPixel(bar.x + bar.width/2,bar.y + 3), [50,38,34,255]);
+    assert.deepEqual(restoredPixel(725,400), [70,53,231,255]);
     wc.send("ink:notice", status);
     const notice = () => wc.executeJavaScript(`(() => {
-      const hint = document.querySelector("#exit-hint"), box = hint.getBoundingClientRect();
-      return { text:hint.innerText, readable:document.elementFromPoint(box.x+2,box.y+2) === hint &&
+      const hint = document.querySelector("#save-notice"), box = hint.getBoundingClientRect();
+      return { text:hint.innerText, readable:hint.checkVisibility({opacityProperty:true}) && box.width > 0 && box.top >= 0 &&
         box.right <= innerWidth && box.bottom <= innerHeight && getComputedStyle(hint).color === "rgb(20, 24, 49)" };
     })()`);
     if (!black) await new Promise(resolve => setTimeout(resolve, 5100));
     const message = await notice();
     assert.equal(message.text, dict["menu.ink."+status]);
     assert.ok(message.text.includes("Filow") && message.readable);
+    assert.deepEqual((await measure()).bar, geometry.bar, "Notice must leave the toolbar in place");
   }
   await device("Input.dispatchMouseEvent", { type:"mouseMoved", x:810, y:410 });
   // A 1280x720 monitor at 150% exposes only 853x480 DIPs.

@@ -1246,6 +1246,7 @@ export const it: Dictionary = {
   "menu.ink.saveFolder": "La cartella Immagini non è disponibile.",
   "menu.ink.saveDenied": "Filow non può scrivere nella cartella Immagini.",
   "menu.ink.saveFull": "Il disco è pieno. Libera spazio prima di salvare.",
+  "menu.ink.saveToolbar": "Immagine non salvata. L’area della barra degli strumenti ha ancora il colore di sfondo della barra.",
   "menu.ink.saveFailed": "Salvataggio non riuscito. Controlla l’accesso allo schermo, la cartella Immagini, i permessi di scrittura e lo spazio libero.",
   "menu.ink.controls": "Controlli di disegno",
   "menu.ink.exitHint": "Per terminare usa Chiudi o la scorciatoia di disegno. Esc resta alla presentazione.",

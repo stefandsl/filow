@@ -1246,6 +1246,7 @@ export const ro: Dictionary = {
   "menu.ink.saveFolder": "Dosarul Imagini nu este disponibil.",
   "menu.ink.saveDenied": "Filow nu poate scrie în dosarul Imagini.",
   "menu.ink.saveFull": "Discul este plin. Eliberează spațiu înainte de a salva.",
+  "menu.ink.saveToolbar": "Imaginea nu a fost salvată. Zona barei de instrumente are încă aceeași culoare ca fundalul barei.",
   "menu.ink.saveFailed": "Imaginea nu a putut fi salvată. Verifică accesul la ecran, dosarul Imagini, dreptul de scriere și spațiul liber.",
   "menu.ink.controls": "Comenzi de desen",
   "menu.ink.exitHint": "Folosește Închide sau comanda rapidă de desen pentru a termina. Esc ajunge la prezentare.",

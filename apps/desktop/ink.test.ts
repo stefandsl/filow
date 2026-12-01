@@ -117,14 +117,28 @@ describe("ink mouse ownership", () => {
     control(wins[1], "save");
     expect(savePicture).toHaveBeenCalledTimes(2);
   });
-  it.each([["ENOENT","saveFolder"],["EACCES","saveDenied"],["ENOSPC","saveFull"],["unknown","saveFailed"]])(
+  it("keeps a retained ink window click-through if drawing closes during capture", async () => {
+    const { control, wins, savePicture, api } = setup();
+    control(wins[0], "keep", true);
+    savePicture.mockImplementation(async (_display, _win, setCapturing) => {
+      setCapturing(true);
+      expect(wins[0].setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
+      api.stop();
+      setCapturing(false);
+      return "saved";
+    });
+    control(wins[0], "save");
+    await vi.waitFor(() => expect(wins[0].webContents.send).toHaveBeenCalledWith("ink:notice","saved"));
+    expect(wins[0].setIgnoreMouseEvents).toHaveBeenLastCalledWith(true);
+  });
+  it.each([["ENOENT","saveFolder"],["EACCES","saveDenied"],["ENOSPC","saveFull"],["ETOOLBAR","saveToolbar"],["unknown","saveFailed"]])(
     "reports %s on the requesting toolbar, without focusing it", async (code, message) => {
       const { control, wins, savePicture } = setup();
       expect(savePicture).not.toHaveBeenCalled();
       savePicture.mockRejectedValueOnce({code});
       control(wins[1],"save");
       await vi.waitFor(() => expect(wins[1].webContents.send).toHaveBeenCalledWith("ink:notice",message));
-      expect(savePicture).toHaveBeenCalledWith(expect.objectContaining({id:9}),wins[1].webContents);
+      expect(savePicture).toHaveBeenCalledWith(expect.objectContaining({id:9}),wins[1],expect.any(Function));
       expect(wins[1].focus).not.toHaveBeenCalled();
     });
 

@@ -1256,6 +1256,7 @@ export const ja: Dictionary = {
   "menu.ink.saveFolder": "「ピクチャ」フォルダーが見つかりません。",
   "menu.ink.saveDenied": "「ピクチャ」フォルダーに書き込めません。",
   "menu.ink.saveFull": "空き容量がありません。容量を空けてから保存してください。",
+  "menu.ink.saveToolbar": "画像を保存できませんでした。ツールバーの位置に背景色と同じ色が残っています。",
   "menu.ink.saveFailed": "保存できませんでした。画面へのアクセス、「ピクチャ」フォルダー、書き込み権限、空き容量を確認してください。",
   "menu.ink.controls": "描画コントロール",
   "menu.ink.exitHint": "描画を終了するには「閉じる」か描画ショートカットを使います。Esc キーはプレゼンテーションに送られます。",

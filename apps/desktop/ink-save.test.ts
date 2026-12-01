@@ -26,7 +26,7 @@ it.each([false,true])("checks the screen permission before reading any screen pi
   const allowed = vi.fn().mockReturnValue(false);
   if (changed) allowed.mockReturnValueOnce(true);
   await expect(savePicture({ display:{bounds:{width:10,height:20},scaleFactor:1}, allowed,
-    snapshot, sources, nativeImage:{createFromDataURL:vi.fn()}, pictures:vi.fn() })).resolves.toBe("saveOff");
+    logLine:vi.fn(), snapshot, sources, nativeImage:{createFromDataURL:vi.fn()}, pictures:vi.fn() })).resolves.toBe("saveOff");
   expect(snapshot).toHaveBeenCalledTimes(changed ? 1 : 0);
   expect(sources).not.toHaveBeenCalled();
 });
@@ -35,9 +35,9 @@ it("refuses a thumbnail with no display identity on a multi-monitor desktop", as
   const sources = vi.fn().mockResolvedValue([{ display_id:"", thumbnail:{} }]);
   const pictures = vi.fn();
   await expect(savePicture({ display:{id:8,bounds:{width:10,height:20},scaleFactor:2},
-    allowed:()=>true, onlyDisplay:()=>false, snapshot:async()=>"ink", sources,
+    withWindows:(read:()=>unknown)=>read(), logLine:vi.fn(), allowed:()=>true, onlyDisplay:()=>false, snapshot:async()=>"ink", sources,
     nativeImage:{createFromDataURL:vi.fn()}, pictures })).rejects.toThrow("Display unavailable");
-  expect(sources).toHaveBeenCalledWith({width:20,height:40});
+  expect(sources).toHaveBeenCalledWith({width:20,height:40}, undefined);
   expect(pictures).not.toHaveBeenCalled();
 });
 
@@ -67,20 +67,69 @@ it("preserves the write error if closing and removing the partial PNG fail", asy
   } finally { vi.restoreAllMocks(); }
 });
 
-it.each(["error", "capture timeout", "paint timeout"])("restores picture windows on %s", async failure => {
-  vi.useFakeTimers();
-  const hung = new Promise(() => {});
-  const executeJavaScript = vi.fn().mockResolvedValue(undefined);
-  const win = { isVisible: () => true, isDestroyed: () => false, getOpacity: () => 0.7, setOpacity: vi.fn() };
-  const capture = vi.fn(() => failure === "error" ? Promise.reject(Error("capture failed")) : hung);
-  if (failure === "paint timeout") executeJavaScript.mockReturnValueOnce(hung);
+const display = { id: 8, bounds: { x: -40, y: 80, width: 100, height: 80 }, scaleFactor: 1.5 };
+const rect = { x: 20, y: 30, width: 50, height: 40 };
+
+function windowFixture() {
+  const contents = { executeJavaScript: vi.fn().mockResolvedValue(rect) };
+  const win = { webContents: contents, isVisible: () => true, isDestroyed: vi.fn(() => false),
+    getOpacity: () => 0.7, setOpacity: vi.fn() };
+  return { inkWindow: win, windows: [], setCapturing: vi.fn(), display };
+}
+
+it.each([0, 1, 3, Infinity])("saves only a clean capture after %s stale frames and logs one verdict", async stale => {
+  const fixture = windowFixture();
+  const size = { width: 150, height: 120 };
+  const bytes = Buffer.alloc(150*120*4, 255);
+  const old = Buffer.from(bytes);
+  // A scaled toolbar on the chosen monitor. Only the upper and left padding match.
+  for (let y=45; y<105; y++) for (let x=30; x<105; x++) {
+    if (x<38 || y<53) old.set([50,38,34,255], (y*150+x)*4);
+  }
+  const image = (bitmap:Buffer) => ({ isEmpty:()=>false, getSize:()=>size, toBitmap:()=>Buffer.from(bitmap) });
+  const clean = image(bytes);
+  let count = 0;
+  const sources = async () => [{display_id:"8", thumbnail: ++count <= stale ? image(old) : clean}];
+  const logLine = vi.fn();
+  const fs = createRequire(import.meta.url)("node:fs/promises");
+  const file = { writeFile: vi.fn(), close: vi.fn() };
+  vi.spyOn(fs,"mkdir").mockResolvedValue(undefined);
+  vi.spyOn(fs,"open").mockResolvedValue(file);
   try {
-    const attempt = withoutPictureWindows({ isDestroyed: () => false, executeJavaScript }, [win], capture);
-    const rejected = expect(attempt).rejects.toThrow(failure === "error" ? "capture failed" : "timed out");
-    await vi.advanceTimersByTimeAsync(5000);
+    const result = savePicture({ display, sources, snapshot:async()=>"ink", allowed:()=>true, pictures:()=>"pictures",
+      nativeImage:{createFromDataURL:()=>clean, createFromBitmap:()=>({toPNG:()=>Buffer.from("png")})}, logLine,
+      withWindows:(capture:()=>unknown, stats:object)=>withoutPictureWindows(fixture,capture,stats) });
+    if (stale === Infinity) await expect(result).rejects.toMatchObject({code:"ETOOLBAR"});
+    else await expect(result).resolves.toBe("saved");
+    expect(count).toBe(Math.min(4,stale+1));
+    expect(file.writeFile).toHaveBeenCalledTimes(stale === Infinity ? 0 : 1);
+    expect(logLine).toHaveBeenCalledTimes(1);
+    expect(logLine.mock.calls[0][0]).toMatch(new RegExp(`^ink: save tries=${count} totalMs=\\d+ toolbarAbsent=${stale !== Infinity}$`));
+    expect(fixture.setCapturing.mock.calls).toEqual([[true],[false]]);
+    expect(fixture.inkWindow.webContents.executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining("classList.remove"));
+    if (process.platform !== "linux") expect(fixture.inkWindow.setOpacity.mock.calls).toEqual([[0],[0.7]]);
+  } finally { vi.restoreAllMocks(); }
+});
+
+it.each(["error", "capture timeout", "paint timeout", "display removed"])("restores surviving windows on %s", async failure => {
+  vi.useFakeTimers();
+  const fixture = windowFixture();
+  const other = { ...fixture.inkWindow, setOpacity: vi.fn(), isDestroyed: () => false };
+  const hung = new Promise(() => {});
+  if (failure === "paint timeout") fixture.inkWindow.webContents.executeJavaScript.mockReturnValueOnce(hung);
+  const capture = vi.fn(async () => {
+    if (failure === "error") throw Error("capture failed");
+    if (failure === "display removed") { fixture.inkWindow.isDestroyed.mockReturnValue(true); return {}; }
+    return hung;
+  });
+  try {
+    const attempt = withoutPictureWindows({...fixture, windows:[other]}, capture, {tries:0});
+    const rejected = expect(attempt).rejects.toThrow(failure === "error" ? "capture failed" :
+      failure === "display removed" ? "display changed" : "timed out");
+    await vi.advanceTimersByTimeAsync(2250);
     await rejected;
     expect(capture).toHaveBeenCalledTimes(failure === "paint timeout" ? 0 : 1);
-    expect(executeJavaScript).toHaveBeenLastCalledWith(expect.stringContaining('classList.remove'));
-    if (process.platform !== "linux") expect(win.setOpacity.mock.calls).toEqual([[0],[0.7]]);
+    expect(fixture.setCapturing.mock.calls).toEqual(failure === "paint timeout" ? [[false]] : [[true],[false]]);
+    if (process.platform !== "linux") expect(other.setOpacity.mock.calls).toEqual(failure === "paint timeout" ? [] : [[0],[0.7]]);
   } finally { vi.useRealTimers(); }
 });
