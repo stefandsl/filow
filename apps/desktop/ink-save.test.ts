@@ -77,19 +77,25 @@ function windowFixture() {
   return { inkWindow: win, windows: [], setCapturing: vi.fn(), display };
 }
 
-it.each([0, 1, 3, Infinity])("saves only a clean capture after %s stale frames and logs one verdict", async stale => {
+it.each([
+  { painted: 0, colour: [50,38,34], stale: 0 },
+  { painted: 1, colour: [49,36,33], stale: 1 },
+  { painted: 3, colour: [52,40,36], stale: 3 },
+  { painted: Infinity, colour: [50,38,34], stale: Infinity },
+  { painted: Infinity, colour: [80,38,34], stale: 0 },
+])("checks $colour across $painted painted frames and logs one verdict", async ({ painted, colour, stale }) => {
   const fixture = windowFixture();
   const size = { width: 150, height: 120 };
   const bytes = Buffer.alloc(150*120*4, 255);
   const old = Buffer.from(bytes);
   // A scaled toolbar on the chosen monitor. Only the upper and left padding match.
   for (let y=45; y<105; y++) for (let x=30; x<105; x++) {
-    if (x<38 || y<53) old.set([50,38,34,255], (y*150+x)*4);
+    if (x<38 || y<53) old.set([...colour,255], (y*150+x)*4);
   }
   const image = (bitmap:Buffer) => ({ isEmpty:()=>false, getSize:()=>size, toBitmap:()=>Buffer.from(bitmap) });
   const clean = image(bytes);
   let count = 0;
-  const sources = async () => [{display_id:"8", thumbnail: ++count <= stale ? image(old) : clean}];
+  const sources = async () => [{display_id:"8", thumbnail: ++count <= painted ? image(old) : clean}];
   const logLine = vi.fn();
   const fs = createRequire(import.meta.url)("node:fs/promises");
   const file = { writeFile: vi.fn(), close: vi.fn() };
@@ -126,10 +132,33 @@ it.each(["error", "capture timeout", "paint timeout", "display removed"])("resto
     const attempt = withoutPictureWindows({...fixture, windows:[other]}, capture, {tries:0});
     const rejected = expect(attempt).rejects.toThrow(failure === "error" ? "capture failed" :
       failure === "display removed" ? "display changed" : "timed out");
-    await vi.advanceTimersByTimeAsync(2250);
+    await vi.advanceTimersByTimeAsync(4750);
     await rejected;
     expect(capture).toHaveBeenCalledTimes(failure === "paint timeout" ? 0 : 1);
     expect(fixture.setCapturing.mock.calls).toEqual(failure === "paint timeout" ? [[false]] : [[true],[false]]);
     if (process.platform !== "linux") expect(other.setOpacity.mock.calls).toEqual(failure === "paint timeout" ? [] : [[0],[0.7]]);
+  } finally { vi.useRealTimers(); }
+});
+
+it.each(["slow frames", "retry timeout", "permission revoked"])("preserves the save result during %s and a stalled cleanup", async scenario => {
+  vi.useFakeTimers();
+  const fixture = windowFixture();
+  const hung = new Promise(() => {});
+  fixture.inkWindow.webContents.executeJavaScript.mockResolvedValueOnce(rect).mockReturnValueOnce(hung);
+  const denied = Object.assign(Error("Screen access off"), {code:"ECAPTUREOFF"});
+  const frame = { getSize: () => display.bounds, toBitmap: () => Buffer.alloc(100*80*4, Buffer.from([50,38,34,255])) };
+  const capture = vi.fn(async () => {
+    if (scenario === "permission revoked") throw denied;
+    if (scenario === "retry timeout" && capture.mock.calls.length > 1) return hung;
+    await new Promise(resolve => setTimeout(resolve, 800));
+    return frame;
+  });
+  try {
+    const result = withoutPictureWindows(fixture, capture, {tries:0});
+    const rejected = expect(result).rejects.toMatchObject({code: scenario === "permission revoked" ? "ECAPTUREOFF" : "ETOOLBAR"});
+    await vi.advanceTimersByTimeAsync(4750);
+    await rejected;
+    expect(capture).toHaveBeenCalledTimes(scenario === "slow frames" ? 4 : scenario === "retry timeout" ? 2 : 1);
+    expect(fixture.setCapturing.mock.calls).toEqual([[true],[false]]);
   } finally { vi.useRealTimers(); }
 });

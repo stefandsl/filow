@@ -34,12 +34,14 @@ async function bounded(operation, milliseconds) {
   let timer;
   try {
     return await Promise.race([operation, new Promise((_, reject) => {
-      timer = setTimeout(() => reject(Error("Picture capture timed out")), milliseconds);
+      timer = setTimeout(() => reject(captureTimeout()), milliseconds);
     })]);
   } finally { clearTimeout(timer); }
 }
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const captureTimeout = () => Object.assign(Error("Picture capture timed out"), { code: "ETIMEDOUT" });
+const toolbarError = () => Object.assign(Error("Toolbar still visible"), { code: "ETOOLBAR" });
 
 function toolbarVisible(thumbnail, rect, display) {
   const { width, height } = thumbnail.getSize();
@@ -53,7 +55,8 @@ function toolbarVisible(thumbnail, rect, display) {
       const y = Math.floor((rect.y + dy) * height / display.bounds.height);
       if (!(x >= 0 && x < width && y >= 0 && y < height)) throw Error("Toolbar outside display");
       const offset = (y * width + x) * 4;
-      if (bitmap[offset] === 0x32 && bitmap[offset+1] === 0x26 && bitmap[offset+2] === 0x22) matches++;
+      if (Math.abs(bitmap[offset] - 0x32) <= 8 && Math.abs(bitmap[offset+1] - 0x26) <= 8 &&
+          Math.abs(bitmap[offset+2] - 0x22) <= 8) matches++;
     }
   }
   return matches > 5;
@@ -62,11 +65,22 @@ function toolbarVisible(thumbnail, rect, display) {
 async function withoutPictureWindows({ inkWindow, windows, setCapturing, display }, capture, stats) {
   const dimmed = new Map();
   const contents = inkWindow.webContents;
-  const deadline = Date.now() + 2000;
+  // Four 800 ms captures, 850 ms of waits and 450 ms for preparation and checks.
+  const deadline = Date.now() + 4500;
+  let sawToolbar = false;
+  let captureFailed = false;
   function remaining() {
     const ms = deadline - Date.now();
-    if (ms <= 0) throw Error("Picture capture timed out");
+    if (ms <= 0) throw captureTimeout();
     return ms;
+  }
+  async function restoreToolbar() {
+    try {
+      if (!inkWindow.isDestroyed()) await bounded(contents.executeJavaScript(
+        'document.documentElement.classList.remove("saving-picture")'), 250);
+    } catch (cleanupError) {
+      if (!captureFailed) throw cleanupError;
+    }
   }
   try {
     const rect = await bounded(contents.executeJavaScript(`window.prepareInkPicture(${deadline})`), remaining());
@@ -88,12 +102,16 @@ async function withoutPictureWindows({ inkWindow, windows, setCapturing, display
         stats.absent = true;
         return thumbnail;
       }
+      sawToolbar = true;
     }
-    throw Object.assign(Error("Toolbar still visible"), { code: "ETOOLBAR" });
+    throw toolbarError();
+  } catch (error) {
+    captureFailed = true;
+    if (sawToolbar && error.code === "ETIMEDOUT") throw toolbarError();
+    throw error;
   } finally {
     try {
-      if (!inkWindow.isDestroyed()) await bounded(contents.executeJavaScript(
-        'document.documentElement.classList.remove("saving-picture")'), 250);
+      await restoreToolbar();
     } finally {
       try {
         for (const [win, opacity] of dimmed) if (!win.isDestroyed()) win.setOpacity(opacity);
