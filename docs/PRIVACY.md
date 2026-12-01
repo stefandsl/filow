@@ -88,6 +88,7 @@ Local AI models installed through Ollama live in Ollama's own folder (`~/.ollama
 **Your voice is not recorded to a file.** Speech is turned into text in memory and the audio is
 dropped. The live transcript of a take lives in memory and is gone when you close Filow.
 
+For a marked question, OK Filow draws your fresh marks on the usual screenshot and sends it, sometimes cropped around the marks, to the same destination as any other screen question (the local model by default).
 When you ask about a visible table, the on-device screen helper can also read up to 60 visible cell names in row order alongside the screenshot.
 
 ## When something leaves your computer

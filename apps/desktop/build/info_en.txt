@@ -9,6 +9,12 @@ WHAT'S NEW
 All versions: https://github.com/stefandsl/filow-releases/releases
 Report a problem: in Filow, open the Filow menu > Report a problem. Filow saves a report file that you send privately; it sends nothing itself.
 
+# Filow 0.9.47 (Internal beta)
+
+Choose “Draw on screen” from the OK Filow tray menu or press Ctrl+Alt+Shift+D. Underline a phrase, highlight a number or use the fading laser pointer. Your slide show keeps the keyboard. Use the same shortcut or Close to finish. Choose “Keep ink” first if you want your marks to stay visible.
+
+With “Look at my screen” on, circle a detail and ask “What is this?” When the panel shows “Using your mark”, OK Filow answers about that spot and points to it. Draw again before your next question.
+
 # Filow 0.9.46 (Internal beta)
 
 OK Filow prepares for screen questions while idle. Pressing the shortcut cancels preparation. On PCs without a graphics card, OK Filow can start answering while the rest of the reply is still being written. For a first English “Where is” question, the on-device screen helper points more precisely. Italian and Romanian can use another installed voice. With only an English voice, Russian and Japanese answers stay silently on screen. OK Filow explains once per language how to add a voice.

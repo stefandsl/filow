@@ -71,6 +71,10 @@ Type a progress update under **Progress report** or say it while listening. Chec
 
 Tomorrow’s list becomes today’s list at local midnight. Earlier unfinished tasks carry forward. Reopen Day-by-day to continue with the microphone off.
 
+## What's new in 0.9.47
+
+Press **Ctrl+Alt+Shift+D** to draw on your slides while presenting. With **Look at my screen** on, circle a detail and ask OK Filow about it. [Read the release notes](docs/releases/0.9.47.md).
+
 ## What's new in 0.9.46
 
 OK Filow starts speaking sooner on PCs without a graphics card. Home’s Glass Gold list fits in a 1280 × 720 window, and the whiteboard spaces out crowded arrows. [Read the release notes](docs/releases/0.9.46.md).

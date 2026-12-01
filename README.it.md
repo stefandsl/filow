@@ -73,6 +73,10 @@ Scrivi un aggiornamento nel **Resoconto dei progressi** o pronuncialo durante l�
 
 A mezzanotte, secondo l’ora locale, la lista di domani diventa quella di oggi. Le attività precedenti ancora aperte compaiono nella lista di oggi. Quando riapri Giorno per giorno il microfono è spento.
 
+## Novità della 0.9.47
+
+Premi **Ctrl+Alt+Shift+D** per disegnare sulle diapositive durante la presentazione. Attiva **Guarda il mio schermo**, cerchia un dettaglio e chiedi a Filow di spiegartelo. [Leggi le note di rilascio in inglese](docs/releases/0.9.47.md).
+
 ## Novità della 0.9.46
 
 OK Filow inizia a parlare prima sui PC senza scheda grafica. L’elenco della Home in stile Glass Gold entra in una finestra da 1280 × 720 e la lavagna distanzia le frecce troppo vicine. [Leggi le note di rilascio in inglese](docs/releases/0.9.46.md).

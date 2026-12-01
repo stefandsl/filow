@@ -9,6 +9,12 @@ NOVITÀ
 Tutte le versioni: https://github.com/stefandsl/filow-releases/releases
 Segnalazioni: in Filow, apri il menu Filow > Segnala un problema. Filow salva un file di segnalazione che invii tu in privato; da solo non invia nulla.
 
+# Filow 0.9.47 (Beta interna)
+
+Scegli «Disegna sullo schermo» dal menu di OK Filow nell’area di notifica o premi Ctrl+Alt+Shift+D. Puoi sottolineare una frase, evidenziare un numero o indicarlo con il puntatore laser che svanisce. La tastiera continua a controllare le diapositive. Per finire usa la stessa scorciatoia o «Chiudi». Se vuoi lasciare visibili i segni, scegli prima «Mantieni i tratti».
+
+Quando OK Filow può vedere lo schermo, cerchia un dettaglio e chiedi «Cos’è questo?». Il pannello segnala quando Filow usa il tuo segno per rispondere e indicare quel punto. Per la domanda successiva traccia un nuovo segno.
+
 # Filow 0.9.46 (Beta interna)
 
 OK Filow si prepara a rispondere alle domande sullo schermo mentre è inattivo. Premendo la scorciatoia si annulla la preparazione. Sui PC senza scheda grafica, OK Filow può iniziare a parlare mentre sta ancora scrivendo la risposta. Se la prima domanda in inglese inizia con «Where is», l’assistente sul dispositivo indica l’elemento sullo schermo con più precisione. Per leggere le risposte in italiano e romeno può usare una voce di un’altra lingua. Se è disponibile solo una voce inglese, le risposte in russo e giapponese restano sullo schermo senza essere lette. OK Filow spiega una volta per lingua come aggiungere una voce.

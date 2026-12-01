@@ -35,6 +35,8 @@ other model OpenRouter picks the host, and the recipient says so (`picked`, id `
 "OpenRouter and then to a company OpenRouter picks to run the model made by Meta (it may be a company
 other than Meta)"); a yes for a pinned model never covers it, and the signal then names OpenRouter only.
 
+For a marked question, OK Filow draws your fresh marks on the usual screenshot and sends it, sometimes cropped around the marks, to the same destination as any other screen question (the local model by default).
+
 ## Inventory
 
 | # | Where | What leaves | To whom | Gate (server) | Notice / signal |

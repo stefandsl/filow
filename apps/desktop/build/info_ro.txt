@@ -9,6 +9,12 @@ NOUTĂȚI
 Toate versiunile: https://github.com/stefandsl/filow-releases/releases
 Raportează o problemă: în Filow, deschide meniul Filow > Raportează o problemă. Filow salvează un fișier de raport pe care îl trimiți tu, în privat; aplicația nu trimite nimic singură.
 
+# Filow 0.9.47 (Beta internă)
+
+Alege „Desenează pe ecran” din meniul pictogramei OK Filow din zona de notificare sau apasă Ctrl+Alt+Shift+D. Poți sublinia o frază, evidenția un număr sau folosi indicatorul laser cu urmă temporară. Tastatura controlează în continuare prezentarea. Pentru a încheia, folosește aceeași combinație de taste sau alege „Închide”. Dacă vrei ca semnele să rămână vizibile, alege mai întâi „Păstrează desenul”.
+
+Când OK Filow poate vedea ecranul, încercuiește un detaliu și întreabă „Ce este aici?”. Panoul arată când Filow folosește semnul tău pentru a răspunde și a indica acel loc. Pentru următoarea întrebare, trasează un semn nou.
+
 # Filow 0.9.46 (Beta internă)
 
 OK Filow se pregătește pentru întrebări despre ecran în perioadele de inactivitate. Apăsarea combinației de taste anulează pregătirea. Pe un PC fără placă grafică, OK Filow poate începe să vorbească înainte de a termina de scris răspunsul. Dacă prima întrebare este în engleză și începe cu „Where is”, asistentul de pe dispozitiv indică mai precis elementul de pe ecran. Pentru răspunsurile în italiană și română se poate folosi și o voce pentru altă limbă. Dacă este disponibilă doar o voce pentru engleză, răspunsurile în rusă și japoneză rămân pe ecran fără a fi citite cu voce tare. OK Filow explică o singură dată pentru fiecare limbă cum să adaugi o voce.
