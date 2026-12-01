@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { markAnchor } from "../../../apps/desktop/ink/picture.mjs";
-import cases from "./marked-cases.cjs";
+import originalCases from "./marked-cases.cjs";
+import heldoutCases from "./heldout-marked.cjs";
 import { score } from "./score.mts";
 import { withScreenNote, buddySystemPrompt, parseBuddyAnswer, pointToDisplay } from "../../../apps/web/lib/buddy/prompt";
 import { pictureLocatorQuestion, markedPictureQuestion, markedPictureSystem } from "../../../apps/web/lib/buddy/local-target-prompt";
@@ -12,8 +13,14 @@ import { localRunnerOptions } from "../../../apps/web/lib/buddy/local-runner";
 import datePrompt from "../../../apps/desktop/prompt-date.js";
 
 const dir = process.argv[2], base = "http://127.0.0.1:11434", model = "lfm3-vl";
+const heldout = process.argv[3] === "heldout";
+const cases = heldout ? heldoutCases : originalCases;
+const arms = heldout ? ["baseline","anchored"] : ["baseline","full","crop","anchored"];
 const input = fs.readFileSync(path.join(dir,"marked-pictures.json"));
 const digest = createHash("sha256").update(input).digest("hex");
+if (heldout && digest !== "f230a84864e6d9adbe256d5be48fdebde26554fa3cd762c3b6c58c643cfef9d8") {
+  throw Error("Encoded held-out pictures differ from the frozen trial");
+}
 const pictures = JSON.parse(input.toString());
 const tags = await (await fetch(base+"/api/tags")).json();
 const modelDigest = tags.models.find((m:{name:string}) => m.name === model+":latest")?.digest;
@@ -21,12 +28,12 @@ if (!modelDigest) throw Error("Local model missing");
 const results = fs.openSync(path.join(dir,"marked-results.jsonl"),"wx");
 try {
   for (let pass=0; pass<3; pass++) {
-    for (let armOffset=0; armOffset<4; armOffset++) {
+    for (let armOffset=0; armOffset<arms.length; armOffset++) {
       for (const [i,c] of cases.entries()) {
-        const arms = ["baseline", "full", "crop", "anchored"];
+
         const armIndex = (i + armOffset + pass) % arms.length;
         const arm = arms[armIndex];
-        const { screens,image,bounds } = pictures[i][Math.min(armIndex, 2)];
+        const { screens,image,bounds } = pictures[i][arm === "anchored" ? 2 : armIndex];
         // Preserve the original point request for the two historical marked arms.
         let question = withScreenNote(c.question,true,"en")
           + "\nThe user is asking about the area marked in magenta. Identify it briefly and point to it with [POINT:x,y:label:screenN].";

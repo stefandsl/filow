@@ -1,0 +1,11 @@
+# Frozen held-out marked questions
+
+Product and grader revision: c4ad18e3. The 20 cases comprise eight table cells (four layout pairs at 100% and 150%) and three targets each in toolbars, menus, forms and tabs. Each case repeats three times per arm. The new English pages use browser layout for mark coordinates. The three form labels retain the existing grader aliases with new field values. Box, circle and underline strokes and the two deictic questions follow the original sequence.
+
+The render source and the manifest pin page content, target positions and PNG hashes. The SHA-256 of the encoded application pictures for this run is `f230a84864e6d9adbe256d5be48fdebde26554fa3cd762c3b6c58c643cfef9d8`. Generate the PNGs into an empty trial directory with `python heldout-render.py CHROMIUM TRIAL` from this folder. Run the existing picture encoder and marked runner as in the README, adding `heldout` after the results directory on both commands.
+
+Only two arms run. The worded locator names the target on the unmarked full picture. The marked crop uses the second trial's answer-only prompt and rule anchor. Arm order alternates by case and pass. Both use local lfm3-vl, the original fixed prompt date, streaming options, temperature 0.3 and the original JPEG encoder. Run once with no tuning. Disclose any harness crash and rerun.
+
+Score the parsed spoken text with the original case-insensitive substring grader, including its form aliases. Empty spoken text scores zero. The primary metric is marked accuracy minus worded accuracy over the same 60 questions per arm. At least nine additional correct answers (15 percentage points) passes. Report the eight table cases separately. First-token and total latency are medians over each arm's 60 requests.
+
+Use the 2.5th and 97.5th percentiles of the paired case bootstrap. Each replicate draws 20 cases with replacement and retains all three passes in both arms. Compute the exact resampling distribution by convolving the observed case differences. Report whether its lower bound is at or below zero. Pointer hits and centre-control hits are descriptive only. Reproduce the table and interval with `python heldout-report.py TRIAL/marked-results.jsonl`.
