@@ -58,7 +58,7 @@ The [frozen protocol](heldout.md) and 20 new cases were committed at `057bd4a9` 
 
 The marked crop did not meet the 15-point spoken accuracy bar on the held-out set. The worded control scored 59/60, so even a perfect marked score could gain only 1.7 points. On both sets the question asks where a named item is, and the grader gives credit when the answer contains the name. The control could earn credit by repeating the name even when its location was wrong. Its pointer hit the target only 27/60 times.
 
-The grader credited the control for naming the wrong table in h05, placing Cedar under Booked instead of Plot in h07 (all three passes), and saying UTC +05 for a field showing UTC +03 in h17 (passes 0 and 1). It also credited the marked answer in h06 (passes 1 and 2) for placing the mark between Sage and Pearl when the target was Pearl.
+The grader credited the control for giving the right table the wrong name in h05, placing Cedar under Booked instead of Plot in h07 (all three passes), and saying UTC +05 for a field showing UTC +03 in h17 (passes 0 and 1). It also credited the marked answer in h06 (passes 1 and 2) for placing the mark between Sage and Pearl when the target was Pearl.
 
 This run leaves open whether marks help answer accuracy. The measured difference was -1.7 points, with a paired 95% bootstrap interval across cases of -10.0 to +5.0 points. The interval includes zero, so the run detected no clear harm, though a loss remains possible. The marked answer started sooner (median 796 vs 2000 ms). Concurrent testing on the same PC makes those timings noisy.
 
