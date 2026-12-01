@@ -6,6 +6,25 @@ export const HIT_RECTS_CHANGED = "okf-hit-rects-changed";
 export type ItemHitRect = Rect & { hit?: Rect; bubble?: true };
 export const GRIP_ITEM = ".okf-media-tile, .okf-slide, .okf-cards, .okf-bubble, .okf-model-tools, .okf-model-resize";
 
+/** Report the centred notch at its resting position, independent of its entrance transform. */
+export function inkPillReporter(send: (rects: Rect[]) => void) {
+  let previous = "";
+  return (pill: HTMLElement | null) => {
+    const rects = [];
+    if (pill) {
+      const width = pill.offsetWidth;
+      const left = pill.offsetLeft - width / 2;
+      const top = pill.offsetTop;
+      rects.push({ left, top, right: left + width, bottom: top + pill.offsetHeight });
+    }
+    const key = JSON.stringify(rects);
+    if (key !== previous) {
+      previous = key;
+      send(rects);
+    }
+  };
+}
+
 function measuredRect(el: Element, inBubble: boolean): ItemHitRect {
   const r = el.getBoundingClientRect();
   return { left: Math.floor(r.left), top: Math.floor(r.top), right: Math.ceil(r.right), bottom: Math.ceil(r.bottom),

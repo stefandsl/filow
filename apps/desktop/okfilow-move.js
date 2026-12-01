@@ -55,4 +55,10 @@ function localRect(b, overlay) {
   return right > left && bottom > top ? { left, top, right, bottom } : null;
 }
 
-module.exports = { EDGE, MODEL_LIMITS, areaFor, clampBounds, movedBounds, localRect };
+function panelPosition(wa, at, w, h) {
+  const x = Math.min(Math.max(wa.x, (at ? at.x + at.width / 2 : wa.x + wa.width) - w / 2), wa.x + wa.width - w - 8);
+  const y = at && at.y < wa.y + wa.height / 2 ? wa.y + 8 : wa.y + wa.height - h - 8;
+  return [Math.round(x), Math.round(y)];
+}
+
+module.exports = { panelPosition, EDGE, MODEL_LIMITS, areaFor, clampBounds, movedBounds, localRect };

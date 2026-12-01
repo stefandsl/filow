@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import { inkModel, screenPoint, viewport, laserAlpha } from "./ink/model.mjs";
+import { inkPillReporter } from "../web/components/okfilow/hit-rects";
+import { inkPlacement } from "./okfilow-rects.js";
 import { markAnchor, picturePlan } from "./ink/picture.mjs";
 import { DICTIONARIES } from "../../packages/core/src/i18n";
 const { createInk, labels } = createRequire(import.meta.url)("./ink/controller");
@@ -66,7 +68,7 @@ describe("screen ink", () => {
   });
 });
 
-function setup({ mount = true, failSecond = false, rejectLoad = false } = {}) {
+function setup({ mount = true, failSecond = false, rejectLoad = false, obstacles = undefined as undefined | ((d: typeof display) => unknown[]) } = {}) {
   const wins: Win[] = [];
   class Win extends EventEmitter {
     webContents = Object.assign(new EventEmitter(), { mainFrame: {}, setWindowOpenHandler() {}, executeJavaScript: vi.fn<() => Promise<unknown[]>>().mockResolvedValue([]), send: vi.fn() });
@@ -82,7 +84,7 @@ function setup({ mount = true, failSecond = false, rejectLoad = false } = {}) {
   const screen = Object.assign(new EventEmitter(), { getAllDisplays: () => [display, { ...display, id: 9 }],
     getDisplayNearestPoint: () => display, getCursorScreenPoint: () => ({x: 0,y: 0}) });
   const powerMonitor = new EventEmitter(), ipcMain = new EventEmitter(), app = new EventEmitter();
-  const api = createInk({ BrowserWindow: Win, screen, powerMonitor, ipcMain, app, hidden: () => false, text: String, showWindow: () => true });
+  const api = createInk({ BrowserWindow: Win, screen, powerMonitor, ipcMain, app, obstacles, hidden: () => false, text: String, showWindow: () => true });
   function control(w: Win, key: string, value?: boolean) {
     ipcMain.emit("ink:control", { sender: w.webContents, senderFrame: w.webContents.mainFrame }, key, value);
   }
@@ -101,6 +103,34 @@ function setup({ mount = true, failSecond = false, rejectLoad = false } = {}) {
   return {api, wins, screen, powerMonitor, control, app};
 }
 describe("ink mouse ownership", () => {
+  it("routes changes to the status pill from the reporting overlay to its ink layer", () => {
+    const overlay = { webContents: {}, isVisible: () => true, isDestroyed: () => false };
+    const placement = inkPlacement(new Map([[display.id, overlay]]), () => null);
+    const { api, wins } = setup({ obstacles: placement.forDisplay });
+    const report = vi.fn(rects => {
+      if (placement.receive(overlay.webContents, rects)) api.refreshPlacement();
+    });
+    const tick = inkPillReporter(report);
+    const pill = { offsetLeft: 800, offsetTop: 10, offsetWidth: 400, offsetHeight: 32 };
+    tick(pill as HTMLElement);
+    expect(wins[0].webContents.send).toHaveBeenLastCalledWith("ink:obstacles",
+      [{ left: 600, top: 10, right: 1000, bottom: 42 }]);
+    expect(wins[1].webContents.send).toHaveBeenLastCalledWith("ink:obstacles", []);
+    tick(pill as HTMLElement);
+    expect(report).toHaveBeenCalledTimes(1);
+    expect(placement.receive({}, [])).toBe(false);
+    expect(placement.receive(overlay.webContents, null)).toBe(false);
+    pill.offsetWidth = 466;
+    tick(pill as HTMLElement);
+    expect(wins[0].webContents.send).toHaveBeenLastCalledWith("ink:obstacles",
+      [{ left: 567, top: 10, right: 1033, bottom: 42 }]);
+    placement.receive(overlay.webContents, [{ left: NaN, top: 0, right: 10, bottom: 20 }]);
+    expect(placement.forDisplay(display)).toEqual([]);
+    tick(null);
+    expect(report).toHaveBeenLastCalledWith([]);
+    api.dispose();
+  });
+
   it("uses kept strokes as a group once when the newest is at most 60 seconds old", async () => {
     const {api,wins,control} = setup();
     control(wins[0],"keep",true); api.stop();

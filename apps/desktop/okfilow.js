@@ -22,10 +22,10 @@ const { readSelection } = require("./okfilow-selection");
 const { createBubble, createMarks, bubbleText, escapePlan, overlayLive, keepsOverlays, pointsShowMs, answering, overlayMouse, seeChoice, wordsOnlyList, pillState, mayCapture, screenSources, pillAction, pauseKeyAction, EYE_KEYS, PAUSE_KEYS, INK_KEYS, keyChoice, bindKey } = require("./okfilow-stop");
 const { createHitTarget, insideAny, cleanHitReport, localPoint } = require("./okfilow-hit");
 const { cleanShow, showFor } = require("./okfilow-media");
-const { clampBounds, movedBounds, localRect } = require("./okfilow-move");
+const { clampBounds, movedBounds, localRect, panelPosition } = require("./okfilow-move");
 const { createEscapeObserver, escTarget } = require("./okfilow-esc");
 const { createPractice } = require("./tour");
-const { overlayRects } = require("./okfilow-rects");
+const { overlayRects, inkPlacement } = require("./okfilow-rects");
 const { modelBounds } = require("./okfilow-model-place");
 const { answerRoot, defaultAnswerDir, writeAnswer, deleteAnswers } = require("./okfilow-answers");
 const { createElementReader, scanForShot, windowHandle } = require("./okfilow-uia");
@@ -253,15 +253,10 @@ function createOkFilow(deps) {
         || new URL(event.senderFrame.url).pathname !== "/okfilow/panel") return false;
     return Boolean(await deps.openPreparedBoard?.());
   });
-  const overlayObstacles = new WeakMap();
+  const placement = inkPlacement(overlays, () => panel);
   const ink = require("./ink/controller").createInk({
     BrowserWindow, screen, powerMonitor, ipcMain, app, showWindow, logLine, changed: refreshTray,
-    obstacles: display => {
-      const w = overlays.get(display.id);
-      const rects = w && !w.isDestroyed() && w.isVisible() ? overlayObstacles.get(w) || [] : [];
-      const panelRect = panel && !panel.isDestroyed() && panel.isVisible() && localRect(panel.getBounds(), display.bounds);
-      return panelRect ? [...rects, panelRect] : rects;
-    },
+    obstacles: placement.forDisplay,
     hidden: () => Boolean(getSettings().overlayHidden), text: key => menuText("ink." + key),
   });
   let inkBound = { choice: "", accelerator: null, state: "none" };
@@ -726,12 +721,7 @@ function createOkFilow(deps) {
   });
 
   ipcMain.on("okfilow:inkObstacles", (e, rects) => {
-    if (!ourSender(e) || !Array.isArray(rects)) return;
-    const w = [...overlays.values()].find(win => !win.isDestroyed() && win.webContents === e.sender);
-    if (!w) return;
-    overlayObstacles.set(w, rects.slice(0, 2).filter(r => r &&
-      [r.left, r.top, r.right, r.bottom].every(Number.isFinite) && r.right > r.left && r.bottom > r.top));
-    ink.refreshPlacement();
+    if (ourSender(e) && placement.receive(e.sender, rects)) ink.refreshPlacement();
   });
 
   // ---- overlays ----
@@ -769,7 +759,7 @@ function createOkFilow(deps) {
         applyMouse(w);
         watchHitRects(w);
         for (const event of ["show", "hide", "closed"]) w.on(event, ink.refreshPlacement);
-        w.webContents.on("did-start-loading", () => { overlayObstacles.delete(w); ink.refreshPlacement(); });
+        w.webContents.on("did-start-loading", () => { placement.forget(w); ink.refreshPlacement(); });
         w.setAlwaysOnTop(true, "screen-saver");
         w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         w.setContentProtection(hidden()); // out of the user's recordings unless they allow it
@@ -1012,9 +1002,8 @@ function createOkFilow(deps) {
     const at = tray ? tray.getBounds() : null;
     const wa = screen.getDisplayNearestPoint(at ? { x: at.x, y: at.y } : screen.getCursorScreenPoint()).workArea;
     const [w, h] = p.getSize();
-    const x = Math.min(Math.max(wa.x, (at ? at.x + at.width / 2 : wa.x + wa.width) - w / 2), wa.x + wa.width - w - 8);
-    const y = at && at.y < wa.y + wa.height / 2 ? wa.y + 8 : wa.y + wa.height - h - 8;
-    p.setPosition(Math.round(x), Math.round(y));
+    const [x, y] = panelPosition(wa, at, w, h);
+    p.setPosition(x, y);
     if (showWindow(p, "panel")) p.focus();
   }
 

@@ -102,6 +102,8 @@ function button(key, action, parent = nav) {
   b.onpointerdown = e => {
     if (e.button !== 0 || !e.isPrimary) return;
     e.preventDefault();
+    b.setPointerCapture(e.pointerId);
+    pressed.add(e.pointerId);
     action(e);
   };
   parent.append(b);
@@ -125,7 +127,14 @@ function place(x,y) {
   bar.style.left = Math.max(0, Math.min(innerWidth-bar.offsetWidth, x)) + "px";
   bar.style.top = Math.max(0, Math.min(innerHeight-bar.offsetHeight, y)) + "px";
 }
-let obstacles = [], moved = false;
+let obstacles = [], moved = false, pending = false;
+const hovered = new Set(), pressed = new Set();
+bar.addEventListener("pointerenter", e => hovered.add(e.pointerId));
+bar.addEventListener("pointerleave", e => { hovered.delete(e.pointerId); if (pending) arrange(); });
+bar.addEventListener("lostpointercapture", e => {
+  pressed.delete(e.pointerId);
+  if (pending) arrange();
+});
 function moveBar(x, y) {
   moved = true;
   place(x, y);
@@ -133,6 +142,8 @@ function moveBar(x, y) {
 
 function arrange() {
   if (!active) return;
+  pending = !moved && (hovered.size > 0 || pressed.size > 0);
+  if (pending) return;
   if (moved) return place(bar.offsetLeft, bar.offsetTop);
   // Try the widest clear column first. Measure wrapped labels at that width.
   const gap = 12;
@@ -148,6 +159,7 @@ function arrange() {
   let best;
   for (const { x, width } of columns) {
     bar.style.width = width + "px";
+    // Chromium keeps the border and padding even when the requested column is narrower.
     if (bar.offsetWidth > width) continue;
     const height = Math.ceil(bar.getBoundingClientRect().height);
     for (const y of tops) {
@@ -171,7 +183,6 @@ window.addEventListener("resize", arrange);
 function toolbar(keep) {
   let offset;
   const move = button("move", e => {
-    move.setPointerCapture(e.pointerId);
     offset = [e.clientX-bar.offsetLeft, e.clientY-bar.offsetTop];
   });
   move.className = "move"; move.textContent = "✥"; move.setAttribute("aria-label", labels.move); move.title = labels.move;
@@ -207,10 +218,13 @@ window.ink.listen((event, value) => {
     active = value; bar.hidden = !active;
     document.body.classList.toggle("active", active);
     arrange();
-    if (!active) { trail = []; finish(true); }
+    if (!active) { pending = false; hovered.clear(); pressed.clear(); trail = []; finish(true); }
   } else if (event === "keep") keepButton.setAttribute("aria-pressed", String(value));
   else if (event === "command" && active) commands.get(value)?.();
-  else if (event === "obstacles") { obstacles = value; arrange(); }
+  else if (event === "obstacles" && JSON.stringify(obstacles) !== JSON.stringify(value)) {
+    obstacles = value;
+    arrange();
+  }
   else if (event === "protected") { warning.hidden = !value; arrange(); }
   else if (event === "clear") { model.clear(); dirty = true; trail = []; finish(false); }
 });

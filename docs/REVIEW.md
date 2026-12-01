@@ -549,3 +549,5 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R623 (2026-12-01, 0.9.47): Identify how benchmark marks were drawn and which run produced the published figures. Check release wording against the recorded method, per-mode counts and timing after any adjustment.
 
 - R624 (2026-12-01, X-22): Place the default drawing toolbar using the visible overlay elements and panel bounds on its display. Check a late or resized pill and panel, wrapped translations at 150% scaling, and a toolbar moved by drag or tray command.
+
+- R625 (2026-12-01, X-22): Use stable display-local obstacles for default toolbar placement and defer automatic movement while a pointer hovers or presses a control. Check a moving answer bubble, a changing pill during a press, and wrapped toolbar labels beside the panel at 150% scaling.

@@ -16,7 +16,7 @@ import { MediaLayer } from "@/components/okfilow/media-layer";
 import { boundsOfRects, cleanShow, TILE, type MediaShow } from "@/lib/buddy/media";
 import { bubbleBeside, bubbleClear, clampBox, LIMITS, readLayout, rememberBox, resetLayout, type Box, type MovableKind } from "@/lib/buddy/layout-move";
 import { MoveGrips } from "@/components/okfilow/move-grips";
-import { itemHitRects, watchHitRectChanges } from "@/components/okfilow/hit-rects";
+import { inkPillReporter, itemHitRects, watchHitRectChanges } from "@/components/okfilow/hit-rects";
 import { markShape, type Rect } from "@/lib/buddy/marks";
 import { keyLabel, PILL_IDLE, pillView, statusRoom, talkHeld, type PillAction, type PillState } from "@/lib/buddy/pill";
 import { AnswerBubble, answerInBubble, markMore } from "@/components/okfilow/bubble";
@@ -437,30 +437,21 @@ export default function OkFilowOverlay() {
   // handles. Main lets clicks in only under the real cursor there (apps/desktop/okfilow-hit.js).
   useEffect(() => {
     let sent = "";
-    let lastLayout = "";
+    const reportPill = inkPillReporter(rects => okFilowBridge()?.inkObstacles?.(rects));
     const report = () => {
       const rects = itemHitRects(document.querySelectorAll('.okf-media-tile, .okf-slide:not(.okf-slide--measuring), .okf-cards:not(.okf-cards--measuring):not(.okf-cards--leaving) :is(.okf-card, .okf-cards-bar), .okf-cards[data-okf-grip-active="true"], .okf-bubble--answer:not(.okf-hidden)'), bubble.current);
       keepOff.current.media = Array.from(document.querySelectorAll(".okf-media-tile, .okf-slide:not(.okf-slide--measuring)"), (el) => {
         const r = el.getBoundingClientRect();
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
       });
-      const layout = [pillSpot.current, holds.current.shown ? bubble.current : null].flatMap(el => {
-        if (!el) return [];
-        const { left, top, right, bottom } = el.getBoundingClientRect();
-        return [{ left, top, right, bottom }];
-      });
-      const layoutKey = JSON.stringify(layout);
-      if (layoutKey !== lastLayout) {
-        lastLayout = layoutKey;
-        okFilowBridge()?.inkObstacles?.(layout);
-      }
+      reportPill(pillSpot.current);
       const key = JSON.stringify(rects);
       if (key !== sent) { sent = key; okFilowBridge()?.overlayRects?.(rects); }
     };
     report();
     const unwatch = watchHitRectChanges(report);
     const id = setInterval(report, 100);
-    return () => { unwatch(); clearInterval(id); okFilowBridge()?.overlayRects?.([]); };
+    return () => { unwatch(); clearInterval(id); reportPill(null); okFilowBridge()?.overlayRects?.([]); };
   }, []);
   const moveProps = useMemo(() => ({ moved, onBox, onReset }), [moved, onBox, onReset]);
   const markSets = useMemo(() => (leaving ? [leaving, marks] : [marks]), [leaving, marks]);

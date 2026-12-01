@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import { inkPlacement } from "./okfilow-rects.js";
+import { panelPosition } from "./okfilow-move.js";
 import { expect, it, vi } from "vitest";
 
 it("captures pen and shape previews independently of committed ink", async () => {
@@ -45,6 +47,7 @@ it("captures pen and shape previews independently of committed ink", async () =>
     expect(saved.moveTo).toHaveBeenCalledWith(-790,-60);
     expect(saved.lineTo).toHaveBeenCalledWith(-740,40);
     const rectangle = buttons.find(button => button.textContent === "Rectangle")!;
+    rectangle.setPointerCapture = vi.fn();
     rectangle.onpointerdown!.call(rectangle, Object.assign(new MouseEvent("pointerdown"), { isPrimary: true }) as PointerEvent);
     expect(rectangle.getAttribute("aria-pressed")).toBe("true");
     pointer("pointerdown", 40, 30);
@@ -68,14 +71,14 @@ it("captures pen and shape previews independently of committed ink", async () =>
   } finally { vi.unstubAllGlobals(); }
 });
 
-// Pill widths and full-width toolbar heights measured in Electron with the shipped labels.
+// Electron measurements with shipped labels: full width at 100%, 441 DIP at 150% (heights rounded up).
 it.each([
-  { lang: "en", pillWidth: 400, barHeight: 122 },
-  { lang: "it", pillWidth: 466, barHeight: 122 },
-  { lang: "ru", pillWidth: 515, barHeight: 141 },
-  { lang: "ro", pillWidth: 418, barHeight: 141 },
-  { lang: "ja", pillWidth: 427, barHeight: 146 },
-])("keeps the $lang toolbar clear until the presenter moves it", async ({ lang, pillWidth, barHeight }) => {
+  { lang: "en", pillWidth: 400, barHeight: 122, wrappedHeight: 137 },
+  { lang: "it", pillWidth: 466, barHeight: 122, wrappedHeight: 194 },
+  { lang: "ru", pillWidth: 515, barHeight: 141, wrappedHeight: 223 },
+  { lang: "ro", pillWidth: 418, barHeight: 141, wrappedHeight: 223 },
+  { lang: "ja", pillWidth: 427, barHeight: 146, wrappedHeight: 173 },
+])("keeps the $lang toolbar clear until the presenter moves it", async ({ lang, pillWidth, barHeight, wrappedHeight }) => {
   vi.resetModules();
   document.body.innerHTML = new DOMParser().parseFromString(
     readFileSync("apps/desktop/ink/index.html", "utf8"), "text/html",
@@ -89,7 +92,7 @@ it.each([
   // with the overlay stylesheet placing its 32px box at y10.
   Object.defineProperties(bar, {
     offsetWidth: { get: () => parseFloat(bar.style.width) || 560 },
-    offsetHeight: { get: () => barHeight },
+    offsetHeight: { get: () => bar.offsetWidth <= 441 ? wrappedHeight : barHeight },
     offsetLeft: { get: () => coord("left") }, offsetTop: { get: () => coord("top") },
   });
   vi.spyOn(bar, "getBoundingClientRect").mockImplementation(() => new DOMRect(coord("left"), coord("top"), bar.offsetWidth, bar.offsetHeight));
@@ -97,24 +100,43 @@ it.each([
   vi.stubGlobal("innerHeight", 720);
   let deliver!: (key: string, value: unknown) => void;
   vi.stubGlobal("ink", { listen: (fn: typeof deliver) => { deliver = fn; }, control: vi.fn() });
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({ setTransform() {} }) as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ({ setTransform() {}, clearRect() {} }) as CanvasRenderingContext2D);
   try {
     await import("./ink/view.mjs");
-    deliver("init", { display: { id: 2, bounds: { x: -1280, y: -80, width: 1280, height: 720 } }, labels: {}, keep: false });
+    deliver("init", { display: { id: 2, bounds: { x: -1280, y: -80, width: 1280, height: 720 } }, labels: { undo: "Undo" }, keep: false });
     deliver("active", true);
     expect([coord("left"), coord("top")]).toEqual([12, 12]);
+    bar.dispatchEvent(new Event("pointerenter"));
     deliver("obstacles", [{ left: 445, top: 10, right: 842, bottom: 42 }]);
+    expect(coord("top")).toBe(12);
+    const undo = Array.from(bar.querySelectorAll("button")).find(b => b.textContent === "Undo")!;
+    undo.setPointerCapture = vi.fn();
+    const down = Object.assign(new MouseEvent("pointerdown"), { isPrimary: true, pointerId: 7 });
+    undo.onpointerdown!.call(undo, down as PointerEvent);
+    bar.dispatchEvent(new Event("pointerleave"));
+    expect(coord("top")).toBe(12);
+    bar.dispatchEvent(Object.assign(new Event("lostpointercapture"), { pointerId: 7 }));
     expect(coord("top")).toBeGreaterThanOrEqual(42);
     // 1280x720 at 150%. The separate panel is 380x520 DIP and can span
     // the full viewport height. Send its intersection on the negative-origin display.
     vi.stubGlobal("innerWidth", 853);
     vi.stubGlobal("innerHeight", 480);
-    const { localRect } = await import("./okfilow-move.js");
     const display = { x: -853, y: -80, width: 853, height: 480 };
-    const panel = localRect({ x: display.x + 8, y: display.y + 8, width: 380, height: 520 }, display);
+    const [x, y] = panelPosition({ ...display, height: 448 }, null, 380, 520);
+    const overlay = { isVisible: () => true, isDestroyed: () => false, webContents: {} };
+    const placement = inkPlacement(new Map([[2, overlay]]), () => ({
+      isVisible: () => true, isDestroyed: () => false, getBounds: () => ({ x, y, width: 380, height: 520 }),
+    }));
     const left = (853 - pillWidth) / 2;
-    deliver("obstacles", [panel, { left, top: 10, right: left + pillWidth, bottom: 42 }]);
-    expect(coord("left")).toBeGreaterThanOrEqual(panel.right);
+    placement.receive(overlay.webContents, [{ left, top: 10, right: left + pillWidth, bottom: 42 }]);
+    const obstacles = placement.forDisplay({ id: 2, bounds: display });
+    const panel = obstacles[1];
+    expect(placement.forDisplay({ id: 1, bounds: { ...display, x: 0 } })).toEqual([]);
+    deliver("obstacles", obstacles);
+    expect(panel).toEqual({ left: 465, top: 0, right: 845, bottom: 440 });
+    expect(coord("left") + bar.offsetWidth).toBeLessThanOrEqual(panel.left);
+    expect(bar.offsetWidth).toBe(441);
+    expect(bar.offsetHeight).toBe(wrappedHeight);
     expect(coord("top")).toBeGreaterThanOrEqual(42);
     expect(coord("left") + bar.offsetWidth).toBeLessThanOrEqual(853);
     expect(coord("top") + bar.offsetHeight).toBeLessThanOrEqual(480);
