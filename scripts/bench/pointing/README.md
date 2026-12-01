@@ -43,6 +43,19 @@ Each arm used the same 20 cases over three passes and the same picture and model
 
 The first hit comparison was biased by the crop geometry. A fixed centre pointer in the crop hits 42/60 without inference, compared with 0/60 on the full picture. The benchmark scores all landings in original pixels. The answer-only arm uses the application anchor on the frozen strokes independently of the generated text. The rule landed on target 54/60 times before revision and 60/60 afterward. Both are in-sample results with strokes constructed from the target rectangles. Real hand-drawn landing accuracy is unmeasured.
 
-With the same prompt, cropping improved correct answers from 51 to 52 and reduced both median times. The desktop uses that crop with an answer-only prompt and lands the pointer on the newest mark by rule. The anchored crop first scored 49/60 against 45/60 for the worded control (+6.7 points). After seeing those results, the builder changed the prompt and the anchor rule. On rerun it scored 54/60 against 45/60 (+15.0 points). The set was therefore not frozen for the anchored arm. The reviewer’s paired bootstrap over the 20 cases gave a 95% interval of -3.3 to +33.3 points on the rerun. The required 15-point gain in spoken accuracy remains unverified pending held-out cases.
+With the same prompt, cropping improved correct answers from 51 to 52 and reduced both median times. The desktop uses that crop with an answer-only prompt and lands the pointer on the newest mark by rule. The anchored crop first scored 49/60 against 45/60 for the worded control (+6.7 points). After seeing those results, the builder changed the prompt and the anchor rule. On rerun it scored 54/60 against 45/60 (+15.0 points). The set was therefore not frozen for the anchored arm. The reviewer’s paired bootstrap over the 20 cases gave a 95% interval of -3.3 to +33.3 points on the rerun. Those runs did not verify the required 15-point gain in spoken accuracy.
 
 The anchored crop answered 21/24 table questions correctly on both runs, against 10/24 then 9/24 for the worded control. Both median times were lower on both runs: 1407/2071 ms (first token/total) against 1635/2391 ms on the first, and 647/1011 ms against 1673/2533 ms on the second. A full-screen fallback retains context when fresh marks span displays, the crop covers at least 70% of the screen or the user also drew while holding the talk keys.
+
+### Held-out result
+
+The [frozen protocol](heldout.md) and 20 new cases were committed at `057bd4a9` before inference. Each arm ran once over the three scheduled passes, with no crash or rerun.
+
+| Arm | Correct /60 | Table correct /24 | Median first token / total (ms) | Hits / centre control (60) | Table hits / centre control (24) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Worded unmarked question | 59 | 23 | 2000 / 3139 | 27 / 0 | 4 / 0 |
+| Marked crop, answer only, rule pointer | 58 | 22 | 796 / 1271 | 60 / 42 | 24 / 18 |
+
+The marked crop failed the 15-point spoken accuracy bar. Its gain was -1.7 percentage points, with a paired 95% case-bootstrap interval of -10.0 to +5.0 points. The lower bound is below zero. Concurrent testing on the same PC makes the latency medians noisy. The packaged voice check and physical mixed-scale display test remain open.
+
+Reproduce the counts, timings, interval and model and picture hashes from the [120 recorded requests](heldout-results.jsonl) with `python heldout-report.py heldout-results.jsonl` in this folder.
