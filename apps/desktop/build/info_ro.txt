@@ -9,6 +9,12 @@ NOUTĂȚI
 Toate versiunile: https://github.com/stefandsl/filow-releases/releases
 Raportează o problemă: în Filow, deschide meniul Filow > Raportează o problemă. Filow salvează un fișier de raport pe care îl trimiți tu, în privat; aplicația nu trimite nimic singură.
 
+# Filow 0.9.48 (Beta internă)
+
+Activează „Uită-te la ecranul meu” și alege „Salvează imaginea” din bara de desen sau din comenzile de desen din zona de notificare. Filow salvează ecranul ales și urmele vizibile într-un fișier PNG, în dosarul Filow din Imagini. Bara nu apare în imagine. Filow salvează doar la cerere și nu trimite nimic.
+
+Poți desena și atinge comenzile din bară cu un creion digital sau cu degetul. Presiunea nu schimbă grosimea liniei. Am testat aceste gesturi doar prin simulare. Bara lasă la vedere indicatorul de stare OK Filow și stă pe loc cât timp cursorul se află deasupra ei.
+
 # Filow 0.9.47 (Beta internă)
 
 Alege „Desenează pe ecran” din meniul pictogramei OK Filow din zona de notificare sau apasă Ctrl+Alt+Shift+D. Poți sublinia o frază, evidenția un număr sau folosi indicatorul laser cu urmă temporară. Tastatura controlează în continuare prezentarea. Pentru a încheia, folosește aceeași combinație de taste sau alege „Închide”. Dacă vrei ca semnele să rămână vizibile, alege mai întâi „Păstrează desenul”.

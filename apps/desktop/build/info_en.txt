@@ -9,6 +9,12 @@ WHAT'S NEW
 All versions: https://github.com/stefandsl/filow-releases/releases
 Report a problem: in Filow, open the Filow menu > Report a problem. Filow saves a report file that you send privately; it sends nothing itself.
 
+# Filow 0.9.48 (Internal beta)
+
+With “Look at my screen” on, choose “Save picture” on the drawing toolbar or in the tray drawing controls. Filow saves that screen and its visible ink as a PNG in the Filow folder inside Pictures. The toolbar stays out of the picture. Filow saves only when you ask and sends nothing.
+
+You can draw and tap the toolbar with a pen or a finger. Pressure does not change the line width. We tested pen and touch with simulated input only. The toolbar now leaves the OK Filow status sign visible and stays still while your pointer is over it.
+
 # Filow 0.9.47 (Internal beta)
 
 Choose “Draw on screen” from the OK Filow tray menu or press Ctrl+Alt+Shift+D. Underline a phrase, highlight a number or use the fading laser pointer. Your slide show keeps the keyboard. Use the same shortcut or Close to finish. Choose “Keep ink” first if you want your marks to stay visible.
