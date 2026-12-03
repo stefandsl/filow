@@ -7,7 +7,7 @@ const LIMIT = 65536;
 const INTERVAL_MS = 40;
 
 // Match Ollama's rounded prompt time and task ID before attributing any log data.
-export function imageBatchMs(log: string, promptMs: number): number | undefined {
+export function imageBatchWork(log: string, promptMs: number) {
   const starts = [...log.matchAll(/^slot launch_slot_: id\s+(\d+) \| task (\d+) \| processing task,/gm)];
   if (starts.length !== 1) return;
   const [, slot, task] = starts[0];
@@ -18,7 +18,7 @@ export function imageBatchMs(log: string, promptMs: number): number | undefined 
   })) return;
   const times = records.filter(line => line.startsWith("slot print_timing:") && line.includes("prompt eval time ="));
   if (times.length !== 1) return;
-  const time = times[0].match(/^slot print_timing: id\s+(\d+) \| task (\d+) \| prompt eval time =\s*([\d.]+) ms/);
+  const time = times[0].match(/^slot print_timing: id\s+(\d+) \| task (\d+) \| prompt eval time =\s*([\d.]+) ms(?:\s*\/\s*(\d+) tokens?\b)?/);
   if (!time || slot !== time[1] || task !== time[2] || !(Math.abs(Number(time[3]) - promptMs) <= 0.01)) return;
   const encodes = records.filter(line => line.startsWith("slot encode_mtmd_:"));
   const encoding = encodes[0]?.match(/^slot encode_mtmd_: id\s+(\d+) \| task (\d+) \| encoding mtmd batch /);
@@ -26,7 +26,14 @@ export function imageBatchMs(log: string, promptMs: number): number | undefined 
   const batches = records.filter(line => line.startsWith("image decoded (batch "));
   if (batches.length !== 1) return;
   const batch = batches[0].match(/^image decoded \(batch 1\/1\) in (\d+) ms$/);
-  if (batch && Number(batch[1]) <= promptMs) return Number(batch[1]);
+  if (!batch || Number(batch[1]) > promptMs) return;
+  const decodes = records.filter(line => line.startsWith("decoding image batch "));
+  const image = decodes.length === 1 && decodes[0].match(/^decoding image batch 1\/1, n_tokens_batch = (\d+)\b/);
+  return {
+    imageBatchMs: Number(batch[1]),
+    imageTokens: image ? Number(image[1]) : undefined,
+    runnerEvalTokens: time[4] === undefined ? undefined : Number(time[4]),
+  };
 }
 
 // Slot launch and image encoding have no timestamps in the Windows llama.cpp
@@ -76,10 +83,10 @@ export function startImageTiming(base: string) {
         const buffer = Buffer.alloc(length);
         const { bytesRead } = await handle.read(buffer, 0, length, size);
         if (bytesRead !== length) return;
-        const batch = imageBatchMs(buffer.toString(), promptMs);
-        if (batch === undefined) return;
+        const batch = imageBatchWork(buffer.toString(), promptMs);
+        if (!batch) return;
         return {
-          imageBatchMs: batch,
+          ...batch,
           slotObservedMs: seen.slot !== undefined && seen.slot >= sent ? seen.slot - sent : undefined,
           imageEncodeEstMs: seen.decode !== undefined && seen.encode !== undefined && seen.decode > seen.encode
             ? seen.decode - seen.encode : undefined,

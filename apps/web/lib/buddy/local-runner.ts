@@ -1,10 +1,12 @@
 import { isSmallScreenHelper } from "./local-target-prompt";
 import { isLoopback } from "./media";
 import { SCREEN_NOTE } from "./prompt";
+import { logLocalDispatch } from "./timing";
 
 export const LOCAL_CONTEXT = { num_ctx: 8192 };
 
 export type LocalChatTurn = {
+  run?: string;
   completed?: (prompt: unknown, cached: unknown, generated: unknown) => void;
   question: string;
   history?: { content: string }[];
@@ -105,6 +107,7 @@ export async function prepareLocalChat(model: string, base: string, turn: LocalC
   if (turn) observeTurn(runner, prefix, turn);
   runner.reading = true;
   try {
+    logLocalDispatch("prefix", options, undefined, turn?.run);
     const response = await fetch(`${base}/api/chat`, {
       method: "POST", headers, signal, redirect: "error",
       body: JSON.stringify({

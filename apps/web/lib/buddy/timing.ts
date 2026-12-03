@@ -4,17 +4,36 @@
 // line it gets holds fixed names and numbers only, never a word of the question, the answer or the screen.
 // Without that function (the web app alone, tests) nothing is written and the marks cost nothing.
 
+import type { LocalChatTurn } from "./local-runner";
+
 export type ServerTiming = {
   /** The panel's run id (X-Filow-Run), "7" for the answer, "7g" for its grounding request. */
   run: string;
   marks: { received?: number; helperResolved?: number; ollamaSent?: number; answerSent?: number; ollamaRawChunk?: number; ollamaFirstByte?: number; routeFirstChunk?: number };
-  ollama: { slotObservedMs?: number; imageEncodeEstMs?: number; imageBatchMs?: number; loadMs?: number; promptEvalMs?: number; promptTokens?: number; evalTokens?: number };
+  ollama: { slotObservedMs?: number; imageEncodeEstMs?: number; imageBatchMs?: number; imageTokens?: number; runnerEvalTokens?: number; loadMs?: number; promptEvalMs?: number; promptTokens?: number; cachedTokens?: number; evalTokens?: number };
   eventLoopMaxMs?: number;
   images?: number;
   model?: string;
 };
 
 const RUN = /^\d{1,9}g?$/;
+
+/** Include untimed helper calls so a later prefix miss can be traced across requests. */
+export function logLocalDispatch(kind: "prefix" | "learn" | "structured" | "target" | "answer", options: { num_ctx?: number; num_batch?: number },
+  turn?: LocalChatTurn, runId = turn?.run) {
+  const log = (globalThis as { __filowPerfLog?: (line: string) => void }).__filowPerfLog;
+  if (typeof log !== "function") return;
+  const number = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : "-";
+  try {
+    const run = runId && RUN.test(runId) ? runId : "-";
+    const images = turn?.imageCount ?? 0;
+    const sizes = turn?.screens?.slice(0, images).map(s => `${number(s.width)}x${number(s.height)}`).join(",") || "-";
+    const history = turn?.history ?? [];
+    const historyBytes = history.reduce((n, m) => n + Buffer.byteLength(m.content), 0);
+    log(`okfilow: local dispatch run=${run} kind=${kind} ctx=${number(options.num_ctx)} batch=${number(options.num_batch)}`
+      + ` history=${history.length} images=${images} sizes=${sizes} historyBytes=${historyBytes} questionBytes=${Buffer.byteLength(turn?.question ?? "")}`);
+  } catch { /* diagnostics never break a request */ }
+}
 
 /** Fixed provenance only, including when no timing run was requested. */
 export function logAppBuiltWords(t: ServerTiming | null | undefined): void {
@@ -42,7 +61,7 @@ export function takeOllamaDone(t: ServerTiming | null | undefined, done: Record<
   if (!t) return;
   const ns = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v / 1e6 : undefined);
   const count = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : undefined);
-  t.ollama = { loadMs: ns(done.load_duration), promptEvalMs: ns(done.prompt_eval_duration), promptTokens: count(done.prompt_eval_count), evalTokens: count(done.eval_count) };
+  t.ollama = { loadMs: ns(done.load_duration), promptEvalMs: ns(done.prompt_eval_duration), promptTokens: count(done.prompt_eval_count), cachedTokens: count(done.prompt_eval_cached_count), evalTokens: count(done.eval_count) };
 }
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -73,6 +92,9 @@ export function serverTimingLine(t: ServerTiming): string {
     finite(o.promptEvalMs) ? `promptEval ${Math.round(o.promptEvalMs)} ms` : "",
     finite(o.promptTokens) ? `prompt ${Math.round(o.promptTokens)} tok` : "",
     finite(o.evalTokens) ? `eval ${Math.round(o.evalTokens)} tok` : "",
+    finite(o.cachedTokens) ? `cached ${o.cachedTokens} tok` : "",
+    finite(o.runnerEvalTokens) ? `runnerEval ${o.runnerEvalTokens} tok` : "",
+    finite(o.imageTokens) ? `imageTokens ${o.imageTokens} tok` : "",
   ].filter(Boolean);
   const model = typeof t.model === "string" && MODEL.test(t.model) ? t.model : "-";
   const images = finite(t.images) && t.images >= 0 ? Math.round(t.images) : 0;

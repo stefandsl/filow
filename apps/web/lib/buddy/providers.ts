@@ -19,7 +19,7 @@ import { wantsDrawing } from "./visuals";
 import { drawModelFor, type DrawTask } from "./drawModels";
 import { isPointOnly } from "./pointer";
 import { pinHelper, type PinOptions } from "@/lib/modelRoles/helper";
-import { mark as markTiming, takeOllamaDone, logAppBuiltWords, type ServerTiming } from "./timing";
+import { mark as markTiming, takeOllamaDone, logAppBuiltWords, logLocalDispatch, type ServerTiming } from "./timing";
 import type { Place } from "@/lib/modelRoles/resolve";
 import { t } from "@filow/core";
 import { answerLang } from "./lang";
@@ -29,7 +29,7 @@ import { LOCAL_MODELS } from "@/lib/localModels";
 export { LOCAL_CONTEXT } from "./local-runner";
 import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
 import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion, markedPictureQuestion, markedPictureSystem } from "./local-target-prompt";
-import { memoryBlock } from "./memory";
+import { LEARN_SYSTEM, memoryBlock } from "./memory";
 
 export type BuddyProviderId = "local" | "cloud" | "freellm";
 
@@ -380,7 +380,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
   const timeout = AbortSignal.timeout(180_000);
   if (timing?.marks.ollamaFirstByte !== undefined) timing = null;
   let readImageTime: ReturnType<typeof startImageTiming>;
-  const turn: LocalChatTurn = { question, history, imageCount: images.length, screens: req.screens };
+  const turn: LocalChatTurn = { run: timing?.run, question, history, imageCount: images.length, screens: req.screens };
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   let res: Response;
   try {
@@ -393,6 +393,10 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
       reusable ? system : undefined, headers, requestSignal);
     if (timing && !chosen.at?.server && images.length === 1) {
       readImageTime = startImageTiming(base);
+    }
+    if (isSmallScreenHelper(model) && !chosen.at?.server && isLoopback(new URL(base).hostname)) {
+      const kind = shape?.system === LEARN_SYSTEM ? "learn" : shape ? "structured" : targetPrompt ? "target" : "answer";
+      logLocalDispatch(kind, sizing, turn);
     }
     if (timing) timing.marks.answerSent = Date.now();
     res = await fetch(`${base}/api/chat`, {
