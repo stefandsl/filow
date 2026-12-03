@@ -1,7 +1,7 @@
 import { isSmallScreenHelper } from "./local-target-prompt";
 import { isLoopback } from "./media";
 import { SCREEN_NOTE } from "./prompt";
-import { logLocalDispatch } from "./timing";
+import { logLocalDispatch, logLocalRead } from "./timing";
 
 export const LOCAL_CONTEXT = { num_ctx: 8192 };
 
@@ -118,6 +118,7 @@ export async function prepareLocalChat(model: string, base: string, turn: LocalC
     });
     if (!response.ok) throw new Error(String(response.status));
     const done = await response.json();
+    logLocalRead("prefix", turn?.run, done);
     if (Number.isSafeInteger(done?.prompt_eval_count) && done.prompt_eval_count > 4) {
       prefix.tokens = done.prompt_eval_count;
     }

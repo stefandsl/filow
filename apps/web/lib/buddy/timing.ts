@@ -18,8 +18,10 @@ export type ServerTiming = {
 
 const RUN = /^\d{1,9}g?$/;
 
+export type LocalReadKind = "load" | "prefix" | "learn" | "structured" | "target" | "answer" | "whiteboard";
+
 /** Include untimed helper calls so a later prefix miss can be traced across requests. */
-export function logLocalDispatch(kind: "prefix" | "learn" | "structured" | "target" | "answer", options: { num_ctx?: number; num_batch?: number },
+export function logLocalDispatch(kind: LocalReadKind, options: { num_ctx?: number; num_batch?: number },
   turn?: LocalChatTurn, runId = turn?.run) {
   const log = (globalThis as { __filowPerfLog?: (line: string) => void }).__filowPerfLog;
   if (typeof log !== "function") return;
@@ -32,6 +34,21 @@ export function logLocalDispatch(kind: "prefix" | "learn" | "structured" | "targ
     const historyBytes = history.reduce((n, m) => n + Buffer.byteLength(m.content), 0);
     log(`okfilow: local dispatch run=${run} kind=${kind} ctx=${number(options.num_ctx)} batch=${number(options.num_batch)}`
       + ` history=${history.length} images=${images} sizes=${sizes} historyBytes=${historyBytes} questionBytes=${Buffer.byteLength(turn?.question ?? "")}`);
+  } catch { /* diagnostics never break a request */ }
+}
+
+/**
+ * What one local request read. Ollama omits a cached count of zero, so a full miss and a runtime
+ * without the field look the same: both say `cached=-`, never a number that was not reported.
+ */
+export function logLocalRead(kind: LocalReadKind, runId: string | undefined, done: Record<string, unknown> | null | undefined) {
+  const log = (globalThis as { __filowPerfLog?: (line: string) => void }).__filowPerfLog;
+  if (typeof log !== "function") return;
+  const number = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : "-";
+  const ms = done?.prompt_eval_duration;
+  try {
+    log(`okfilow: local read run=${runId && RUN.test(runId) ? runId : "-"} kind=${kind} prompt=${number(done?.prompt_eval_count)}`
+      + ` cached=${number(done?.prompt_eval_cached_count)} eval=${number(done?.eval_count)} promptEvalMs=${typeof ms === "number" && ms >= 0 ? number(Math.round(ms / 1e6)) : "-"}`);
   } catch { /* diagnostics never break a request */ }
 }
 

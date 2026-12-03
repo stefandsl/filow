@@ -4,6 +4,9 @@ import { withLocalDate } from "../../../desktop/prompt-date";
 // this follow-up change" (the lesson's own local model). Both go to the local Ollama only; nothing
 // here can reach an online model.
 import { prepareLocalChat } from "@/lib/buddy/local-runner";
+import { isSmallScreenHelper } from "@/lib/buddy/local-target-prompt";
+import { isLoopback } from "@/lib/buddy/media";
+import { logLocalDispatch, logLocalRead } from "@/lib/buddy/timing";
 import { OLLAMA_URL } from "@/lib/decide/clef";
 
 /** Vision models that may look at the board, in order: small first (it answers in about a second). */
@@ -35,8 +38,11 @@ export async function localJson(model: string, system: string, user: string, sch
   const headers = { "Content-Type": "application/json", ...opts.at?.headers };
   const signal = AbortSignal.timeout(opts.timeoutMs);
   const dated = withLocalDate(system, new Date());
-  const sizing = await prepareLocalChat(model, base, { question: user, imageCount: opts.images?.length ?? 0 },
+  const turn = { question: user, imageCount: opts.images?.length ?? 0 };
+  const sizing = await prepareLocalChat(model, base, turn,
     undefined, headers, signal, {});
+  const traced = isSmallScreenHelper(model) && !opts.at && isLoopback(new URL(base).hostname);
+  if (traced) logLocalDispatch("whiteboard", sizing, turn);
   const res = await fetch(`${base}/api/chat`, {
     method: "POST", headers, signal,
     body: JSON.stringify({
@@ -51,6 +57,7 @@ export async function localJson(model: string, system: string, user: string, sch
   });
   if (!res.ok) throw new Error(`Ollama ${res.status}`);
   const json = (await res.json()) as { message?: { content?: string } };
+  if (traced) logLocalRead("whiteboard", undefined, json as Record<string, unknown>);
   return JSON.parse(json.message?.content ?? "null");
 }
 

@@ -65,8 +65,12 @@ it.each([
   };
   const sizes = () => calls.splice(0).map(c => [c.model, c.options.num_ctx, c.options.num_batch]);
   const expectedWarm = (batch: number, read: boolean) => [pointer, answer, ...(read ? [answer] : [])].map(model => [model, 8192, model === small ? batch : undefined]);
+  const log = vi.fn();
+  vi.stubGlobal("__filowPerfLog", log);
+  const loads = () => log.mock.calls.filter(([line]) => String(line).startsWith("okfilow: local dispatch run=- kind=load"));
   try {
     await warmLocalModel("standard", { readAhead: true });
+    expect(loads()).toHaveLength(1);
     expect(sizes()).toEqual(expectedWarm(512, answer === small));
     await ask("Where is Save?", ["image"]);
     expect(sizes()).toEqual(Array(3).fill([small, 8192, 512]));
@@ -185,11 +189,14 @@ it("keeps a user-configured server out of prefix reads even when its address is 
   }));
   const at = { base: "http://localhost:12003", headers: {}, server: { id: "own", name: "own" } };
   Object.assign(helper, { model: "lfm3-vl", at });
+  const log = vi.fn();
+  vi.stubGlobal("__filowPerfLog", log);
   try {
     await warmLocalModel("standard", { readAhead: true, sees: true });
     for await (const part of askOllama({ question: "what?", images: [], screens: [] }, undefined,
       { model: "lfm3-vl", pictures: true, at })) expect(part).toBe("ok");
     expect(calls.map(c => c.messages?.length)).toEqual([undefined, undefined, 2]);
+    expect(log.mock.calls.filter(([line]) => /local (dispatch|read)/.test(String(line)))).toEqual([]);
   } finally {
     delete helper.at;
     helper.model = "answer";
