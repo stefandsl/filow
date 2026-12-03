@@ -13,14 +13,18 @@ Owner decision 14/11/2026 (G2). Opt-in, off by default.
   password or code, holds 4 digits or more or a letters-and-digits code, an e-mail, link or site,
   another person (family, work, friends, in the five languages), or words that are mostly not in what
   the user stated. A question or a one-off request states nothing (`stated`, word rules in the five
-  languages); an `answer` fact needs a lasting wish about the answer ("call me", "answer in", "from now
-  on"). The rules prefer to lose a fact. A question that names a password teaches nothing. The question kept next to each fact has
+  languages); an `answer` fact needs a name to use ("call me ...") or a wish that names a way of
+  answering (language, length, tone, form) and nothing on the screen. The rules prefer to lose a fact.
+  Known limits: a wish with another object still passes ("write in Italian to Marco", "call me a taxi");
+  a fact about this moment can pass as `me` ("my chart is broken"); some real wishes are lost ("use
+  metric units", "don't use emojis", "dammi del tu", "短くお願いします") and so are some real
+  statements ("by the way I work with maps", "faccio il medico"). A question that names a password teaches nothing. The question kept next to each fact has
   numbers, codes and addresses masked.
 - **Recall.** For each question: the "how to answer" facts first (newest first), then the facts
   that share the most words with the question (Japanese by pairs of characters), at most 5, in one
   short block at the end of the answer's system prompt, or before the question for the small local
-  helper (`memoryBlock`). A "how to answer" fact that 0.9.48 or older kept from a plain question is not
-  used; it stays in the list. A stored question that was cut or masked proves nothing, so its fact is used.
+  helper (`memoryBlock`). A "how to answer" fact that 0.9.48 or older kept, and that these rules
+  would refuse, is not used; it stays in the list (so an old "never use emojis" is no longer used). A stored question that was cut or masked proves nothing, so its fact is used.
 - **Limit.** The small local helper (lfm3-vl) mostly ignores "how to answer" facts. On its full
   packaged prompt the current block was followed in 0 of 16 answers, and three other wordings or places
   in 3, 5 and 0 of 16, with worse answers where it was followed (3 December 2026, English, one seed, one
