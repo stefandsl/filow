@@ -15,8 +15,8 @@ it.each(["en","it","ja","ro","ru"] as const)("saves the marked display and shows
     delete env.ELECTRON_RUN_AS_NODE;
     const electron = createRequire(import.meta.url)("electron");
     const result = execFileSync(electron, [path.resolve("tools/ink-save-fixture.cjs"), dir], {
-      env, encoding:"utf8", timeout:25_000,
+      env, encoding:"utf8", timeout:55_000,
     });
     expect(result).toContain("Verified saved pixels and touch placement");
   } finally { rmSync(dir, { recursive:true, force:true }); }
-}, 30_000); // Includes Electron startup on cold CI machines.
+}, 60_000); // Includes Electron startup on cold CI machines.

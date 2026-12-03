@@ -112,6 +112,12 @@ describe("askOllama marks the request it sends and what Ollama says", () => {
   });
 });
 
+it("writes the tokens the runner evaluated and the image tokens when they are known", () => {
+  const t = createServerTiming("7", 1000)!;
+  Object.assign(t.ollama, { runnerEvalTokens: 903, imageTokens: 144 });
+  expect(serverTimingLine(t)).toContain("runnerEval 903 tok, imageTokens 144 tok; images");
+});
+
 it("says what was read without inventing a cached count of zero", () => {
   const log = vi.fn();
   vi.stubGlobal("__filowPerfLog", log);
