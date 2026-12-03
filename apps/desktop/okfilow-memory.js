@@ -43,40 +43,48 @@ const OTHERS = any(
   stem("начальни|коллег|подруг|сын|доч|мать|матер(?:и|ью)|отец|отц|мам[аыуе]|пап[аыуе]|брат|сестр|клиент|сосед"),
 );
 const OTHERS_JA = /同僚|上司|妻|夫[がはの]|主人|旦那|友達|友人|息子|娘|母親|父親|お母|お父|兄|弟|姉|妹|顧客|お客|隣人|彼女|彼氏|彼[がはの]/u;
-/** A lasting wish about how to answer, said by the user. */
-const MANNER = any(
-  word("(?:answer|reply|respond|speak|talk|write)(?= \\p{L})(?! (?:my|this|that|the|it|these|those) )|call me|address me|from now on|in (?:the )?future|every time|always|never|prefer|remember|(?:your|the|answers?|replies) (?:short|brief|long|simple)|i (?:would )?(?:like|want) (?:your |the )?(?:answers?|replies|short|long|simple)"),
-  word("rispondi(?:mi)?|risponda|parlami|chiamami|mi chiami|d['’]ora in (?:poi|avanti)|in futuro|ogni volta|sempre|mai|preferisco|ricorda(?:ti)?|(?:voglio|vorrei) (?:le )?risposte"),
-  word("răspunde(?:-mi|ți)?|vorbește(?:-mi)?|spune-mi(?! (?:unde|ce|cum|când|care|de ce))|zi-mi(?! (?:unde|ce|cum|când|care|de ce))|de acum|în viitor|mereu|întotdeauna|niciodată|prefer|ține minte|vreau răspunsuri"),
-  stem("отвеча|называй|зови меня|обращай|отныне|впредь|всегда|никогда|предпочита|запомни|каждый раз|говори (?:со мной|коротко|медленно|просто)"),
-  "答えて|回答して|返事して|話して(?:ください|ほしい)|と呼んで|今後|これから|いつも|常に|毎回|覚えて|好き|好み|ほうがいい|方がいい",
+// What a message states is read clause by clause, from the clause's first words: an imperative about the
+// answer, or a sentence the user starts with themselves. Everything else is a question or a request.
+const from = (...parts) => new RegExp("^(?:" + parts.join("|") + ")(?![\\p{L}\\p{N}])", "iu");
+/** Words before the point: politeness, joining words, "from now on", "always". */
+const LEAD = new RegExp("^(?:(?:and|but|so|also|please|ok|okay|hey|hi|filow|remember(?: that| to)?|from now on|in (?:the )?future|every time|always|never|next time|" +
+  "e|ed|ma|allora|per favore|ciao|ricorda(?:ti)?(?: che| di)?|d['’]ora in (?:poi|avanti)|in futuro|ogni volta|sempre|" +
+  "și|si|dar|te rog|ține minte(?: că)?|de acum(?: înainte| încolo)?|în viitor|mereu|întotdeauna|" +
+  "а|и|но|пожалуйста|запомни(?: что)?|отныне|впредь|всегда|каждый раз) )+", "iu");
+const LEAD_JA = /^(?:今後は?|これからは?|いつも|常に|毎回)/u;
+/** "Could you answer in ...?": a wish in the form of a question. */
+const POLITE = /^(?:(?:can|could|would|will) you|puoi|potresti|poți|ai putea(?: să)?|можешь|можете) /iu;
+/** An imperative or a wish about every answer. */
+const WISH = from(
+  "(?:answer|reply|respond|speak|talk|write)(?: to me| me| my questions)? (?:in|with|as|like|using|only|briefly|shortly|slowly|slower|faster|clearly|simply|formally|politely|short|more)",
+  "call me|address me (?:as|by)|be (?:more |very )?(?:brief|short|concise|clear|formal|polite|simple)|keep (?:it|answers|your answers|replies) (?:short|brief|simple)",
+  "(?:use|give me|with) (?:only |more )?(?:simple|short|brief|plain|easy|long|longer|shorter|numbered|bullet|formal) (?:words|answers|replies|sentences|steps|lists|points|language)|(?:short|brief|simple) (?:answers|replies|sentences)",
+  "i (?:would )?(?:prefer|like|want) (?:to get |to have )?(?:your |the |my )?(?:(?:short|brief|long|simple|clear) )?(?:answers|replies|sentences)",
+  "i(?: would|['’]d)? (?:prefer|like) (?:short|brief|long|simple|clear|numbered|bullet)",
+  "rispondi(?:mi)?(?: sempre)? (?:in|con|come|a|brevemente|solo|più|per)(?! (?:quest|ques?t|quell|alla|al |all))|parla(?:mi)?(?: sempre)? (?:in|più|con|piano|lentamente)|chiamami|usa (?:parole|frasi|elenchi|passi)|dammi risposte|sii (?:breve|conciso|chiaro)|risposte (?:brevi|semplici|corte)|(?:preferisco|voglio|vorrei) (?:le )?risposte|preferisco (?:elenchi|frasi|liste)",
+  "r[ăa]spunde(?:-mi)?(?: mereu)? (?:în|in|cu|ca|scurt|pe scurt|doar|mai)|vorbește(?:-mi)? (?:în|mai|cu|rar)|spune-mi(?! (?:unde|ce|cum|când|care|de ce|dacă|cât))|zi-mi(?! (?:unde|ce|cum|când|care|de ce|dacă|cât))|folosește (?:cuvinte|propoziții|liste|pași)|fii (?:scurt|concis|clar)|răspunsuri (?:scurte|simple)|(?:prefer|vreau) (?:răspunsuri|liste|propoziții)",
+  "отвеча(?:й|йте)(?: мне)? (?:в|на|по|кратко|коротко|просто|только|с|как|списком|подробно|формально)(?:-[\\p{L}]+)?|ответь по-[\\p{L}]+|говори (?:по-[\\p{L}]+|со мной|короче|коротко|медленн[\\p{L}]+|просто)|называй(?:те)? меня|зови меня|обращайся ко мне|используй (?:простые|короткие) [\\p{L}]+|(?:короткие|краткие|простые) ответы|(?:я )?предпочитаю (?:короткие|краткие|простые|списки|ответы)",
 );
-/** The user speaks about themselves. */
-const SELF = any(
-  word("i|i['’](?:m|ve|ll|d)|my|mine|we|our"),
-  word("io|sono|mi[oa]|miei|mie|mi chiamo|ho|lavoro|insegno|studio|uso|preparo|abito|vivo|parlo|preferisco|nostr[oaie]"),
-  word("eu|sunt|me[ua]|mei|mele|mă|am|lucrez|predau|studiez|folosesc|locuiesc|vorbesc|prefer|nostr[ua]"),
-  word("я|мой|моя|моё|мое|мои|моего|моей|моих|меня|мне|мы|наш[аеи]?"),
-  "私|わたし|僕|ぼく|俺|自分",
+const WISH_JA = /と呼んで|(?:短く|簡潔に|簡単に|詳しく|丁寧に|ゆっくり|[\p{Script=Han}\p{Script=Katakana}]{2,}語で|箇条書きで|です・ます調で)(?:答えて|回答して|返事して|話して|説明して)|(?:短い|簡潔な|簡単な)(?:答え|回答)が(?:好き|いい)/u;
+/** A sentence the user starts with themselves. */
+const SELF = from(
+  "i|i['’](?:m|ve|ll|d)|my|we|our",
+  "io|sono|ho|mi (?:piace|piacciono|chiamo|interessa|occupo)|(?:il|la|i|le|lo) (?:mi[oae]|miei|nostr[oaie])|mi[oa]|non (?:mangio|bevo|uso|parlo|sono|ho)|lavoro|insegno|studio|uso|preparo|abito|vivo|parlo|preferisco|mangio|scrivo",
+  "eu|sunt|am|îmi (?:place|plac)|mă (?:numesc|ocup|cheamă)|[\\p{L}]+ (?:mea|meu|mei|mele)|nu (?:mănânc|beau|folosesc|vorbesc|sunt|am)|lucrez|predau|studiez|folosesc|locuiesc|vorbesc|prefer|scriu",
+  "я|мо[йяеёи]|мы|наш[аеи]?|у меня|меня зовут|мне (?:нравится|нравятся|интересно)|преподаю|работаю|живу|учу|учусь|предпочитаю|использую|не ем|не пью|пишу",
 );
-/** Where a question starts inside what was said: from here on it asks, it does not state. */
-const ASKS = any(
-  word("what|which|where|when|why|who|whose|how|whether"),
-  word("cosa|quale|quali|dove|quando|perché|perche|chi|come|quant[oaie]"),
-  word("ce|care|unde|când|cine|cum|cât|câte|câți"),
-  word("что|какой|какая|какое|какие|какую|где|когда|почему|кто|как|сколько|куда"),
-  "何|なに|どこ|いつ|なぜ|どうして|誰|だれ|どれ|どの|どう|いくつ",
+const SELF_JA = /^(?:私|わたし|僕|ぼく|俺|自分)[はがのも]|(?:住んで|働いて|教えて|勉強して|使って)(?:います|いる)$/u;
+/** Said of oneself, but only about this moment. */
+const NOW = from(
+  "i(?:['’]m| am) (?:looking|trying|searching|stuck|lost|seeing|getting)",
+  "i(?:['’]d| would)? (?:want|need|like|wanted) (?:to|you|a|an|the|my|this|that|help|some)|i(?:['’]d| would) like|i (?:can ?not|can['’]t|don['’]t|do not|didn['’]t|couldn['’]t) (?:find|see (?:the|my|a|an|any|this|that|it)|know|understand|get)|i (?:see|wonder|forgot|forget|always forget|lost)|my question",
+  "(?:io )?(?:sto cercando|non (?:trovo|vedo|capisco|so)|voglio|vorrei|ho bisogno|ho perso|ho dimenticato)|la mia domanda",
+  "(?:eu )?(?:caut|nu (?:găsesc|văd|înțeleg|știu)|vreau|aș vrea|am nevoie|am pierdut|am uitat)|întrebarea mea",
+  "(?:я )?(?:ищу|не (?:вижу|могу|понимаю|знаю|нахожу)|хочу|хотел[аи]?|забыл[аи]?|потерял[аи]?)|мне (?:нужн[\\p{L}]*|надо)|мой вопрос",
 );
-/** A request or a question for this moment only, by its first words; or a one-off "I want to", "I can't find". */
-const ONCE = new RegExp(
-  "^(?:(?:and|but|so|please|ok|okay|hey|filow|e|ma|allora|per favore|și|dar|te rog|а|и|но|пожалуйста) )*(?:" +
-  "can|could|do|does|did|should|would|will|may|is|are|am|was|were|have|has|show|tell|open|find|explain|make|help|point|read|click|give|summari[sz]e|translate|look|go|" +
-  "i (?:want|need|would like|wanted|am trying|have) to|i['’](?:d like|m trying) to|i (?:can ?not|can['’]t|don['’]t|do not|see)|" +
-  "puoi|potresti|posso|devo|mostrami|dimmi|apri|trova|spiega(?:mi)?|fammi|aiutami|indica(?:mi)?|leggi|traduci|voglio (?!risposte|le risposte)|vorrei (?!risposte|le risposte)|non (?:trovo|vedo|capisco|so)|" +
-  "poți|pot|arată(?:-mi)?|spune-mi (?:unde|ce|cum|când|care|de ce)|deschide|găsește|explică(?:-mi)?|ajută-mă|citește|tradu|vreau (?!răspunsuri)|nu (?:găsesc|văd|înțeleg|știu)|" +
-  "можешь|можно|могу|покажи|скажи|открой|найди|объясни|помоги|прочитай|переведи|хочу|я хочу|не (?:вижу|могу|понимаю|знаю)|я не (?:вижу|могу|понимаю|знаю)" +
-  ")(?![\\p{L}\\p{N}])", "iu");
-const ONCE_JA = /[?？]|(?:です|ます|でした|ました)か|(?:たい|見せて|教えて(?!い)|開いて|探して|説明して|見つから)/u;
+/** Where a question starts inside a sentence the user starts with themselves. */
+const ASKS = new RegExp("(?<![\\p{L}\\p{N}])(?:what|which|where|when|why|whose|how|whether|cosa|quale|quali|dove|quando|perché|ce|care|unde|când|что|какой|какая|какое|какие|где|когда|почему|сколько)(?![\\p{L}\\p{N}])", "iu");
+const ASKS_JA = /[?？]|か$|(?:たい|たいです|見せて|教えて|開いて|探して|追加して|直して|作って|説明して|ください|見つかりません)$/u;
 /** Words too common to tell two texts apart. */
 const STOP = new Set(("the and for are you your with that this from have has was were will would can could should into about what when where which who how why not all any some more most very just also than then them they their there here our out use used using user users answer answers answering please want wants like likes " +
   "che per con una uno del della delle dei degli gli non sono come quando dove cosa questo questa quello quella anche più molto mio mia miei mie tuo tua suo sua alla alle allo agli nel nella nelle sul sulla utente risposta risposte rispondi voglio vorrei " +
@@ -105,17 +113,21 @@ const shared = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; retu
  */
 function stated(question, kind) {
   const out = [];
-  let on = false;
-  for (const [, body, end] of clean(question).matchAll(/([^.,;:!?。、！？]+)([.,;:!?。、！？]*)/gu)) {
-    const part = clean(body);
-    // "come" and "как" also mean "as": they do not start a question by themselves.
-    const asks = ASKS.exec(part);
-    const said = asks && !/^(?:come|как)$/iu.test(asks[0]) ? clean(part.slice(0, asks.index)) : part;
-    const once = !MANNER.test(said) && (/[?？]/.test(end) || ONCE.test(said) || ONCE_JA.test(said));
-    const self = kind === "answer" ? MANNER.test(said) : SELF.test(said) || MANNER.test(said);
-    // "I am a teacher, work with maps": what follows a statement, and asks nothing, still belongs to it.
-    on = !once && Boolean(said) && (self || (on && !asks));
-    if (on) out.push(said);
+  // "I teach physics and I prefer answers as lists": a joined part that states something is its own clause.
+  const text = clean(question).replace(/ (?:and|but|e|ed|ma|și|si|dar|и|но|а) (?=([^.,;:!?。、！？]*))/giu, (joint, rest) => {
+    const part = clean(rest).replace(LEAD, "");
+    return WISH.test(part) || SELF.test(part) ? ", " : joint;
+  });
+  for (const [, body, end] of text.matchAll(/([^.,;:!?。、！？]+)([.,;:!?。、！？]*)/gu)) {
+    let part = clean(body).replace(LEAD, "").replace(LEAD_JA, "");
+    const polite = part.replace(POLITE, "").replace(LEAD, "");
+    const asked = /[?？]/.test(end);
+    if (WISH.test(polite) && (!asked || polite !== part) || WISH_JA.test(part) && !/[?？]/.test(end) && !/か$/u.test(part)) out.push(polite);
+    else if (kind !== "answer" && !asked && (SELF.test(part) && !NOW.test(part) || SELF_JA.test(part) && !ASKS_JA.test(part))) {
+      const asks = ASKS.exec(part);
+      part = clean(asks ? part.slice(0, asks.index) : part);
+      if (part) out.push(part);
+    }
   }
   return out.join(" ");
 }
