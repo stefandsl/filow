@@ -113,6 +113,62 @@ describe("what may be kept", () => {
   });
 });
 
+describe("only what the user stated", () => {
+  const revenue = "The revenue column shows the total income from sales.";
+  it.each([
+    ["Which column shows the revenue?", "answer", revenue],
+    ["Which column shows the revenue", "me", revenue],
+    ["I always forget which column shows the revenue", "answer", revenue],
+    ["I always forget which column shows the revenue", "me", revenue],
+    ["Where is the Save button?", "me", "You use the Save button"],
+    ["How do I add a chart about revenue?", "me", "You add a chart about revenue"],
+    ["I want to find the revenue column", "me", "You want to find the revenue column"],
+    ["I can't find the Save button", "me", "You can't find the Save button"],
+    ["My slides are about revenue", "answer", "Slides are about revenue"],
+    ["Explain this chart in simple words", "answer", "Explain the chart in simple words"],
+    ["Quale colonna mostra il fatturato?", "answer", "La colonna mostra il fatturato"],
+    ["Dove trovo il pulsante Salva?", "me", "Trovi il pulsante Salva"],
+    ["Mostrami il mio grafico delle vendite", "me", "Il tuo grafico delle vendite"],
+    ["Care coloană arată veniturile?", "answer", "Coloana arată veniturile"],
+    ["Arată-mi graficul meu de vânzări", "me", "Graficul tău de vânzări"],
+    ["Какой столбец показывает выручку?", "answer", "Столбец показывает выручку"],
+    ["Покажи мне мой график продаж", "me", "Твой график продаж"],
+    ["売上はどの列に表示されますか？", "answer", "売上は列に表示されます"],
+    ["私の売上グラフを見せて", "me", "あなたの売上グラフ"],
+  ])("%s (%s) teaches nothing", (question, kind, text) => {
+    expect(keepFacts(question, [{ kind, text }])).toEqual([]);
+  });
+
+  it.each([
+    ["Call me Captain", "answer", "Call me Captain"],
+    ["From now on, call me Captain. Where is the Save button?", "answer", "Call me Captain"],
+    ["I am a teacher, where is Save?", "me", "You are a teacher"],
+    ["Could you always answer in short sentences?", "answer", "Answer in short sentences"],
+    ["Chiamami Capitano", "answer", "Chiamami Capitano"],
+    ["D'ora in poi rispondi come elenco", "answer", "Rispondi come elenco"],
+    ["Sono un insegnante, dove si salva?", "me", "Sei un insegnante"],
+    ["Spune-mi Căpitane", "answer", "Spune-mi Căpitane"],
+    ["Sunt profesor de fizică", "me", "Ești profesor de fizică"],
+    ["Называй меня капитаном", "answer", "Называй меня капитаном"],
+    ["Я преподаю физику", "me", "Ты преподаёшь физику"],
+    ["キャプテンと呼んで", "answer", "キャプテンと呼んで"],
+    ["私は物理を教えています", "me", "物理を教えています"],
+  ])("%s keeps its fact (%s)", (question, kind, text) => {
+    expect(keepFacts(question, [{ kind, text }])).toHaveLength(1);
+  });
+
+  it("a fact an older version kept from a plain question is not used, and stays listed", () => {
+    const m = createMemory(profile());
+    const old = { id: "a", kind: "answer", text: revenue, at: "2026-12-03T10:00:00.000Z", question: "Which column shows the revenue?" };
+    const cut = { ...old, id: "b", question: "x".repeat(160) };
+    const masked = { ...old, id: "c", question: "which … column" };
+    const good = { ...old, id: "d", text: "Call me Captain", question: "Call me Captain" };
+    fs.writeFileSync(m.file, JSON.stringify({ version: 1, facts: [old, cut, masked, good] }));
+    expect(m.recall(true, "How do I export?").map((f: Fact) => f.id)).toEqual(["d", "c", "b"]);
+    expect(m.list()).toHaveLength(4);
+  });
+});
+
 describe("Delete", () => {
   it("one: gone from the file on disk; all: the file is gone", () => {
     const m = createMemory(profile());

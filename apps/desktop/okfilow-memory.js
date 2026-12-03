@@ -43,6 +43,40 @@ const OTHERS = any(
   stem("начальни|коллег|подруг|сын|доч|мать|матер(?:и|ью)|отец|отц|мам[аыуе]|пап[аыуе]|брат|сестр|клиент|сосед"),
 );
 const OTHERS_JA = /同僚|上司|妻|夫[がはの]|主人|旦那|友達|友人|息子|娘|母親|父親|お母|お父|兄|弟|姉|妹|顧客|お客|隣人|彼女|彼氏|彼[がはの]/u;
+/** A lasting wish about how to answer, said by the user. */
+const MANNER = any(
+  word("(?:answer|reply|respond|speak|talk|write)(?= \\p{L})(?! (?:my|this|that|the|it|these|those) )|call me|address me|from now on|in (?:the )?future|every time|always|never|prefer|remember|(?:your|the|answers?|replies) (?:short|brief|long|simple)|i (?:would )?(?:like|want) (?:your |the )?(?:answers?|replies|short|long|simple)"),
+  word("rispondi(?:mi)?|risponda|parlami|chiamami|mi chiami|d['’]ora in (?:poi|avanti)|in futuro|ogni volta|sempre|mai|preferisco|ricorda(?:ti)?|(?:voglio|vorrei) (?:le )?risposte"),
+  word("răspunde(?:-mi|ți)?|vorbește(?:-mi)?|spune-mi(?! (?:unde|ce|cum|când|care|de ce))|zi-mi(?! (?:unde|ce|cum|când|care|de ce))|de acum|în viitor|mereu|întotdeauna|niciodată|prefer|ține minte|vreau răspunsuri"),
+  stem("отвеча|называй|зови меня|обращай|отныне|впредь|всегда|никогда|предпочита|запомни|каждый раз|говори (?:со мной|коротко|медленно|просто)"),
+  "答えて|回答して|返事して|話して(?:ください|ほしい)|と呼んで|今後|これから|いつも|常に|毎回|覚えて|好き|好み|ほうがいい|方がいい",
+);
+/** The user speaks about themselves. */
+const SELF = any(
+  word("i|i['’](?:m|ve|ll|d)|my|mine|we|our"),
+  word("io|sono|mi[oa]|miei|mie|mi chiamo|ho|lavoro|insegno|studio|uso|preparo|abito|vivo|parlo|preferisco|nostr[oaie]"),
+  word("eu|sunt|me[ua]|mei|mele|mă|am|lucrez|predau|studiez|folosesc|locuiesc|vorbesc|prefer|nostr[ua]"),
+  word("я|мой|моя|моё|мое|мои|моего|моей|моих|меня|мне|мы|наш[аеи]?"),
+  "私|わたし|僕|ぼく|俺|自分",
+);
+/** Where a question starts inside what was said: from here on it asks, it does not state. */
+const ASKS = any(
+  word("what|which|where|when|why|who|whose|how|whether"),
+  word("cosa|quale|quali|dove|quando|perché|perche|chi|come|quant[oaie]"),
+  word("ce|care|unde|când|cine|cum|cât|câte|câți"),
+  word("что|какой|какая|какое|какие|какую|где|когда|почему|кто|как|сколько|куда"),
+  "何|なに|どこ|いつ|なぜ|どうして|誰|だれ|どれ|どの|どう|いくつ",
+);
+/** A request or a question for this moment only, by its first words; or a one-off "I want to", "I can't find". */
+const ONCE = new RegExp(
+  "^(?:(?:and|but|so|please|ok|okay|hey|filow|e|ma|allora|per favore|și|dar|te rog|а|и|но|пожалуйста) )*(?:" +
+  "can|could|do|does|did|should|would|will|may|is|are|am|was|were|have|has|show|tell|open|find|explain|make|help|point|read|click|give|summari[sz]e|translate|look|go|" +
+  "i (?:want|need|would like|wanted|am trying|have) to|i['’](?:d like|m trying) to|i (?:can ?not|can['’]t|don['’]t|do not|see)|" +
+  "puoi|potresti|posso|devo|mostrami|dimmi|apri|trova|spiega(?:mi)?|fammi|aiutami|indica(?:mi)?|leggi|traduci|voglio (?!risposte|le risposte)|vorrei (?!risposte|le risposte)|non (?:trovo|vedo|capisco|so)|" +
+  "poți|pot|arată(?:-mi)?|spune-mi (?:unde|ce|cum|când|care|de ce)|deschide|găsește|explică(?:-mi)?|ajută-mă|citește|tradu|vreau (?!răspunsuri)|nu (?:găsesc|văd|înțeleg|știu)|" +
+  "можешь|можно|могу|покажи|скажи|открой|найди|объясни|помоги|прочитай|переведи|хочу|я хочу|не (?:вижу|могу|понимаю|знаю)|я не (?:вижу|могу|понимаю|знаю)" +
+  ")(?![\\p{L}\\p{N}])", "iu");
+const ONCE_JA = /[?？]|(?:です|ます|でした|ました)か|(?:たい|見せて|教えて(?!い)|開いて|探して|説明して|見つから)/u;
 /** Words too common to tell two texts apart. */
 const STOP = new Set(("the and for are you your with that this from have has was were will would can could should into about what when where which who how why not all any some more most very just also than then them they their there here our out use used using user users answer answers answering please want wants like likes " +
   "che per con una uno del della delle dei degli gli non sono come quando dove cosa questo questa quello quella anche più molto mio mia miei mie tuo tua suo sua alla alle allo agli nel nella nelle sul sulla utente risposta risposte rispondi voglio vorrei " +
@@ -64,8 +98,30 @@ function words(text) {
 }
 const shared = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n; };
 
+/**
+ * The part of a message that tells something about the user ("me") or how to answer ("answer").
+ * Whatever a model proposes, a question or a one-off request states nothing: from a message without a
+ * statement no fact may be kept (packaged 0.9.48 kept "The revenue column shows ..." from a question).
+ */
+function stated(question, kind) {
+  const out = [];
+  let on = false;
+  for (const [, body, end] of clean(question).matchAll(/([^.,;:!?。、！？]+)([.,;:!?。、！？]*)/gu)) {
+    const part = clean(body);
+    // "come" and "как" also mean "as": they do not start a question by themselves.
+    const asks = ASKS.exec(part);
+    const said = asks && !/^(?:come|как)$/iu.test(asks[0]) ? clean(part.slice(0, asks.index)) : part;
+    const once = !MANNER.test(said) && (/[?？]/.test(end) || ONCE.test(said) || ONCE_JA.test(said));
+    const self = kind === "answer" ? MANNER.test(said) : SELF.test(said) || MANNER.test(said);
+    // "I am a teacher, work with maps": what follows a statement, and asks nothing, still belongs to it.
+    on = !once && Boolean(said) && (self || (on && !asks));
+    if (on) out.push(said);
+  }
+  return out.join(" ");
+}
+
 /** Why a proposed fact may not be kept (null: it may). Each rule is tested on its own (okfilow-memory.test.ts). */
-function refusal(text, question) {
+function refusal(text, question, kind = "me") {
   const t = clean(text);
   if (!t) return "empty";
   if ([...t].length > MAX_LEN) return "long";
@@ -74,9 +130,10 @@ function refusal(text, question) {
   if (ADDRESS.test(t)) return "address";
   if (OTHERS.test(t) || OTHERS_JA.test(t)) return "others";
   // Only what the user said: a fact whose words are mostly not in the question came from somewhere
-  // else (the screen, a web page, the model's own answer). At least half of them must be there.
+  // else (the screen, a web page, the model's own answer), or repeats a question. At least half of them
+  // must be in what the user stated.
   const own = words(t);
-  if (!own.size || shared(own, words(question)) * 2 < own.size) return "unsaid";
+  if (!own.size || shared(own, words(stated(question, kind))) * 2 < own.size) return "unsaid";
   return null;
 }
 
@@ -99,7 +156,7 @@ function keepFacts(question, proposed, known = [], now = new Date()) {
     if (out.length >= MAX_NEW) break;
     const kind = p && KINDS.includes(p.kind) ? p.kind : "me";
     const text = clean(p && typeof p === "object" ? p.text : p);
-    if (refusal(text, q) || seen.has(key(text))) continue;
+    if (refusal(text, q, kind) || seen.has(key(text))) continue;
     seen.add(key(text));
     out.push({ id: crypto.randomUUID(), kind, text, at: now.toISOString(), question: provenance(q) });
   }
@@ -112,7 +169,10 @@ function keepFacts(question, proposed, known = [], now = new Date()) {
  */
 function recall(question, facts) {
   const q = words(question);
-  const style = facts.filter((f) => f.kind === "answer").reverse();
+  // A fact about how to answer goes with every question: one that an older version kept from a plain
+  // question is left out (it stays in the list in Settings). A cut or masked question proves nothing.
+  const whole = (s) => s && [...s].length < 160 && !s.includes("…");
+  const style = facts.filter((f) => f.kind === "answer" && !(whole(f.question) && refusal(f.text, f.question, "answer") === "unsaid")).reverse();
   const about = facts
     .filter((f) => f.kind !== "answer")
     .map((f, i) => ({ f, i, n: shared(words(f.text), q) }))
@@ -170,4 +230,4 @@ function createMemory(userData) {
   };
 }
 
-module.exports = { createMemory, keepFacts, recall, refusal, words, MAX_NEW, MAX_RECALL, MAX_LEN, FILE };
+module.exports = { createMemory, keepFacts, recall, refusal, stated, words, MAX_NEW, MAX_RECALL, MAX_LEN, FILE };

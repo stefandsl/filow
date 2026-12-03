@@ -561,3 +561,4 @@ Limit: at most 3 rounds of review, critic, devil's advocate, council or arena pe
 - R631 (2026-12-01, X-22): Verify capture exclusions with OS window protection ineffective. Check the saved PNG against a capture of the painted window, including its toolbar, warning and prior save notice.
 - R632 (2026-12-01, X-22): Verify toolbar disappearance in the captured display pixels before saving. Check zero, one, three and four stale frames, the recorded verdict and restoration of both ink and toolbar.
 - R633 (2026-12-01, X-22): Allow small per-channel colour shifts when checking captured toolbar pixels. Check a 16-bit toolbar colour, a two-level shift in all channels and a different colour that shares two channels.
+- R634 (2026-12-03, X-19-16): Keep a remembered fact only from words the user stated, whatever the model proposes. Check plain questions and one-off requests in five languages, a stated clause beside a question, and a wrong answer fact already on disk.
