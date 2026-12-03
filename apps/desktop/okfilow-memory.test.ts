@@ -151,6 +151,21 @@ describe("only what the user stated", () => {
     ["add my revenue chart to this slide", "me", "Your revenue chart is on this slide"],
     ["мне нужен столбец выручки", "me", "Тебе нужен столбец выручки"],
     ["私のグラフを追加して", "me", "あなたのグラフを追加"],
+    ["この図を簡単に説明して", "answer", "この図を簡単に説明して"],
+    ["この数式を詳しく説明して", "answer", "この数式を詳しく説明して"],
+    ["この列は何と呼んでいるの", "answer", "この列は何と呼んでいるの"],
+    ["spune-mi totalul veniturilor", "answer", "spune-mi totalul veniturilor"],
+    ["zi-mi veniturile", "answer", "zi-mi veniturile"],
+    ["Reply with the total revenue", "answer", "Reply with the total revenue"],
+    ["write in the revenue column", "answer", "write in the revenue column"],
+    ["use numbered lists on this slide", "answer", "use numbered lists on this slide"],
+    ["call me when the revenue column changes", "answer", "call me when the revenue column changes"],
+    ["I want the answers to question three", "answer", "I want the answers to question three"],
+    ["Can you use bullet points on this slide?", "answer", "Can you use bullet points on this slide?"],
+    ["rispondi a Marco", "answer", "rispondi a Marco"],
+    ["rispondi con il totale del fatturato", "answer", "rispondi con il totale del fatturato"],
+    ["отвечай на вопрос на экране", "answer", "отвечай на вопрос на экране"],
+    ["используй короткие формулы в столбце", "answer", "используй короткие формулы в столбце"],
   ])("%s (%s) teaches nothing", (question, kind, text) => {
     expect(keepFacts(question, [{ kind, text }])).toEqual([]);
   });
@@ -188,6 +203,14 @@ describe("only what the user stated", () => {
     ["東京に住んでいます", "me", "東京に住んでいます"],
     ["日本語で話して", "answer", "日本語で話して"],
     ["私はぶどう農家です", "me", "ぶどう農家です"],
+    ["英語で答えてください", "answer", "英語で答えてください"],
+    ["speak Italian", "answer", "Speak Italian"],
+    ["I want you to answer in Italian", "answer", "Answer in Italian"],
+    ["You can call me Stefan", "answer", "Call me Stefan"],
+    ["Please keep your replies short", "answer", "Keep replies short"],
+    ["I'd prefer shorter answers", "answer", "Shorter answers"],
+    ["parla italiano", "answer", "Parla italiano"],
+    ["well I'm a teacher", "me", "You are a teacher"],
   ])("%s keeps its fact (%s)", (question, kind, text) => {
     expect(keepFacts(question, [{ kind, text }])).toHaveLength(1);
   });

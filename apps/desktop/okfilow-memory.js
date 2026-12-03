@@ -47,25 +47,42 @@ const OTHERS_JA = /同僚|上司|妻|夫[がはの]|主人|旦那|友達|友人|
 // answer, or a sentence the user starts with themselves. Everything else is a question or a request.
 const from = (...parts) => new RegExp("^(?:" + parts.join("|") + ")(?![\\p{L}\\p{N}])", "iu");
 /** Words before the point: politeness, joining words, "from now on", "always". */
-const LEAD = new RegExp("^(?:(?:and|but|so|also|please|ok|okay|hey|hi|filow|remember(?: that| to)?|from now on|in (?:the )?future|every time|always|never|next time|" +
+const LEAD = new RegExp("^(?:(?:and|but|so|also|well|please|ok|okay|hey|hi|filow|remember(?: that| to)?|from now on|in (?:the )?future|every time|always|never|next time|" +
   "e|ed|ma|allora|per favore|ciao|ricorda(?:ti)?(?: che| di)?|d['’]ora in (?:poi|avanti)|in futuro|ogni volta|sempre|" +
   "și|si|dar|te rog|ține minte(?: că)?|de acum(?: înainte| încolo)?|în viitor|mereu|întotdeauna|" +
   "а|и|но|пожалуйста|запомни(?: что)?|отныне|впредь|всегда|каждый раз) )+", "iu");
 const LEAD_JA = /^(?:今後は?|これからは?|いつも|常に|毎回)/u;
-/** "Could you answer in ...?": a wish in the form of a question. */
-const POLITE = /^(?:(?:can|could|would|will) you|puoi|potresti|poți|ai putea(?: să)?|можешь|можете) /iu;
-/** An imperative or a wish about every answer. */
-const WISH = from(
-  "(?:answer|reply|respond|speak|talk|write)(?: to me| me| my questions)? (?:in|with|as|like|using|only|briefly|shortly|slowly|slower|faster|clearly|simply|formally|politely|short|more)",
-  "call me|address me (?:as|by)|be (?:more |very )?(?:brief|short|concise|clear|formal|polite|simple)|keep (?:it|answers|your answers|replies) (?:short|brief|simple)",
-  "(?:use|give me|with) (?:only |more )?(?:simple|short|brief|plain|easy|long|longer|shorter|numbered|bullet|formal) (?:words|answers|replies|sentences|steps|lists|points|language)|(?:short|brief|simple) (?:answers|replies|sentences)",
-  "i (?:would )?(?:prefer|like|want) (?:to get |to have )?(?:your |the |my )?(?:(?:short|brief|long|simple|clear) )?(?:answers|replies|sentences)",
-  "i(?: would|['’]d)? (?:prefer|like) (?:short|brief|long|simple|clear|numbered|bullet)",
-  "rispondi(?:mi)?(?: sempre)? (?:in|con|come|a|brevemente|solo|più|per)(?! (?:quest|ques?t|quell|alla|al |all))|parla(?:mi)?(?: sempre)? (?:in|più|con|piano|lentamente)|chiamami|usa (?:parole|frasi|elenchi|passi)|dammi risposte|sii (?:breve|conciso|chiaro)|risposte (?:brevi|semplici|corte)|(?:preferisco|voglio|vorrei) (?:le )?risposte|preferisco (?:elenchi|frasi|liste)",
-  "r[ăa]spunde(?:-mi)?(?: mereu)? (?:în|in|cu|ca|scurt|pe scurt|doar|mai)|vorbește(?:-mi)? (?:în|mai|cu|rar)|spune-mi(?! (?:unde|ce|cum|când|care|de ce|dacă|cât))|zi-mi(?! (?:unde|ce|cum|când|care|de ce|dacă|cât))|folosește (?:cuvinte|propoziții|liste|pași)|fii (?:scurt|concis|clar)|răspunsuri (?:scurte|simple)|(?:prefer|vreau) (?:răspunsuri|liste|propoziții)",
-  "отвеча(?:й|йте)(?: мне)? (?:в|на|по|кратко|коротко|просто|только|с|как|списком|подробно|формально)(?:-[\\p{L}]+)?|ответь по-[\\p{L}]+|говори (?:по-[\\p{L}]+|со мной|короче|коротко|медленн[\\p{L}]+|просто)|называй(?:те)? меня|зови меня|обращайся ко мне|используй (?:простые|короткие) [\\p{L}]+|(?:короткие|краткие|простые) ответы|(?:я )?предпочитаю (?:короткие|краткие|простые|списки|ответы)",
+/** "Could you answer in ...?", "I want you to ...": a wish in another form. */
+const POLITE = /^(?:(?:can|could|would|will) you|you (?:can|may|should)|i(?:['’]d| would)? (?:want|like|prefer|need) you to|puoi|potresti|vorrei che|poți|ai putea(?: să)?|можешь|можете) /iu;
+/** How a wish about the answers starts. What it wishes must be a MANNER. */
+const OPEN = from(
+  "answer|reply|respond|speak|talk|write|be|keep|use|give me|i(?:['’]d| would)? (?:prefer|like|want)|short|brief|simple|long|shorter|longer|simpler",
+  "rispondi(?:mi)?|parla(?:mi)?|scrivi|usa|dammi|sii|risposte|preferisco|voglio|vorrei",
+  "r[ăa]spunde(?:-mi)?|vorbe[sș]te(?:-mi)?|scrie|folose[sș]te|fii|răspunsuri|prefer|vreau",
+  "отвеча(?:й|йте)|ответь|говори|пиши|используй|будь|(?:короткие|краткие|простые) ответы|(?:я )?(?:предпочитаю|хочу)",
 );
-const WISH_JA = /と呼んで|(?:短く|簡潔に|簡単に|詳しく|丁寧に|ゆっくり|[\p{Script=Han}\p{Script=Katakana}]{2,}語で|箇条書きで|です・ます調で)(?:答えて|回答して|返事して|話して|説明して)|(?:短い|簡潔な|簡単な)(?:答え|回答)が(?:好き|いい)/u;
+/** The ways of answering that can be wished for: language, length, tone, form. Nothing else is one. */
+const MANNER = any(
+  word("short|shorter|brief|briefly|concise|concisely|shortly|simple|simpler|simply|plain|easy|long|longer|detail|detailed|details|clear|clearly|slow|slowly|slower|fast|faster|formal|formally|informal|polite|politely|friendly|bullets?|bullet points|lists?|numbered|examples?|english|italian|romanian|russian|japanese|spanish|french|german|portuguese|chinese"),
+  word("brev[ei]|brevemente|cort[aeio]|conciso|semplic[ei]|semplicemente|lung[aohei]+|dettagli[oat]*|chiar[oa]|chiaramente|lentamente|piano|veloce|formale|gentile|elench?[io]|list[ae]|esempi|poche parole|inglese|italiano|rumeno|russo|giapponese|spagnolo|francese|tedesco"),
+  word("scurt[eăi]*|pe scurt|concis|simpl[ue]|lung[iă]?|detaliat|detalii|clar|rar|lent|încet|repede|formal|politicos|list[eăa]|exemple|puține cuvinte|englez[aeă]|român[aeă]|rus[aă]|italian[aeă]|japonez[aă]|românește|englezește|italienește"),
+  stem("кратк|коротк|короче|прост|подробн|медленн|быстр|формальн|вежлив|спис(?:к|ок)|пример|по-русски|по-английски|по-итальянски|по-румынски|по-японски|русск|английск|итальянск|другом формате"),
+);
+/** A thing on the screen, "this one", or a moment: the wish is about this request only. */
+const HERE = any(
+  word("this|that|these|those|here|screen|slides?|pages?|columns?|rows?|cells?|tables?|charts?|formulas?|emails?|messages?|documents?|files?|buttons?|questions? (?:one|two|three|four|five|\\d+)|when|if|until|tomorrow|today|now|later|back"),
+  word("quest[oaie]|quell[oaie]|qui|schermo|diapositiv[ae]|slide|pagin[ae]|colonn[ae]|rig[ah]e?|cell[ae]|tabell[ae]|grafic[oi]|formul[ae]|email|messaggi[oi]|document[oi]|file|fatturato|quando|se|domani|oggi|adesso|dopo"),
+  word("acest|această|acesta|aceasta|aici|ecran|slide|pagin[aă]|coloan[aăe]|tabel|grafic|formul[aăe]|email|mesaj|document|când|dacă|mâine|azi|acum"),
+  stem("эт(?:от|а|о|у|и|ом|ой)(?![\\p{L}])|здесь|экран|слайд|страниц|столб|строк|ячейк|таблиц|график|формул|письм|документ|вопрос|завтра|сегодня|сейчас"),
+);
+const NAMED = /^(?:(?:call me|address me as|chiamami|называй(?:те)? меня|зови меня)(?: [\p{L}'’.-]+){1,3}|(?:[Ss]pune|[Zz]i)-mi \p{Lu}[\p{L}'’.-]*(?: \p{Lu}[\p{L}'’.-]*)?)$/u;
+const NAMED_I = /^(?:call me|address me as|chiamami|называй(?:те)? меня|зови меня)/iu;
+const ENDS_JA = "(?:ください|下さい|ほしい|欲しい|ね|よ)*$";
+const WISH_JA = new RegExp(
+  "^[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}ーA-Za-z・]{1,12}と呼んで" + ENDS_JA +
+  "|^(?:もっと|もう少し|なるべく)?(?:短く|簡潔に|簡単に|詳しく|丁寧に|ゆっくり|(?:[\\p{Script=Han}]{1,4}|[\\p{Script=Katakana}ー]{2,8})語で|箇条書きで)(?:答えて|回答して|返事して|話して|説明して)" + ENDS_JA +
+  "|^(?:短い|簡潔な|簡単な)(?:答え|回答)が(?:好き|いい)", "u");
+const wish = (part) => !HERE.test(part) && (NAMED_I.test(part) ? NAMED.test(part[0].toLowerCase() + part.slice(1)) : NAMED.test(part) || (OPEN.test(part) && MANNER.test(part))) || WISH_JA.test(part);
 /** A sentence the user starts with themselves. */
 const SELF = from(
   "i|i['’](?:m|ve|ll|d)|my|we|our",
@@ -116,13 +133,13 @@ function stated(question, kind) {
   // "I teach physics and I prefer answers as lists": a joined part that states something is its own clause.
   const text = clean(question).replace(/ (?:and|but|e|ed|ma|și|si|dar|и|но|а) (?=([^.,;:!?。、！？]*))/giu, (joint, rest) => {
     const part = clean(rest).replace(LEAD, "");
-    return WISH.test(part) || SELF.test(part) ? ", " : joint;
+    return wish(part) || SELF.test(part) ? ", " : joint;
   });
   for (const [, body, end] of text.matchAll(/([^.,;:!?。、！？]+)([.,;:!?。、！？]*)/gu)) {
     let part = clean(body).replace(LEAD, "").replace(LEAD_JA, "");
     const polite = part.replace(POLITE, "").replace(LEAD, "");
     const asked = /[?？]/.test(end);
-    if (WISH.test(polite) && (!asked || polite !== part) || WISH_JA.test(part) && !/[?？]/.test(end) && !/か$/u.test(part)) out.push(polite);
+    if (wish(polite) && (!asked || polite !== part)) out.push(polite);
     else if (kind !== "answer" && !asked && (SELF.test(part) && !NOW.test(part) || SELF_JA.test(part) && !ASKS_JA.test(part))) {
       const asks = ASKS.exec(part);
       part = clean(asks ? part.slice(0, asks.index) : part);
