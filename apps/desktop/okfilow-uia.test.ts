@@ -318,6 +318,7 @@ describe("the local model's priority", () => {
     expect(cs).toContain("if (p.Id == self.Id || p.SessionId != self.SessionId) return false;");
     expect(cs).toContain("return me.Equals(owner.User);");
     expect(cs).toContain("if (!Mine(p, self, user.User)) continue;");
+    expect(cs).toContain("if (was == ProcessPriorityClass.Normal || was == ProcessPriorityClass.AboveNormal) {");
   });
 
   it("the panel decides, and only OK Filow's own windows may ask", () => {
