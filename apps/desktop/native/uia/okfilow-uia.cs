@@ -62,14 +62,16 @@ static class Priority {
           foreach (string name in wanted) foreach (Process p in Process.GetProcessesByName(name)) {
             bool keep = false;
             try {
+              if (!Mine(p, self, user.User)) continue; // `finally` disposes it
               ProcessPriorityClass was = p.PriorityClass;
-              if (Mine(p, self, user.User) && (was == ProcessPriorityClass.Normal || was == ProcessPriorityClass.AboveNormal)) { // Ollama starts its runner above normal
+              if (was == ProcessPriorityClass.Normal || was == ProcessPriorityClass.AboveNormal) { // Ollama starts its runner above normal
                 p.PriorityClass = ProcessPriorityClass.BelowNormal;
+                held.RemoveAll(delegate(KeyValuePair<Process, ProcessPriorityClass> h) { if (h.Key.Id != p.Id) return false; h.Key.Dispose(); return true; });
                 held.Add(new KeyValuePair<Process, ProcessPriorityClass>(p, was));
                 keep = true;
               }
             } catch { } // denied, or just ended
-            if (!keep) p.Dispose();
+            finally { if (!keep) p.Dispose(); }
           }
       } catch { }
       return held.Count;

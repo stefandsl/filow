@@ -317,7 +317,7 @@ describe("the local model's priority", () => {
     const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
     expect(cs).toContain("if (p.Id == self.Id || p.SessionId != self.SessionId) return false;");
     expect(cs).toContain("return me.Equals(owner.User);");
-    expect(cs).toContain("if (Mine(p, self, user.User) && (was == ProcessPriorityClass.Normal || was == ProcessPriorityClass.AboveNormal)) {");
+    expect(cs).toContain("if (!Mine(p, self, user.User)) continue;");
   });
 
   it("the panel decides, and only OK Filow's own windows may ask", () => {
@@ -436,6 +436,8 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       const r = await reader();
       expect(await r.priority(true)).toBe(2);
       expect([a, b, lower].map((pid) => os.getPriority(pid))).toEqual([below, below, idle]);
+      // a second press before the first is over changes no record
+      expect(await r.priority(true)).toBe(2);
       expect(os.getPriority(process.pid)).not.toBe(below);
       // nothing but what was lowered is put back: not the user's own choice, not one started meanwhile
       const later = program();
@@ -444,6 +446,13 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       const untouched = () => expect([lower, kept, later].map((pid) => os.getPriority(pid))).toEqual([idle, below, below]);
       expect([a, b].map((pid) => os.getPriority(pid))).toEqual([normal, above]);
       untouched();
+      // a class the user sets meanwhile is the one that comes back after a second press
+      expect(await r.priority(true)).toBe(2);
+      os.setPriority(b, normal);
+      expect(await r.priority(true)).toBe(2);
+      await r.priority(false);
+      expect(os.getPriority(b)).toBe(normal);
+      os.setPriority(b, above);
       // at quit
       expect(await r.priority(true)).toBe(2);
       r.stop();
