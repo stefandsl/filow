@@ -125,3 +125,11 @@ it.each(["same", "pixels", "index", "width", "cursor", "display", "ink", "mark",
 it("reads in the last question's language, else the interface's, else English", () => {
   expect([pictureLanguage("en", "it"), pictureLanguage(null, "it"), pictureLanguage(null, "de")]).toEqual(["en", "it", "en"]);
 });
+
+it("compares the pictures outside the taskbar when their digests were made", () => {
+  const shot = (image: string, still?: string[]) => ({ images: [image], screens: [], displays: [], marked: [], ...(still && { still }) });
+  expect(sameCapture(shot("clock 10:00", ["a"]), shot("clock 10:01", ["a"]))).toBe(true);
+  expect(sameCapture(shot("same", ["a"]), shot("same", ["b"]))).toBe(false);
+  expect(sameCapture(shot("same", ["a"]), shot("same"))).toBe(false);
+  expect(sameCapture(shot("a"), shot("b"))).toBe(false);
+});

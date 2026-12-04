@@ -30,6 +30,7 @@ const { overlayRects, inkPlacement } = require("./okfilow-rects");
 const { modelBounds } = require("./okfilow-model-place");
 const { answerRoot, defaultAnswerDir, writeAnswer, deleteAnswers } = require("./okfilow-answers");
 const { createElementReader, scanForShot, windowHandle } = require("./okfilow-uia");
+const { stillKey } = require("./okfilow-still");
 const { trustedUiSender } = require("./ui-preferences");
 const { createPhoneInbox } = require("./okfilow-phone");
 // Measured runs (qa-headless.js): nothing of OK Filow appears on screen with FILOW_QA_HEADLESS=1.
@@ -1657,6 +1658,7 @@ function createOkFilow(deps) {
       const { width, height } = img.getSize();
       const index = out.images.length + 1;
       pictured[at] = index;
+      if (maxWidth === LOCAL_IMAGE_MAX_WIDTH) (out.still ??= []).push(stillKey(img, d));
       out.images.push(`data:image/jpeg;base64,${img.toJPEG(72).toString("base64")}`);
       out.screens.push({ index, width, height, cursor: d.id === cursor.id });
       out.displays.push({ index, id: d.id, bounds: plan?.bounds ?? d.bounds });

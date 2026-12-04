@@ -1,0 +1,21 @@
+"use strict";
+const { createHash } = require("node:crypto");
+
+/**
+ * What is on a picture outside the taskbar, as a digest: the clock and the microphone icon there change
+ * while the user speaks. Two pixels inside each taskbar edge are left out too, since resizing blends them.
+ */
+function stillKey(img, { bounds, workArea }) {
+  const { width, height } = img.getSize();
+  const x = width / bounds.width, y = height / bounds.height;
+  const area = workArea ?? bounds;
+  const start = (at, from, scale) => (at > from ? Math.ceil((at - from) * scale) + 2 : 0);
+  const end = (at, to, size, scale) => (at < to ? size - Math.ceil((to - at) * scale) - 2 : size);
+  const left = start(area.x, bounds.x, x), top = start(area.y, bounds.y, y);
+  const right = end(area.x + area.width, bounds.x + bounds.width, width, x);
+  const bottom = end(area.y + area.height, bounds.y + bounds.height, height, y);
+  const kept = right > left && bottom > top ? img.crop({ x: left, y: top, width: right - left, height: bottom - top }) : img;
+  return createHash("sha256").update(kept.toBitmap()).digest("hex");
+}
+
+module.exports = { stillKey };

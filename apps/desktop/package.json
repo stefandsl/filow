@@ -158,6 +158,7 @@
       "proxy-guard.js",
       "okfilow-timings.js",
       "okfilow-mic.js",
+      "okfilow-still.js",
       "okfilow-uia.js",
       "okfilow-model-place.js",
       "okfilow-rects.js",

@@ -117,6 +117,8 @@ export type OkFilowCapture = {
   inkOffScreen?: boolean;
   inkAnchor?: { x: number; y: number };
   images: string[];
+  /** A digest of each picture outside the taskbar (apps/desktop/okfilow-still.js); only for answers on this PC. */
+  still?: string[];
   screens: Array<{ index: number; width: number; height: number; cursor?: boolean }>;
   displays: Array<{ index: number; id: number; bounds: { x: number; y: number; width: number; height: number } }>;
   /** Highlighter strokes the user drew while asking, on the 0-1000 grid of each screen. */

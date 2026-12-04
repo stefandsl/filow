@@ -13,10 +13,10 @@ export const questionHold = (press?: { purpose?: string }) => press?.purpose ===
 /** The language the next answer will most likely use: the last question's, else that of text with no language of its own. */
 export const pictureLanguage = (last: string | null, uiLanguage: string) => last ?? requestLanguage("", uiLanguage) ?? "en";
 
-/** The same screens, byte for byte. An aborted read costs more than no read, so nothing is tolerated. */
+/** The same screens outside the taskbar, pixel for pixel (byte for byte where no digest was made). An aborted read costs more than no read, so nothing is tolerated. */
 export function sameCapture(a: OkFilowCapture, b: OkFilowCapture) {
   return !a.userInk && !b.userInk && !a.marked.length && !b.marked.length && a.images.length > 0
-    && JSON.stringify([a.images, a.screens, a.displays]) === JSON.stringify([b.images, b.screens, b.displays]);
+    && JSON.stringify([a.still ?? a.images, a.screens, a.displays]) === JSON.stringify([b.still ?? b.images, b.screens, b.displays]);
 }
 
 /** The one early picture of the panel. */

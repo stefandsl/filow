@@ -223,7 +223,7 @@ export default function OkFilowPanel() {
   const pictures = useRef(createSpokenPictures());
   const cancelPreview = useCallback(() => pictures.current.cancel(), []);
   /** The language found for the presenter's last question of this session. */
-  const askedLanguage = useRef<string | null>(null);
+  const askedLanguage = useRef<{ ui: string; said: string | null } | null>(null);
   const previewAllowed = status?.seeScreen !== "off" && askRoute(status) === "local";
   useEffect(() => {
     if (!previewAllowed) cancelPreview();
@@ -920,7 +920,7 @@ export default function OkFilowPanel() {
         // The eye was closed after the screenshot was taken (while the notice was open, say): the
         // picture is dropped here, at the last moment before anything is sent, and the question goes
         // with the words only. Nothing of the screen leaves.
-        if (source === "presenter") askedLanguage.current = requestLanguage(question, langRef.current);
+        if (source === "presenter") askedLanguage.current = { ui: langRef.current, said: requestLanguage(question, langRef.current) };
         const withScreen = stillSees(seeing, statusRef.current?.seeScreen);
         if (seeing && !withScreen) { setAsksSee(false); setInkStatus(null); anchor = undefined; }
         markTime(tm, "fetchStart");
@@ -1350,7 +1350,7 @@ export default function OkFilowPanel() {
         }, () => b.capture({ images: true, preview: true }), async shot => {
           const response = await fetch("/api/buddy/picture", {
             method: "POST", signal, redirect: "error", headers: { ...await headers, "Content-Type": "application/json" },
-            body: JSON.stringify({ provider: "local", setup, sees, language: pictureLanguage(askedLanguage.current, langRef.current), history: presenterHistory(history.current),
+            body: JSON.stringify({ provider: "local", setup, sees, language: pictureLanguage(askedLanguage.current?.ui === langRef.current ? askedLanguage.current.said : null, langRef.current), history: presenterHistory(history.current),
               screens: shot.screens, images: shot.images, question: "This is the screen now." }),
           });
           if (!response.ok) throw new Error("picture unavailable");
