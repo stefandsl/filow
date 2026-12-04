@@ -64,6 +64,10 @@ it("a last version counts for 30 minutes, for this PC only, and not for a questi
     expect((await checkRuntime("http://127.0.0.1:4991")).state).toBe("unreachable");
     call.mockImplementation(timedOut);
     expect((await checkRuntime("http://127.0.0.1:4991")).state).toBe("unreachable"); // refused once: forgotten
+    call.mockImplementation(answer);
+    expect((await checkRuntime("http://127.0.0.1:4992")).state).toBe("ready");
+    call.mockImplementation(timedOut);
+    expect((await checkRuntime("http://127.0.0.1:4993")).state).toBe("unreachable"); // another address was seen, not this one
   } finally { call.mockRestore(); now.mockRestore(); }
 });
 it.each(LANGS)("blocks an old runtime before chat with the fix in %s", async language => {
