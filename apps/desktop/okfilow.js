@@ -303,6 +303,22 @@ function createOkFilow(deps) {
     for (const w of allWindows()) w.setContentProtection(on);
     previewWindow?.setContentProtection(on);
   };
+  /** Pictures in progress that need the overlays off screen: the first hides them, the last puts them back. */
+  let overlaysAsideFor = 0;
+  /** Hides the overlays for one picture; the function it returns puts them back if they should still be up. */
+  const overlaysAside = () => {
+    let done = false;
+    const back = () => {
+      if (done) return;
+      done = true;
+      overlaysAsideFor--;
+      placeOverlays();
+    };
+    try {
+      if (overlaysAsideFor++ === 0) for (const w of overlays.values()) if (!w.isDestroyed() && w.isVisible()) w.hide();
+    } catch (e) { back(); throw e; } // a failed hide still lets the overlays come back
+    return back;
+  };
   /**
    * Our windows' main frames, still showing our own pages (they cannot navigate away, but check
    * anyway). Takes the IPC event, not event.sender: the frame that sent it is checked too.
@@ -853,6 +869,12 @@ function createOkFilow(deps) {
     visible = true;
     if (QA_SHOTS) logLine("okfilow qa overlays shown");
     buildOverlays();
+    placeOverlays();
+    startCursor();
+  }
+  /** Puts the overlays on screen while they should be up (not after Escape, Stop or idle) and no picture needs them away. */
+  function placeOverlays() {
+    if (!visible || overlaysAsideFor > 0) return;
     for (const [id, w] of overlays) {
       if (w.isDestroyed()) continue;
       showWindow(w, "overlay", true);
@@ -861,7 +883,6 @@ function createOkFilow(deps) {
       applyMouse(w);
     }
     ink.raise();
-    startCursor();
   }
   function hideOverlays() {
     if (wake?.status().enabled) return;
@@ -1579,19 +1600,50 @@ function createOkFilow(deps) {
     previousQuestion = Date.now();
     return { previous, started: previousQuestion };
   }
+  /**
+   * Set once a protected overlay turned a picture black. On some displays (seen on a VM, not on a PC with its own
+   * graphics card) a protected overlay that was shown again is captured black, and it covers the whole screen.
+   * Switching the protection off and on does not clear it; hiding the overlay does. From then on the overlays are
+   * hidden for every picture.
+   */
+  let overlaysBlack = false;
   async function protectedSources(thumbnailSize, images, budget) {
     if (qaScreen) return [];
     const want = { images, seeScreen: cfg().seeScreen };
+    let back = null;
+    const aside = async () => { back = overlaysAside(); await new Promise((r) => setTimeout(r, 100)); }; // a frame without them
     return await screenSources(want, async () => {
+      // The user's choice, not another capture in flight: a picture of unprotected windows that is black is the screen.
+      // A caller with a time budget (saving a drawing) has its own answer to a black picture, and no time for a second one.
+      const mayHide = !QA_VISIBLE && !cfg().allowScreenshots && budget === undefined;
       pendingCaptures++;
       try {
         protectAll(true);
+        if (overlaysBlack && mayHide) await aside();
         const read = () => mayCapture(cfg())
           ? desktopCapturer.getSources({ types: ["screen"], thumbnailSize }) : [];
-        return await ink.withoutLayer(() => budget === undefined ? read() : bounded(read(), budget));
+        const take = () => ink.withoutLayer(() => budget === undefined ? read() : bounded(read(), budget));
+        // The screens whose picture is black, by display.
+        const blackIds = (list) => Array.isArray(list)
+          ? list.filter((s) => !s.thumbnail.isEmpty() && isBlack(s.thumbnail)).map((s) => s.display_id) : [];
+        const got = await take();
+        const blackBefore = blackIds(got);
+        // Taken with the overlays away already, or not ours to hide: the picture is the screen.
+        if (back || !mayHide || !blackBefore.length) return got;
+        await aside();
+        const again = await take();
+        // Only a screen the hidden overlays cleared proves they caused it: a sleeping monitor or a black video stays black.
+        const blackAfter = blackIds(again);
+        if (!overlaysBlack && Array.isArray(again) && blackBefore.some((id) => again.some((s) => s.display_id === id) && !blackAfter.includes(id))) {
+          overlaysBlack = true;
+          logLine("okfilow: picture black: overlays hidden for pictures");
+        }
+        return again;
       } finally {
-        pendingCaptures--;
-        protectAll(hidden());
+        try { back?.(); } finally {
+          pendingCaptures--;
+          protectAll(hidden());
+        }
       }
     });
   }

@@ -197,7 +197,8 @@ describe("the two shortcuts", () => {
     expect(main).toMatch(/pauseBound = bindKey\(globalShortcut, pauseBound, want\(c\.pauseKey\), \(\) => control\(pauseKeyAction\(mode, pill\), "key"\), \{ inputOff: INPUT_OFF \}\);/);
     expect(main).toContain("inkBound = bindKey(globalShortcut, inkBound, want(c.inkKey)");
     expect(main).toContain("ink ${inkBound.choice} ${inkBound.state}");
-    expect(main).toMatch(/showWindow\(w, "overlay", true\);[\s\S]*?ink\.raise\(\);\s*startCursor\(\)/);
+    expect(main).toMatch(/showWindow\(w, "overlay", true\);[\s\S]*?ink\.raise\(\);/);
+    expect(main).toMatch(/buildOverlays\(\);\s*placeOverlays\(\);\s*startCursor\(\)/);
     // at start, and on every settings change
     expect(main).toMatch(/startHook\(\);\s*bindPillKeys\(\);/);
     expect(main).toMatch(/refreshTray\(\);\s*bindPillKeys\(\);/);
