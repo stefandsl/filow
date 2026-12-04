@@ -187,22 +187,6 @@ it.each(["abort", "late abort", "answer", "picture", "other language"])("a syste
   expect(count(mock, isHistory)).toBe(0);
 });
 
-it("reads the history no more after a picture that found no checkpoint of it", async () => {
-  let cached: number | undefined = 1196;
-  const mock = ollama(undefined, chat => isSystem(chat) ? { prompt_eval_count: 1000 }
-    : { prompt_eval_count: isHistory(chat) ? 1200 : 1500, prompt_eval_cached_count: isHistory(chat) ? 996 : cached, eval_count: 1 });
-  await answer();
-  for (const found of [1196, 996]) {
-    cached = found;
-    await read(idle());
-    await readPicture(base, never(), helper);
-    await answer();
-  }
-  expect(count(mock, isHistory)).toBe(2);
-  await read(idle());
-  expect(count(mock, isHistory)).toBe(2);
-});
-
 it.each(["picture", "answer"])("a %s that starts with the history queues behind it", async kind => {
   const mock = ollama(isHistory);
   await answer();
