@@ -1,7 +1,7 @@
 import type { OkFilowCapture } from "./bridge";
 import { requestLanguage } from "./lang";
 
-export type SpokenPicture = { abort: AbortController; shot?: OkFilowCapture };
+export type SpokenPicture = { abort: AbortController; shot?: OkFilowCapture; /** Puts the model's priority back, once. */ restore?: () => void };
 
 /** A caret is shown for about 530 ms and hidden for as long: two captures this far apart see it change. */
 export const STILL_MS = 550;
@@ -34,7 +34,10 @@ export function createSpokenPictures() {
       return pictures.current;
     },
     /** The keys are up: a picture not yet known to be still is not waited for. */
-    released() { if (!pictures.current?.shot) pictures.cancel(); },
+    released() {
+      pictures.current?.restore?.();
+      if (!pictures.current?.shot) pictures.cancel();
+    },
     /** A question starts. One that was not spoken with this picture (typed, phone, wake) cancels it. */
     asked(early?: SpokenPicture | null) { if (!early) pictures.cancel(); },
   };
@@ -59,7 +62,8 @@ function pause(ms: number, signal: AbortSignal) {
 }
 
 export async function startSpokenPicture(preview: SpokenPicture, maySee: () => boolean, eligible: () => Promise<boolean>,
-  capture: () => Promise<OkFilowCapture>, send: (shot: OkFilowCapture) => Promise<void>) {
+  capture: () => Promise<OkFilowCapture>, send: (shot: OkFilowCapture) => Promise<void>,
+  priority: (low: boolean) => Promise<unknown> | undefined = () => undefined) {
   const { signal } = preview.abort;
   const active = () => !signal.aborted && maySee();
   const usable = (shot: OkFilowCapture) => !shot.userInk && !shot.marked.length && shot.images.length > 0;
@@ -74,13 +78,22 @@ export async function startSpokenPicture(preview: SpokenPicture, maySee: () => b
   };
   try {
     if (!active() || !await eligible() || !active()) return;
+    // Down before the read, so that the model leaves the processor to the recognizer; up again at release.
+    const quiet = Promise.resolve(priority(true)).catch(() => 0);
+    preview.restore = () => {
+      delete preview.restore;
+      void Promise.resolve(priority(false)).catch(() => 0);
+    };
+    signal.addEventListener("abort", () => preview.restore?.(), { once: true });
     const expiry = setTimeout(() => { if (preview.shot) preview.abort.abort(); }, KEEP_MS);
     signal.addEventListener("abort", () => { clearTimeout(expiry); delete preview.shot; }, { once: true });
     preview.shot = await still();
-    if (preview.shot) await send(preview.shot);
+    await quiet;
+    if (preview.shot && active()) await send(preview.shot);
     else clearTimeout(expiry);
   } catch {
     // Capture, authorization and runner availability are checked again by the ordinary question.
     delete preview.shot;
+    preview.restore?.();
   }
 }

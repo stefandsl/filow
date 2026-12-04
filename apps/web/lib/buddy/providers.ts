@@ -1,4 +1,4 @@
-import { pictureState, cancelPictureRead, type PictureRead } from "./picture-state";
+import { pictureState, cancelPictureRead, dropPictureRead, followHistoryRead, type HistoryRead, type PictureRead } from "./picture-state";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { isLoopback } from "./media";
@@ -29,7 +29,7 @@ import { parseBuddyAnswer } from "./prompt";
 import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
 export { LOCAL_CONTEXT } from "./local-runner";
-import { localRunnerOptions, prepareLocalChat, preparePictureRead, type LocalChatTurn } from "./local-runner";
+import { localRunnerOptions, prepareLocalChat, prepareHistoryRead, preparePictureRead, type LocalChatTurn } from "./local-runner";
 import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion, markedPictureQuestion, markedPictureSystem } from "./local-target-prompt";
 import { LEARN_SYSTEM, memoryBlock } from "./memory";
 
@@ -380,7 +380,7 @@ function pictureMessages(system: string, history: { role: string; content: strin
 
 export async function readPicture(req: BuddyAskRequest, signal: AbortSignal, chosen?: LocalHelper) {
   if (signal.aborted) return;
-  cancelPictureRead();
+  dropPictureRead();
   const read: PictureRead = { controller: new AbortController(), until: Date.now() + 180_000 };
   pictureState.filowPictureRead = read;
   try {
@@ -394,6 +394,50 @@ export async function readPicture(req: BuddyAskRequest, signal: AbortSignal, cho
     read.finished = true;
     if ((!read.key || signal.aborted) && pictureState.filowPictureRead === read) delete pictureState.filowPictureRead;
   }
+}
+
+const digest = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const startKey = (base: string, model: string, system: string, history: { role: string; content: string }[]) => digest([base, model, system, history]);
+
+/**
+ * Between two questions: reads what the next question to the local helper will start with, the system
+ * prompt and the history as they are now, so that only its picture and words are left to read.
+ */
+export async function readHistory(req: BuddyAskRequest, signal: AbortSignal, chosen?: LocalHelper) {
+  const picture = pictureState.filowPictureRead;
+  if (signal.aborted || (picture && picture.until > Date.now())) return;
+  followHistoryRead();
+  const read: HistoryRead = { controller: new AbortController() };
+  pictureState.filowHistoryRead = read;
+  const stop = AbortSignal.any([signal, read.controller.signal, AbortSignal.timeout(180_000)]);
+  let ready: Awaited<ReturnType<typeof prepareHistoryRead>>;
+  try {
+    if (req.provider !== "local") return;
+    const helper = await pictureHelper(req.setup, req.sees, chosen);
+    if (!helper || stop.aborted) return;
+    const base = helper.at?.base ?? OLLAMA_URL();
+    const headers = { "Content-Type": "application/json", ...helper.at?.headers };
+    const system = withLocalDate(pictureSystem(req, true), new Date());
+    const history = trimHistory(req.history ?? []).map((t) => ({ role: t.role, content: t.text }));
+    read.key = startKey(base, helper.model, system, history);
+    const turn = { question: "", history, imageCount: 0, readKey: read.key };
+    ready = await prepareHistoryRead(helper.model, base, turn, system, headers, stop);
+    // A question that came during the system read brings the history itself.
+    if (!ready || read.followed || !history.length) return;
+    stop.throwIfAborted();
+    logLocalDispatch("history", ready.options, turn);
+    const response = await fetch(`${base}/api/chat`, {
+      method: "POST", headers, signal: stop, redirect: "error",
+      body: JSON.stringify({ model: helper.model, stream: false, think: false, keep_alive: "30m",
+        options: { ...ready.options, num_predict: 1 }, messages: [{ role: "system", content: system }, ...history] }),
+    });
+    const done = response.ok ? await response.json() : undefined;
+    if (!done?.done || done.error) throw new Error("history incomplete");
+    logLocalRead("history", undefined, done);
+    if (read.followed) ready.followed();
+    else ready.completed(done.prompt_eval_count, done.prompt_eval_cached_count, done.eval_count);
+  } catch { ready?.drop(); }
+  finally { if (pictureState.filowHistoryRead === read) delete pictureState.filowHistoryRead; }
 }
 
 async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper?: LocalHelper, shape?: AskShape, timing?: ServerTiming | null, requestDate = new Date(), reading?: PictureRead): AsyncGenerator<string> {
@@ -432,14 +476,16 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     const reusable = isSmallScreenHelper(model) && !shape && !targetPrompt && pictures && !chosen.at?.server && !isPointOnly(req.question)
       && !isPhoneQuestionForModel(req.question) && req.screens.every(screen => Number.isInteger(screen.index))
       && !(await detectedGpu()).ollama;
+    turn.readKey = reusable && isLoopback(new URL(base).hostname) ? startKey(base, model, system, history) : undefined;
+    followHistoryRead(turn.readKey);
     const pending = pictureState.filowPictureRead;
     const prefix = pending && reusable && !marked && !locator && images.length && isLoopback(new URL(base).hostname)
       ? pictureMessages(system, history, images) : undefined;
-    const key = prefix && createHash("sha256").update(JSON.stringify([base, model, req.screens, prefix])).digest("hex");
+    const key = prefix && digest([base, model, req.screens, prefix]);
     const match = !!key && key === pending?.key && pending.until > Date.now();
     if (reading && (!prefix || pending !== reading)) return;
     if (!reading && pending) {
-      if (!match) cancelPictureRead();
+      if (!match) dropPictureRead();
       else {
         // Consume once. A later turn can still abort a picture being read ahead of this answer.
         delete pending.key;

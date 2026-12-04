@@ -5,6 +5,7 @@ import { withLocalDate } from "../../../desktop/prompt-date";
 // here can reach an online model.
 import { prepareLocalChat } from "@/lib/buddy/local-runner";
 import { isSmallScreenHelper } from "@/lib/buddy/local-target-prompt";
+import { followHistoryRead } from "@/lib/buddy/picture-state";
 import { isLoopback } from "@/lib/buddy/media";
 import { logLocalDispatch, logLocalRead } from "@/lib/buddy/timing";
 import { OLLAMA_URL } from "@/lib/decide/clef";
@@ -39,6 +40,7 @@ export async function localJson(model: string, system: string, user: string, sch
   const signal = AbortSignal.timeout(opts.timeoutMs);
   const dated = withLocalDate(system, new Date());
   const turn = { question: user, imageCount: opts.images?.length ?? 0 };
+  if (!opts.at) followHistoryRead();
   const sizing = await prepareLocalChat(model, base, turn,
     undefined, headers, signal, {});
   const traced = isSmallScreenHelper(model) && !opts.at && isLoopback(new URL(base).hostname);

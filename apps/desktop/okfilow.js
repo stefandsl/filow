@@ -1701,6 +1701,7 @@ function createOkFilow(deps) {
   })));
   ipcMain.handle("okfilow:configure", guard((patch) => applyConfig(patch && typeof patch === "object" ? patch : {})));
   ipcMain.handle("okfilow:begin-question", guard(beginQuestion));
+  ipcMain.handle("okfilow:model-priority", guard((low) => uia?.priority?.(low === true && cfg().enabled && cfg().provider === "local" && cfg().seeScreen !== "off") ?? 0));
   ipcMain.handle("okfilow:capture", guard(async (opts) => {
     const t = Date.now();
     const out = await capture(opts && typeof opts === "object" ? { preview: opts.preview === true, images: opts.images !== false, questionWindow: opts.questionWindow } : {});

@@ -145,3 +145,57 @@ it("sends the pixels that were already read when only the taskbar changed", () =
   settlePicture(second, changed);
   expect(changed.images).toEqual(["other"]);
 });
+
+function polite(opts: { low?: Promise<unknown>; second?: ReturnType<typeof copy>; fail?: "capture" | "send"; eligible?: boolean } = {}) {
+  const pictures = createSpokenPictures();
+  const order: string[] = [];
+  const priority = vi.fn((low: boolean) => { order.push(low ? "low" : "normal"); return low ? opts.low ?? Promise.resolve(2) : Promise.resolve(0); });
+  const send = vi.fn(async () => { order.push("send"); if (opts.fail === "send") throw new Error("no"); });
+  let shots = 0;
+  const capture = vi.fn(async () => { if (opts.fail === "capture") throw new Error("no"); return shots++ ? opts.second ?? copy() : copy(); });
+  const started = startSpokenPicture(pictures.begin("talk", true)!, () => true, async () => opts.eligible !== false, capture, send, priority);
+  return { pictures, order, send, started };
+}
+
+it("lowers the model before the picture is sent, and waits for it", async () => {
+  let down!: () => void;
+  const run = polite({ low: new Promise<void>(r => { down = r; }) });
+  await vi.advanceTimersByTimeAsync(STILL_MS);
+  expect(run.order).toEqual(["low"]);
+  down();
+  await run.started;
+  expect(run.order).toEqual(["low", "send"]);
+});
+
+it.each(["release", "cancel", "new press", "capture", "send"])("puts the model's priority back once on %s", async how => {
+  const run = polite({ fail: how === "capture" || how === "send" ? how : undefined });
+  await vi.advanceTimersByTimeAsync(STILL_MS);
+  await run.started;
+  if (how === "release") run.pictures.released();
+  if (how === "cancel") run.pictures.cancel();
+  if (how === "new press") run.pictures.begin("dictate", false);
+  expect(run.order.filter(o => o === "normal")).toHaveLength(1);
+  run.pictures.released();
+  run.pictures.cancel();
+  expect(run.order.filter(o => o === "normal")).toHaveLength(1);
+});
+
+it("keeps the model low until release on a screen that moves, and leaves it alone when no picture is eligible", async () => {
+  const run = polite({ second: { ...copy(), images: ["first", "other"] } });
+  await vi.advanceTimersByTimeAsync(STILL_MS);
+  await run.started;
+  expect(run.order).toEqual(["low"]);
+  run.pictures.released();
+  expect(run.order).toEqual(["low", "normal"]);
+  const off = polite({ eligible: false });
+  await off.started;
+  off.pictures.released();
+  expect(off.order).toEqual([]);
+});
+
+it.each(["reject", "absent"])("sends the picture without a helper: %s", async how => {
+  const run = polite({ low: how === "reject" ? Promise.reject(new Error("no helper")) : Promise.resolve(undefined) });
+  await vi.advanceTimersByTimeAsync(STILL_MS);
+  await run.started;
+  expect(run.send).toHaveBeenCalledOnce();
+});

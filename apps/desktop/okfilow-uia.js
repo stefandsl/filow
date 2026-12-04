@@ -4,7 +4,7 @@
 //
 // A small helper program (native/uia/okfilow-uia.cs, built into native/uia/bin/okfilow-uia.exe when the
 // package is made) stays running as a child process, never elevated, and answers one line of JSON per
-// request on its standard output. It only reads: no key or mouse input, no focus change. The
+// request on its standard output. It sends no key or mouse input and changes no focus. The
 // list goes to Filow's own local server with the question and is never sent to a model or a service.
 // Windows only; elsewhere, or when the helper is missing, slow or broken, scan() gives null and
 // pointing works as before, from the model's own coordinates.
@@ -26,6 +26,14 @@ const MAX_STARTS = 4;
 const HUNG_MS = 10_000;
 /** The longest reply: 600 elements of 80 characters, with room to spare. */
 const MAX_LINE_CHARS = 400_000;
+/** The programs of the local model, kept below normal priority while the user speaks (the helper's `low`). */
+const MODEL_PROGRAMS = "llama-server,ollama,ollama_llama_server";
+/** They are never kept there longer than this. */
+const LOW_MAX_MS = 60_000;
+/** The early picture waits no longer than this for them. */
+const LOW_WAIT_MS = 500;
+/** A helper that holds priorities down is asked to end, which puts them back, and ended by force only after this. */
+const END_MS = 2000;
 
 /**
  * The helper's rows ([name, type, x, y, width, height] in physical pixels) as elements on the 0-1000
@@ -71,6 +79,7 @@ function helperPath(dir = __dirname) {
  *   log?: (line: string) => void,
  *   exists?: (file: string) => boolean,
  *   now?: () => number,
+ *   modelPrograms?: string,
  * }} [opts]
  */
 function createElementReader(opts = {}) {
@@ -90,6 +99,62 @@ function createElementReader(opts = {}) {
   let waiting = null;
   let stale = 0;
   let chain = Promise.resolve();
+  const modelPrograms = opts.modelPrograms || MODEL_PROGRAMS;
+  /** Priorities are down, or were asked to go down: the timer that puts them back at the latest. */
+  let lowTimer = null;
+  /** Who waits for the helper's word on them. */
+  let lowWaiting = [];
+
+  function lowOver() {
+    clearTimeout(lowTimer);
+    lowTimer = null;
+    for (const done of lowWaiting.splice(0)) done(0);
+  }
+
+  function restore() {
+    if (!lowTimer) return;
+    lowOver();
+    try { child.stdin.write("normal\n"); } catch {}
+  }
+
+  /**
+   * The local model's programs go below normal priority (`low`), or back to what they were. Never waited
+   * for by the microphone or the recognizer. Resolves with how many are low now, 0 without an answer.
+   */
+  function priority(low) {
+    if (platform !== "win32") return Promise.resolve(0);
+    if (!low) { restore(); return Promise.resolve(0); }
+    clearTimeout(lowTimer);
+    lowTimer = null;
+    if (!child || !ready) {
+      log("okfilow: model priority low=0");
+      return Promise.resolve(0);
+    }
+    lowTimer = setTimeout(restore, LOW_MAX_MS);
+    return new Promise((resolve) => {
+      const done = (n) => {
+        clearTimeout(timer);
+        lowWaiting = lowWaiting.filter((d) => d !== done);
+        log(`okfilow: model priority low=${n}`);
+        resolve(n);
+      };
+      const timer = setTimeout(() => done(0), LOW_WAIT_MS);
+      lowWaiting.push(done);
+      try { child.stdin.write(`low ${modelPrograms}\n`); } catch { lowOver(); }
+    });
+  }
+
+  /** Ends a helper; one that may hold priorities down puts them back first. */
+  function end(c) {
+    const kill = () => { try { c.kill(); } catch {} };
+    const held = lowTimer !== null;
+    lowOver();
+    try { c.stdin.write("quit\n"); } catch {}
+    if (!held) return kill();
+    const timer = setTimeout(kill, END_MS);
+    timer.unref?.();
+    c.on("exit", () => clearTimeout(timer));
+  }
 
   function onLine(line) {
     let msg;
@@ -99,6 +164,8 @@ function createElementReader(opts = {}) {
       return;
     }
     if (msg && msg.ready) { ready = true; return; }
+    if (msg && msg.normal) return;
+    if (msg && Number.isSafeInteger(msg.low)) { lowWaiting[0]?.(msg.low); return; }
     if (stale > 0) { stale--; if (!stale) staleSince = 0; return; }
     if (!waiting) return;
     const w = waiting;
@@ -117,7 +184,8 @@ function createElementReader(opts = {}) {
     }
     starts++;
     try {
-      child = spawn(exe, [], { windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
+      // detached: Windows would end it together with a crashed app, before it puts priorities back; it ends itself with its input
+      child = spawn(exe, [], { detached: true, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] });
     } catch (e) {
       child = null;
       log(`okfilow: screen names helper did not start (${String((e && e.message) || e)})`);
@@ -143,6 +211,7 @@ function createElementReader(opts = {}) {
       ready = false;
       stale = 0;
       staleSince = 0;
+      lowOver();
       if (waiting) { clearTimeout(waiting.timer); waiting.resolve(null); waiting = null; }
       if (!stopped) log(`okfilow: screen names helper ended (${why}); start ${starts} of ${MAX_STARTS}`);
     };
@@ -174,7 +243,7 @@ function createElementReader(opts = {}) {
           ready = false;
           stale = 0;
           staleSince = 0;
-          try { hung.kill(); } catch {}
+          end(hung);
         }
         return resolve(null);
       }
@@ -208,12 +277,10 @@ function createElementReader(opts = {}) {
     child = null;
     ready = false;
     if (waiting) { clearTimeout(waiting.timer); waiting.resolve(null); waiting = null; }
-    if (!c) return;
-    try { c.stdin.write("quit\n"); } catch {}
-    try { c.kill(); } catch {}
+    if (c) end(c);
   }
 
-  return { start, scan, stop, get ready() { return ready; }, get running() { return child !== null; } };
+  return { start, scan, priority, stop, get ready() { return ready; }, get running() { return child !== null; } };
 }
 
 /**

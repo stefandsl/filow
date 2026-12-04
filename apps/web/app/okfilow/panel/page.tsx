@@ -1,5 +1,6 @@
 "use client";
 import { createSpokenPictures, pictureLanguage, questionHold, settlePicture, startSpokenPicture, type SpokenPicture } from "@/lib/buddy/spoken-picture";
+import { createIdleRead } from "@/lib/buddy/idle-read";
 import { panelInkStatus, panelMarkWindow } from "./ink";
 import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mic-meter";
 // OK Filow panel: settings + the "brain" (hold-to-talk -> speech-to-text on this PC ->
@@ -222,12 +223,19 @@ export default function OkFilowPanel() {
   }, []);
   const pictures = useRef(createSpokenPictures());
   const cancelPreview = useCallback(() => pictures.current.cancel(), []);
+  const idleRead = useRef(createIdleRead());
   /** The language found for the presenter's last question of this session. */
   const askedLanguage = useRef<{ ui: string; said: string | null } | null>(null);
+  const nextLanguage = useCallback(() => pictureLanguage(askedLanguage.current?.ui === langRef.current ? askedLanguage.current.said : null, langRef.current), []);
+  const mayRead = useCallback(() => {
+    const s = statusRef.current;
+    return s?.enabled === true && askRoute(s) === "local" && seesScreen(s.seeScreen, "local", localScreenRef.current);
+  }, []);
   const previewAllowed = status?.seeScreen !== "off" && askRoute(status) === "local";
   useEffect(() => {
-    if (!previewAllowed) cancelPreview();
-    return cancelPreview;
+    const cancel = () => { cancelPreview(); idleRead.current.cancel(); };
+    if (!previewAllowed) cancel();
+    return cancel;
   }, [previewAllowed, cancelPreview]);
   const lastMarkWindow = useRef<ReturnType<OkFilowBridge["beginQuestion"]> | undefined>(undefined);
   const [inkStatus, setInkStatus] = useState<"usingMark" | "markOffScreen" | null>(null);
@@ -993,8 +1001,9 @@ export default function OkFilowPanel() {
         : [...history.current, ...(opts.phone ? phoneTurns(question, opts.phone.device, body.trim()) : [{ role: "user" as const, text: question }, { role: "assistant" as const, text: body.trim() }])].slice(-12);
       saveHistory(history.current);
       // Learn after the answer, by the same route, only with the yes for it (memoryYes); never waits on it.
+      let learning: Promise<unknown> | undefined;
       if (remembers && memoryYes) {
-        void learnFacts({
+        learning = learnFacts({
           question, route, to,
           sending: (kind, recipient, send) => out.sending(kind, recipient, send),
           post: async (headers, payload) => fetch("/api/buddy/memory", { method: "POST", headers: { "Content-Type": "application/json", ...(await engineHeaders()), ...headers }, body: payload }),
@@ -1138,6 +1147,13 @@ export default function OkFilowPanel() {
             b.text(bubbleText);
           })
         : Promise.resolve();
+      // The model is idle now, whatever the voice still says: it reads what the next question starts with.
+      if (route === "local" && !viaServer && seeing && source === "presenter") {
+        void idleRead.current.start([grounding, learning ?? Promise.resolve()], () => run.current === id && mayRead(), async signal => fetch("/api/buddy/history", {
+          method: "POST", signal, redirect: "error", headers: { ...await engineHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify({ provider: "local", setup: getSetupPreference(), sees: askSees(statusRef.current?.seeScreen), language: nextLanguage(), history: presenterHistory(history.current), screens: shot.screens }),
+        }));
+      }
       setMode("speaking");
       // The sentences not said while the text arrived (the queue says each one once).
       await Promise.all([voice.finish(text), grounding]);
@@ -1168,7 +1184,7 @@ export default function OkFilowPanel() {
       abort.abort();
       if (handsFree.current) setTimeout(() => handsFree.current && listenAgain.current(), 1500);
     }
-  }, [endAnswer, engineHeaders, fail, groundAnswer, noteVisual, out, readLocalScreen, releaseMarks, sendMarks, setMode, speak, speaker, t]);
+  }, [endAnswer, engineHeaders, fail, groundAnswer, mayRead, nextLanguage, noteVisual, out, readLocalScreen, releaseMarks, sendMarks, setMode, speak, speaker, t]);
 
   /**
    * Resume (the button, the key). A paused answer carries on exactly where it paused: the text that
@@ -1332,12 +1348,9 @@ export default function OkFilowPanel() {
         onOpened: (ms, used) => b.micOpened?.({ ms, state: used ? "live" : "late", fallback }),
       });
       const early = lessonTurn.current ? null : pictures.current.begin(why, held);
-      const mayRead = () => {
-        const s = statusRef.current;
-        return s?.enabled === true && askRoute(s) === "local"
-          && seesScreen(s.seeScreen, "local", localScreenRef.current);
-      };
-      if (early && mayRead()) {
+      // Only the held question key keeps the model out of the recognizer's way (its priority goes down).
+      if (!early || !mayRead()) idleRead.current.cancel();
+      else {
         const signal = early.abort.signal;
         const setup = getSetupPreference();
         const sees = askSees(statusRef.current?.seeScreen);
@@ -1350,11 +1363,11 @@ export default function OkFilowPanel() {
         }, () => b.capture({ images: true, preview: true }), async shot => {
           const response = await fetch("/api/buddy/picture", {
             method: "POST", signal, redirect: "error", headers: { ...await headers, "Content-Type": "application/json" },
-            body: JSON.stringify({ provider: "local", setup, sees, language: pictureLanguage(askedLanguage.current?.ui === langRef.current ? askedLanguage.current.said : null, langRef.current), history: presenterHistory(history.current),
+            body: JSON.stringify({ provider: "local", setup, sees, language: nextLanguage(), history: presenterHistory(history.current),
               screens: shot.screens, images: shot.images, question: "This is the screen now." }),
           });
           if (!response.ok) throw new Error("picture unavailable");
-        });
+        }, low => b.modelPriority?.(low));
       }
       micOpening.current = opening;
       const got = await opening.done;
@@ -1457,7 +1470,7 @@ export default function OkFilowPanel() {
         fail(e instanceof Error ? e.message || e.name : String(e), true);
       }
     }
-  }, [cancelPreview, dictT, endAnswer, fail, setMode, stopAudio, t]);
+  }, [cancelPreview, dictT, endAnswer, fail, mayRead, nextLanguage, setMode, stopAudio, t]);
   const startRef = useRef(startListening);
   startRef.current = startListening;
 
@@ -2165,7 +2178,7 @@ export default function OkFilowPanel() {
             <button type="button" className="okf-link" disabled={!lastShown.current} onClick={replay}>{t("replay")}</button>
             <button type="button" className="okf-link" onClick={() => void okFilowBridge()?.openAnswers().then((ok) => { if (!ok) setNote(t("answerDirNone")); })}>{t("openAnswers")}</button>
           </div>
-          <button type="button" className="okf-link" onClick={() => { history.current = []; saveHistory([]); turn.current.discard(); setResumable(false); setNote(t("historyCleared")); }}>{t("clearHistory")}</button>
+          <button type="button" className="okf-link" onClick={() => { idleRead.current.cancel(); history.current = []; saveHistory([]); turn.current.discard(); setResumable(false); setNote(t("historyCleared")); }}>{t("clearHistory")}</button>
           {askRoute(c) === "cloud" && recipients && <p className="okf-note">{t(sees ? "cloudNote" : "cloudNoteWords").replace("{who}", whoPhrase(recipients.ask, t("outVia"), t("outAnd"), t("outViaPicked")))}</p>}
           {voiceRoute(c) === "cloud" && recipients && <p className="okf-note">{t("voiceNote").replace("{who}", whoPhrase(recipients.voice, t("outVia"), t("outAnd"), t("outViaPicked")))}</p>}
           {c.offline && <p className="okf-note">{t("offlineNote")}</p>}

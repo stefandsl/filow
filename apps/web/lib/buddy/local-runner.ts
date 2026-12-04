@@ -7,6 +7,8 @@ export const LOCAL_CONTEXT = { num_ctx: 8192 };
 
 export type LocalChatTurn = {
   followsPicture?: boolean;
+  /** A digest of the system prompt and the history this turn starts with (providers.ts readHistory). */
+  readKey?: string;
   run?: string;
   completed?: (prompt: unknown, cached: unknown, generated: unknown) => void;
   question: string;
@@ -17,7 +19,7 @@ export type LocalChatTurn = {
 
 // Next can bundle warm-up and chat in different route modules in the same server process.
 // Keep the selected batch for the lifetime requested from Ollama, including across panel reopens.
-type Prefix = { system: string; until: number; needsRefresh: boolean; tokens?: number; turn?: symbol; contended?: boolean; observed?: number };
+type Prefix = { system: string; until: number; needsRefresh: boolean; tokens?: number; turn?: symbol; contended?: boolean; observed?: number; history?: string };
 type Runner = { batch: number; expires: number; reading?: boolean; prefix?: Prefix };
 const server = globalThis as typeof globalThis & { filowScreenBatches?: Map<string, Runner> };
 const batches = server.filowScreenBatches ??= new Map<string, Runner>();
@@ -56,6 +58,7 @@ export function localRunnerOptions(model: string, base: string, preferred = 512,
 // Only the latest matching answer can certify it, including on a retried chat.
 function observeTurn(runner: Runner, prefix: Prefix, turn: LocalChatTurn) {
   prefix.needsRefresh = true;
+  delete prefix.history;
   prefix.observed = (prefix.observed ?? 0) + 1;
   if (prefix.contended) return;
   const id = prefix.turn = Symbol();
@@ -80,8 +83,14 @@ export function preparePictureRead(base: string, turn: LocalChatTurn, fixedSyste
   const now = Date.now();
   const runner = batches.get(base);
   const prefix = runner?.prefix;
-  if (!runner || !prefix || runner.expires <= now || runner.reading || prefix.system !== fixedSystem || prefix.until <= now
-    || (prefix.needsRefresh && batchForTurn(turn) !== runner.batch)) return;
+  if (!runner || !prefix || runner.expires <= now || prefix.system !== fixedSystem || prefix.until <= now) return;
+  // A history read that this picture starts with leaves its own checkpoint, whatever the batch class.
+  const follows = !!turn.readKey && prefix.history === turn.readKey;
+  if (!follows && (runner.reading || (prefix.needsRefresh && batchForTurn(turn) !== runner.batch))) return;
+  return readAhead(runner, prefix, turn);
+}
+
+function readAhead(runner: Runner, prefix: Prefix, turn: LocalChatTurn) {
   const { observed } = prefix;
   return {
     options: { ...LOCAL_CONTEXT, num_batch: runner.batch },
@@ -98,6 +107,42 @@ export function preparePictureRead(base: string, turn: LocalChatTurn, fixedSyste
       observeTurn(runner, prefix, turn);
       turn.completed?.(...counts);
     },
+  };
+}
+
+/**
+ * The conversation read between two questions (providers.ts readHistory): on the runner the last answer
+ * left, with its batch. The model is idle, so a system checkpoint that is gone or uncertain is read first.
+ */
+export async function prepareHistoryRead(model: string, base: string, turn: LocalChatTurn & { readKey: string }, fixedSystem: string,
+  headers: HeadersInit, signal: AbortSignal) {
+  const runner = batches.get(base);
+  const now = Date.now();
+  if (!runner || runner.expires <= now || runner.reading) return;
+  const held = runner.prefix;
+  if (!held || held.system !== fixedSystem || held.until <= now || held.needsRefresh) {
+    delete runner.prefix;
+    const reading = prepareLocalChat(model, base, undefined, fixedSystem, headers, signal);
+    const fresh = runner.prefix as Prefix | undefined;
+    if (fresh) fresh.history = turn.readKey;
+    await reading;
+    if (!fresh || runner.prefix !== fresh) return;
+  }
+  const prefix = runner.prefix!;
+  // Set before sending, so that a question that comes meanwhile queues behind this read.
+  prefix.history = turn.readKey;
+  const read = readAhead(runner, prefix, turn);
+  const drop = () => { if (prefix.history === turn.readKey) delete prefix.history; };
+  return {
+    options: read.options,
+    completed(...counts: [prompt: unknown, cached: unknown, generated: unknown]) {
+      if (prefix.history !== turn.readKey) return; // an answer followed and speaks for the runner
+      read.completed(...counts);
+      prefix.history = turn.readKey;
+    },
+    /** A picture queued behind this read: it speaks for the runner when it completes. */
+    followed() { if (prefix.history === turn.readKey) prefix.needsRefresh = true; },
+    drop,
   };
 }
 
@@ -129,7 +174,7 @@ export async function prepareLocalChat(model: string, base: string, turn: LocalC
   // After a mismatched turn the tail can displace the shared checkpoint. Refresh it
   // before another mismatched turn, but reuse an unused panel warm-up for the first.
   if (runner.prefix?.system === fixedSystem && runner.prefix.until > now
-    && (!turn || turn.followsPicture || preferred === runner.batch || !runner.prefix.needsRefresh)) {
+    && (!turn || turn.followsPicture || (turn.readKey && turn.readKey === runner.prefix.history) || preferred === runner.batch || !runner.prefix.needsRefresh)) {
     if (turn) observeTurn(runner, runner.prefix, turn);
     runner.prefix.until = now + 25 * 60_000;
     return options;

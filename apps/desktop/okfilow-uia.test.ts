@@ -7,9 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Scan = { elements: unknown[]; ms: number; partial: boolean } | null;
-type Reader = { start(): boolean; scan(rect: { x: number; y: number; width: number; height: number }, o?: { budgetMs?: number; timeoutMs?: number; max?: number; skip?: string[] }): Promise<Scan>; stop(): void; ready: boolean; running: boolean };
+type Reader = { start(): boolean; priority(low: boolean): Promise<number>; scan(rect: { x: number; y: number; width: number; height: number }, o?: { budgetMs?: number; timeoutMs?: number; max?: number; skip?: string[] }): Promise<Scan>; stop(): void; ready: boolean; running: boolean };
 const { createElementReader, toGridElements, helperPath } = require("./okfilow-uia.js") as {
-  createElementReader(o: { spawn?: unknown; exe?: string; platform?: string; log?: (l: string) => void; exists?: (f: string) => boolean }): Reader;
+  createElementReader(o: { spawn?: unknown; exe?: string; platform?: string; log?: (l: string) => void; exists?: (f: string) => boolean; modelPrograms?: string }): Reader;
   toGridElements(rows: unknown, rect: { x: number; y: number; width: number; height: number }, screen: number): Array<{ name: string; type: string; screen: number; x1: number; y1: number; x2: number; y2: number }>;
   helperPath(dir?: string): string;
 };
@@ -79,7 +79,7 @@ describe("the reader", () => {
     expect(r.start()).toBe(true);
     expect(h.spawn.mock.calls[0][0]).toBe("C:\\app\\okfilow-uia.exe");
     expect(h.args[0]).toEqual([]);
-    expect((h.spawn.mock.calls[0] as unknown[])[2]).toMatchObject({ windowsHide: true });
+    expect((h.spawn.mock.calls[0] as unknown[])[2]).toMatchObject({ windowsHide: true, detached: true });
     // not ready yet: no request is written, the question goes on without a list
     await expect(r.scan(RECT)).resolves.toBeNull();
     expect(h.sent).toEqual([]);
@@ -199,6 +199,103 @@ describe("the reader", () => {
   });
 });
 
+describe("the local model's priority", () => {
+  const LOW = "low llama-server,ollama,ollama_llama_server\n";
+  function ready(platform = "win32") {
+    const h = fakeHelper();
+    const lines: string[] = [];
+    const r = createElementReader({ spawn: h.spawn, exists: () => true, platform, log: (l) => lines.push(l) });
+    r.start();
+    if (platform === "win32") h.say('{"ready":true}\n');
+    return { ...h, r, lines };
+  }
+
+  it("goes down and back, said in one line", async () => {
+    const { r, sent, say, lines } = ready();
+    const down = r.priority(true);
+    expect(sent).toEqual([LOW]);
+    say('{"low":2}\n');
+    await expect(down).resolves.toBe(2);
+    expect(lines).toEqual(["okfilow: model priority low=2"]);
+    await r.priority(false);
+    await r.priority(false);
+    expect(sent).toEqual([LOW, "normal\n"]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("comes back after 60 s, and a second press counts anew", async () => {
+    const { r, sent } = ready();
+    void r.priority(true);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(sent).toEqual([LOW]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sent).toEqual([LOW, "normal\n"]);
+    void r.priority(true);
+    await vi.advanceTimersByTimeAsync(30_000);
+    void r.priority(true);
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(sent).toEqual([LOW, "normal\n", LOW, LOW]);
+  });
+
+  it("its answers are never taken for a scan's, nor a scan's for its own", async () => {
+    const { r, sent, say } = ready();
+    const scan = r.scan(RECT);
+    await vi.advanceTimersByTimeAsync(0);
+    const down = r.priority(true);
+    expect(sent[1]).toBe(LOW); // not queued behind the scan
+    say('{"low":1}\n{"normal":true}\n');
+    await expect(down).resolves.toBe(1);
+    say('{"ms":1,"partial":false,"elements":[["a","Button",1,1,9,9]]}\n');
+    await expect(scan).resolves.toMatchObject({ elements: [["a", "Button", 1, 1, 9, 9]] });
+    await r.priority(false);
+    const again = r.priority(true);
+    say('{"normal":true}\n');
+    say('{"low":3}\n');
+    await expect(again).resolves.toBe(3);
+  });
+
+  it.each(["silent", "gone", "not ready", "other"])("carries on without it: %s", async (how) => {
+    const { r, procs, lines, sent } = ready(how === "other" ? "darwin" : "win32");
+    if (how === "not ready") procs[0].emit("exit", 1);
+    lines.length = 0;
+    const down = r.priority(true);
+    if (how === "gone") procs[0].emit("exit", 1);
+    if (how === "silent") await vi.advanceTimersByTimeAsync(500);
+    await expect(down).resolves.toBe(0);
+    expect(lines.filter((l) => l.includes("model priority"))).toEqual(how === "other" ? [] : ["okfilow: model priority low=0"]);
+    expect(sent).toHaveLength(how === "silent" || how === "gone" ? 1 : 0);
+  });
+
+  it("at quit and from a hung helper it comes back before the process is ended", async () => {
+    const { r, sent, procs } = ready();
+    void r.priority(true);
+    r.stop();
+    expect(sent.at(-1)).toBe("quit\n");
+    expect(procs[0].kill).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(procs[0].kill).toHaveBeenCalledTimes(1);
+
+    const hung = ready();
+    void hung.r.scan(RECT, { timeoutMs: 900 });
+    await vi.advanceTimersByTimeAsync(900);
+    void hung.r.priority(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await hung.r.scan(RECT);
+    expect(hung.sent.at(-1)).toBe("quit\n");
+    expect(hung.procs[0].kill).not.toHaveBeenCalled();
+    hung.procs[0].emit("exit", 0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(hung.procs[0].kill).not.toHaveBeenCalled();
+  });
+
+  it("is asked only with OK Filow on, answers on this PC and the eye open; anything else puts it back", () => {
+    const main = readFileSync(new URL("./okfilow.js", import.meta.url), "utf8");
+    expect(main).toContain('ipcMain.handle("okfilow:model-priority", guard((low) => uia?.priority?.(low === true && cfg().enabled && cfg().provider === "local" && cfg().seeScreen !== "off") ?? 0));');
+    expect(readFileSync(new URL("./okfilow-preload.js", import.meta.url), "utf8")).toContain('modelPriority: (low) => ipcRenderer.invoke("okfilow:model-priority", low),');
+  });
+});
+
 describe("a build without the helper", () => {
   it("starts nothing, says so once, and every scan is null (pointing from the model's coordinates)", async () => {
     const h = fakeHelper();
@@ -228,14 +325,14 @@ describe("packaging", () => {
     expect(pkg.build.asarUnpack).toContain("native/uia/bin/**");
   });
 
-  it("the helper only reads: no input, focus, window or network calls in its source", () => {
+  it("the helper gives no input and changes no window: no input, focus, window or network calls in its source", () => {
     const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
     expect(cs).not.toMatch(/SendInput|SendKeys|keybd_event|mouse_event|SetCursorPos|SetForegroundWindow|SetFocus|PostMessage|SendMessage|ShowWindow|SetWindowPos|Process\.Start|System\.Net|WebClient|HttpClient|File\.Write|Registry/i);
     // UI Automation and MSAA only read: no control pattern (Invoke, Value, Toggle, ExpandCollapse, ScrollItem...), no default action or selection
     expect(cs).not.toMatch(/Pattern\b|GetCurrentPattern|accDoDefaultAction|accSelect|\.Invoke\(|SetValue|Toggle|Expand|ScrollIntoView|SetFocus/);
     // the only Windows functions it calls: these
     const imports = [...cs.matchAll(/\[DllImport\("(\w+\.dll)"[^\]]*\]\s*static extern \w+ (\w+)\(/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect([...new Set(imports)].sort()).toEqual(["dwmapi.dll DwmGetWindowAttribute", "oleacc.dll AccessibleObjectFromWindow", "user32.dll EnumWindows", "user32.dll GetClassName", "user32.dll GetWindowLong", "user32.dll GetWindowRect", "user32.dll IsIconic", "user32.dll IsWindowVisible", "user32.dll SetProcessDpiAwarenessContext"]);
+    expect([...new Set(imports)].sort()).toEqual(["advapi32.dll OpenProcessToken", "dwmapi.dll DwmGetWindowAttribute", "kernel32.dll CloseHandle", "oleacc.dll AccessibleObjectFromWindow", "user32.dll EnumWindows", "user32.dll GetClassName", "user32.dll GetWindowLong", "user32.dll GetWindowRect", "user32.dll IsIconic", "user32.dll IsWindowVisible", "user32.dll SetProcessDpiAwarenessContext"]);
   });
 
   it("is compiled by the .NET Framework's own csc.exe, for any CPU, against UI Automation and MSAA only", async () => {
@@ -279,6 +376,56 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
     expect(run.stdout.split("\n").filter(Boolean).map((l) => l.replace(/"ms":\d+/, '"ms":0'))).toEqual(['{"ready":true}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"ms":0,"partial":false,"elements":[]}']);
     expect(run.status).toBe(0);
   }, 30_000);
+
+  // Never the model's own programs: copies of the helper under a name of this test stand in for them.
+  it("lowers only normal programs of the names it is given, and puts them back on every way out", async () => {
+    const path = require("node:path") as typeof import("node:path");
+    const os = require("node:os") as typeof import("node:os");
+    const fs = require("node:fs") as typeof import("node:fs");
+    const { spawn } = require("node:child_process") as typeof import("node:child_process");
+    const { build } = (await import("./native/uia/build.mjs")) as { build(o: { outDir: string; log?: (l: string) => void }): string };
+    const outDir = path.resolve(__dirname, "../../tmp/uia-priority-test");
+    const exe = build({ outDir, log: () => {} });
+    const name = `filow-priority-test-${process.pid}`;
+    const copy = path.join(outDir, `${name}.exe`);
+    fs.copyFileSync(exe, copy);
+    const { PRIORITY_NORMAL: normal, PRIORITY_BELOW_NORMAL: below, PRIORITY_LOW: idle } = os.constants.priority;
+    const running: ReturnType<typeof spawn>[] = [];
+    const program = () => { const p = spawn(copy, [], { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] }); running.push(p); return p.pid!; };
+    const becomes = (pid: number, value: number) => vi.waitFor(() => expect(os.getPriority(pid)).toBe(value), { timeout: 5000, interval: 20 });
+    const reader = async () => {
+      const r = createElementReader({ exe, platform: "win32", modelPrograms: name });
+      r.start();
+      await vi.waitFor(() => expect(r.ready).toBe(true), { timeout: 10_000 });
+      return r;
+    };
+    try {
+      const a = program(), b = program(), lower = program();
+      os.setPriority(a, normal); os.setPriority(b, normal); os.setPriority(lower, idle);
+      const r = await reader();
+      expect(await r.priority(true)).toBe(2);
+      expect([a, b, lower].map((pid) => os.getPriority(pid))).toEqual([below, below, idle]);
+      expect(os.getPriority(process.pid)).not.toBe(below);
+      // a program started meanwhile by a lowered one inherits its class
+      const child = program();
+      os.setPriority(child, below);
+      await r.priority(false);
+      for (const pid of [a, b, child]) await becomes(pid, normal);
+      expect(os.getPriority(lower)).toBe(idle);
+      // at quit
+      expect(await r.priority(true)).toBe(3);
+      r.stop();
+      for (const pid of [a, b, child]) await becomes(pid, normal);
+      // the app is killed: nothing asks for anything any more
+      const app = spawn(process.execPath, ["-e", `const r=require(${JSON.stringify(require.resolve("./okfilow-uia.js"))}).createElementReader({exe:${JSON.stringify(exe)},modelPrograms:${JSON.stringify(name)}});r.start();setInterval(()=>r.ready&&r.priority(true),200)`], { windowsHide: true, stdio: "ignore" });
+      running.push(app);
+      await becomes(a, below);
+      app.kill("SIGKILL");
+      for (const pid of [a, b, child]) await becomes(pid, normal);
+    } finally {
+      for (const p of running) p.kill();
+    }
+  }, 60_000);
 });
 
 describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)", () => {

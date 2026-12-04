@@ -49,6 +49,13 @@ describe("the panel and the eye", () => {
   it("a capture is asked for with the eye as it is when the question, or its continuation, starts", () => {
     expect(panel).toContain("const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;");
     expect(panel.match(/b\.capture\(/g)).toHaveLength(2);
+    expect(panel).toContain("}, low => b.modelPriority?.(low));");
+    expect(panel).toContain("if (!early || !mayRead()) idleRead.current.cancel();");
+    // The conversation is read once the answer, its grounding and its learning are over, on this PC only.
+    expect(panel).toMatch(/if \(route === "local" && !viaServer && seeing && source === "presenter"\) \{\s*void idleRead\.current\.start\(\[grounding, learning \?\? Promise\.resolve\(\)\], \(\) => run\.current === id && mayRead\(\)/);
+    expect(panel.indexOf("idleRead.current.start(")).toBeLessThan(panel.indexOf("await Promise.all([voice.finish(text), grounding]);"));
+    expect(panel.match(/language: nextLanguage\(\), history: presenterHistory\(history\.current\)/g)).toHaveLength(2);
+    expect(panel).toContain("cancelPreview(); idleRead.current.cancel();");
     expect(panel).toContain('seesScreen(s.seeScreen, "local", localScreenRef.current)');
     expect(panel).toContain('askRoute(s) === "local"');
     expect(panel.indexOf("void startSpokenPicture")).toBeGreaterThan(panel.indexOf("const opening = openMicrophone"));

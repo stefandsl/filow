@@ -1,5 +1,5 @@
 // OK Filow: the names and rectangles of what is visible on one display, read from Windows' own
-// accessibility interfaces (UI Automation, and the desktop icon list through MSAA). Read only: it sends
+// accessibility interfaces (UI Automation, and the desktop icon list through MSAA). It sends
 // no key or mouse input, moves no window and changes no focus. Nothing leaves this process except one
 // line of JSON per request on standard output, read by apps/desktop/okfilow-uia.js.
 //
@@ -15,9 +15,14 @@
 //        too (OK Filow's own panel and overlays): they hide nothing and name nothing. Every other
 //        window, the app's main window included, is in the picture and is read like any other.
 //   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost first
-//   quit   (or the end of standard input: the app that started it is gone)
+//   low <name,name...>   lowers the running programs with these names (this user, this session) from normal
+//        to below-normal priority, so speech recognition keeps its share of a small processor
+//   normal   puts back exactly those, and what they started meanwhile (a new process inherits the lower class)
+//   -> {"low":2} how many are lowered now, or {"normal":true}. Answered at once, also while a scan runs.
+//   quit   (or the end of standard input: the app that started it is gone). Priorities are put back first.
 // The first line it writes is {"ready":true}.
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -25,11 +30,62 @@ using System.Runtime.InteropServices;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Security.Principal;
+using System.Threading;
 using System.Windows.Automation;
 using Accessibility;
 
 [assembly: System.Reflection.AssemblyTitle("Filow screen names helper")]
 [assembly: System.Reflection.AssemblyProduct("Filow")]
+
+/** The programs whose priority is lowered, each with its process handle kept open: a reused process id is never touched. */
+static class Priority {
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  const uint TOKEN_QUERY = 8;
+  static readonly List<Process> held = new List<Process>();
+  static readonly object gate = new object();
+  static string[] names = new string[0];
+  static DateTime since;
+
+  static bool Mine(Process p, Process self, SecurityIdentifier me) {
+    if (p.Id == self.Id || p.SessionId != self.SessionId) return false;
+    IntPtr token;
+    if (!OpenProcessToken(p.Handle, TOKEN_QUERY, out token)) return false; // p.Handle stays open until Dispose
+    try { using (var owner = new WindowsIdentity(token)) return me.Equals(owner.User); }
+    finally { CloseHandle(token); }
+  }
+
+  /** This user's programs of these names that have priority class `from`, for `change` to take or leave. */
+  static void Each(ProcessPriorityClass from, Func<Process, bool> change) {
+    using (Process self = Process.GetCurrentProcess()) using (WindowsIdentity user = WindowsIdentity.GetCurrent())
+      foreach (string name in names) foreach (Process p in Process.GetProcessesByName(name)) {
+        bool keep = false;
+        try { keep = Mine(p, self, user.User) && p.PriorityClass == from && change(p); } catch { } // denied, or just ended
+        if (!keep) p.Dispose();
+      }
+  }
+
+  public static int Low(string[] wanted) {
+    lock (gate) {
+      if (held.Count == 0) { names = wanted; since = DateTime.Now; }
+      try { Each(ProcessPriorityClass.Normal, delegate(Process p) { p.PriorityClass = ProcessPriorityClass.BelowNormal; held.Add(p); return true; }); } catch { }
+      return held.Count;
+    }
+  }
+
+  public static void Restore() {
+    lock (gate) {
+      if (held.Count == 0) return;
+      foreach (Process p in held) {
+        try { p.Refresh(); if (!p.HasExited && p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.Normal; } catch { }
+        p.Dispose();
+      }
+      held.Clear();
+      try { Each(ProcessPriorityClass.BelowNormal, delegate(Process p) { if (p.StartTime >= since) p.PriorityClass = ProcessPriorityClass.Normal; return false; }); } catch { }
+    }
+  }
+}
 
 public static class OkfScan {
   struct RECT { public int L, T, R, B; }
@@ -163,20 +219,38 @@ public static class OkfScan {
     output.AutoFlush = true;
     output.NewLine = "\n";
     var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
-    output.WriteLine("{\"ready\":true}");
-    while (true) {
-      string line = input.ReadLine();
-      if (line == null || line.Trim() == "quit") return 0;
+    Action<string> say = delegate(string text) { lock (output) { try { output.WriteLine(text); } catch (IOException) { } } };
+    say("{\"ready\":true}");
+    // Lines are read apart from the scans: a scan that hangs in an app never keeps a priority down.
+    var scans = new BlockingCollection<string>();
+    var reader = new Thread(delegate() {
+      try {
+        while (true) {
+          string line = input.ReadLine();
+          if (line == null || line.Trim() == "quit") break;
+          string[] p = line.Trim().Split(' ');
+          if (p.Length == 2 && p[0] == "low" && Regex.IsMatch(p[1], "^[A-Za-z0-9_,-]{1,200}$")) say("{\"low\":" + Priority.Low(p[1].Split(',')) + "}");
+          else if (p.Length == 1 && p[0] == "normal") { Priority.Restore(); say("{\"normal\":true}"); }
+          else scans.Add(line);
+        }
+      } catch { } finally { Priority.Restore(); scans.CompleteAdding(); }
+      Thread.Sleep(3000); // a scan that hangs does not outlive the app
+      Environment.Exit(0);
+    });
+    reader.IsBackground = true;
+    reader.Start();
+    foreach (string line in scans.GetConsumingEnumerable()) {
       string[] a = line.Trim().Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
       int[] n = new int[6];
       var skip = new HashSet<long>();
       bool ok = a.Length >= 8 && a[0] == "scan";
       for (int i = 0; ok && i < 6; i++) ok = int.TryParse(a[i + 1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n[i]);
       if (ok && a[7] != "-") foreach (string s in a[7].Split(',')) { long hw; if (long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out hw)) skip.Add(hw); else ok = false; }
-      if (!ok) { output.WriteLine("{\"error\":\"bad request\"}"); continue; }
+      if (!ok) { say("{\"error\":\"bad request\"}"); continue; }
       string reply = "{\"error\":\"scan failed\"}";
       try { reply = Scan(n[0], n[1], n[2], n[3], n[4], Math.Max(1, Math.Min(MAX_ELEMENTS, n[5])), skip); } catch { }
-      output.WriteLine(reply);
+      say(reply);
     }
+    return 0;
   }
 }

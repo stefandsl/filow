@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld("okFilow", {
   configure: (patch) => ipcRenderer.invoke("okfilow:configure", patch),
   beginQuestion: () => ipcRenderer.invoke("okfilow:begin-question"),
   capture: (opts) => ipcRenderer.invoke("okfilow:capture", opts),
+  modelPriority: (low) => ipcRenderer.invoke("okfilow:model-priority", low),
   setMode: (mode, extra) => ipcRenderer.invoke("okfilow:setMode", mode, extra),
   level: (v) => ipcRenderer.send("okfilow:level", v),
   text: (t) => ipcRenderer.send("okfilow:text", t),
