@@ -20,7 +20,7 @@ export type LocalChatTurn = {
 // Next can bundle warm-up and chat in different route modules in the same server process.
 // Keep the selected batch for the lifetime requested from Ollama, including across panel reopens.
 type Prefix = { system: string; until: number; needsRefresh: boolean; tokens?: number; turn?: symbol; contended?: boolean; observed?: number; history?: string };
-type Runner = { batch: number; expires: number; reading?: boolean; prefix?: Prefix; };
+type Runner = { batch: number; expires: number; reading?: boolean; prefix?: Prefix };
 const server = globalThis as typeof globalThis & { filowScreenBatches?: Map<string, Runner> };
 const batches = server.filowScreenBatches ??= new Map<string, Runner>();
 
