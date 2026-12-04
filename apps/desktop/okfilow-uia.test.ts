@@ -317,7 +317,7 @@ describe("the local model's priority", () => {
     const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
     expect(cs).toContain("if (p.Id == self.Id || p.SessionId != self.SessionId) return false;");
     expect(cs).toContain("return me.Equals(owner.User);");
-    expect(cs).toContain("if (Mine(p, self, user.User) && p.PriorityClass == ProcessPriorityClass.Normal) {");
+    expect(cs).toContain("if (Mine(p, self, user.User) && (was == ProcessPriorityClass.Normal || was == ProcessPriorityClass.AboveNormal)) {");
   });
 
   it("the panel decides, and only OK Filow's own windows may ask", () => {
@@ -409,7 +409,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
   }, 30_000);
 
   // Never the model's own programs: copies of the helper under a name of this test stand in for them.
-  it("lowers only normal programs of the names it is given, and puts them back on every way out", async () => {
+  it("lowers only normal and above-normal programs of the names it is given, and puts back the class each had on every way out", async () => {
     const path = require("node:path") as typeof import("node:path");
     const os = require("node:os") as typeof import("node:os");
     const fs = require("node:fs") as typeof import("node:fs");
@@ -420,7 +420,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
     const name = `filow-priority-test-${process.pid}`;
     const copy = path.join(outDir, `${name}.exe`);
     fs.copyFileSync(exe, copy);
-    const { PRIORITY_NORMAL: normal, PRIORITY_BELOW_NORMAL: below, PRIORITY_LOW: idle } = os.constants.priority;
+    const { PRIORITY_ABOVE_NORMAL: above, PRIORITY_NORMAL: normal, PRIORITY_BELOW_NORMAL: below, PRIORITY_LOW: idle } = os.constants.priority;
     const running: ReturnType<typeof spawn>[] = [];
     const program = () => { const p = spawn(copy, [], { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] }); running.push(p); return p.pid!; };
     const becomes = (pid: number, value: number) => vi.waitFor(() => expect(os.getPriority(pid)).toBe(value), { timeout: 5000, interval: 20 });
@@ -432,7 +432,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
     };
     try {
       const a = program(), b = program(), lower = program(), kept = program();
-      os.setPriority(a, normal); os.setPriority(b, normal); os.setPriority(lower, idle); os.setPriority(kept, below);
+      os.setPriority(a, normal); os.setPriority(b, above); os.setPriority(lower, idle); os.setPriority(kept, below); // Ollama starts its runner above normal
       const r = await reader();
       expect(await r.priority(true)).toBe(2);
       expect([a, b, lower].map((pid) => os.getPriority(pid))).toEqual([below, below, idle]);
@@ -442,18 +442,20 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       os.setPriority(later, below);
       await r.priority(false);
       const untouched = () => expect([lower, kept, later].map((pid) => os.getPriority(pid))).toEqual([idle, below, below]);
-      expect([a, b].map((pid) => os.getPriority(pid))).toEqual([normal, normal]);
+      expect([a, b].map((pid) => os.getPriority(pid))).toEqual([normal, above]);
       untouched();
       // at quit
       expect(await r.priority(true)).toBe(2);
       r.stop();
-      for (const pid of [a, b]) await becomes(pid, normal);
+      await becomes(a, normal);
+      await becomes(b, above);
       // the app is killed: nothing asks for anything any more
       const app = spawn(process.execPath, ["-e", `const r=require(${JSON.stringify(require.resolve("./okfilow-uia.js"))}).createElementReader({exe:${JSON.stringify(exe)},modelPrograms:${JSON.stringify(name)}});r.start();setInterval(()=>r.ready&&r.priority(true),200)`], { windowsHide: true, stdio: "ignore" });
       running.push(app);
       await becomes(a, below);
       app.kill("SIGKILL");
-      for (const pid of [a, b]) await becomes(pid, normal);
+      await becomes(a, normal);
+      await becomes(b, above);
       untouched();
     } finally {
       for (const p of running) p.kill();

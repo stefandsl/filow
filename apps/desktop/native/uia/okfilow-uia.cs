@@ -16,7 +16,7 @@
 //        window, the app's main window included, is in the picture and is read like any other.
 //   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost first
 //   low <name,name...>   lowers the running programs with these names (this user, this session) from normal
-//        to below-normal priority, so speech recognition keeps its share of a small processor
+//        or above-normal to below-normal priority, so speech recognition keeps its share of a small processor
 //   normal   puts back exactly those
 //   -> {"low":2} how many are lowered now, or {"normal":true}. Answered at once, also while a scan runs.
 //   quit   (or the end of standard input: the app that started it is gone). Priorities are put back first.
@@ -43,7 +43,8 @@ static class Priority {
   [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
   [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
   const uint TOKEN_QUERY = 8;
-  static readonly List<Process> held = new List<Process>();
+  /** Each with the class it had. */
+  static readonly List<KeyValuePair<Process, ProcessPriorityClass>> held = new List<KeyValuePair<Process, ProcessPriorityClass>>();
   static readonly object gate = new object();
 
   static bool Mine(Process p, Process self, SecurityIdentifier me) {
@@ -61,9 +62,10 @@ static class Priority {
           foreach (string name in wanted) foreach (Process p in Process.GetProcessesByName(name)) {
             bool keep = false;
             try {
-              if (Mine(p, self, user.User) && p.PriorityClass == ProcessPriorityClass.Normal) {
+              ProcessPriorityClass was = p.PriorityClass;
+              if (Mine(p, self, user.User) && (was == ProcessPriorityClass.Normal || was == ProcessPriorityClass.AboveNormal)) { // Ollama starts its runner above normal
                 p.PriorityClass = ProcessPriorityClass.BelowNormal;
-                held.Add(p);
+                held.Add(new KeyValuePair<Process, ProcessPriorityClass>(p, was));
                 keep = true;
               }
             } catch { } // denied, or just ended
@@ -76,8 +78,9 @@ static class Priority {
 
   public static void Restore() {
     lock (gate) {
-      foreach (Process p in held) {
-        try { p.Refresh(); if (!p.HasExited && p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.Normal; } catch { }
+      foreach (KeyValuePair<Process, ProcessPriorityClass> h in held) {
+        Process p = h.Key;
+        try { p.Refresh(); if (!p.HasExited && p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = h.Value; } catch { }
         p.Dispose();
       }
       held.Clear();
