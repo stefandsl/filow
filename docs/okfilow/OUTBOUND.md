@@ -1,6 +1,6 @@
 # What leaves this PC, and how the user is told
 
-With screen access on, the small local CPU helper takes a picture when you press the talk key and reads it on this PC while you speak. If the screen changes, it uses the picture taken at release.
+With screen access on, the small local CPU helper takes a picture when you press the question key, only while you hold that key, and reads it while you speak if the screen stands still. This picture stays on this PC and is dropped after your question is checked against the screen, or after one minute at most. If the screen changes, the answer uses the picture taken at release.
 
 The prepared Cloud Lab board displays a teacher-selected local photo. On Windows, the teacher can start a sandboxed Filow lesson window with an in-memory Electron session and approve one navigation to the displayed loopback URL. Filow serves the packaged HTML on its own loopback listener and checks a fresh instance identifier before reading the page. The local page server receives a random turn ID in the navigation referrer. The desktop observes the top-level navigation, selected temperature control and dew point in that lesson tab. A dispatch record in the Filow profile supports an explicit check after interruption. Stop or return clears the record. The board uses an installed local voice when one is available for its language.
 

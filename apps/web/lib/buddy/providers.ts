@@ -29,7 +29,7 @@ import { parseBuddyAnswer } from "./prompt";
 import { checkRuntime } from "../../../desktop/ollama-runtime";
 import { LOCAL_MODELS } from "@/lib/localModels";
 export { LOCAL_CONTEXT } from "./local-runner";
-import { localRunnerOptions, prepareLocalChat, type LocalChatTurn } from "./local-runner";
+import { localRunnerOptions, prepareLocalChat, preparePictureRead, type LocalChatTurn } from "./local-runner";
 import { isSimpleLocatorQuestion, isSmallScreenHelper, localTargetPrompt, pictureLocatorQuestion, markedPictureQuestion, markedPictureSystem } from "./local-target-prompt";
 import { LEARN_SYSTEM, memoryBlock } from "./memory";
 
@@ -446,26 +446,28 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
         if (pending.finished) delete pictureState.filowPictureRead;
       }
     }
-    if (reading) turn.question = pictureLead;
-    turn.followsPicture = match;
-    const sizing = await prepareLocalChat(model, base, turn,
-      reusable ? system : undefined, headers, requestSignal);
     if (reading && prefix) {
+      turn.question = pictureLead;
+      const ready = preparePictureRead(base, turn, system);
+      if (!ready) return;
       requestSignal.throwIfAborted();
       reading.key = key;
-      logLocalDispatch("picture", sizing, turn);
+      logLocalDispatch("picture", ready.options, turn);
       const response = await fetch(`${base}/api/chat`, {
         method: "POST", headers, signal: requestSignal, redirect: "error",
         body: JSON.stringify({ model, stream: false, think: false, keep_alive: "30m",
-          options: { ...sizing, num_predict: 1 }, messages: prefix }),
+          options: { ...ready.options, num_predict: 1 }, messages: prefix }),
       });
       if (!response.ok) throw new Error("picture unavailable");
       const done = await response.json();
       if (!done?.done || done.error) throw new Error("picture incomplete");
       logLocalRead("picture", run, done);
-      turn.completed?.(done.prompt_eval_count, done.prompt_eval_cached_count, done.eval_count);
+      ready.completed(done.prompt_eval_count, done.prompt_eval_cached_count, done.eval_count);
       return;
     }
+    turn.followsPicture = match;
+    const sizing = await prepareLocalChat(model, base, turn,
+      reusable ? system : undefined, headers, requestSignal);
     if (timing && !chosen.at?.server && images.length === 1) {
       readImageTime = startImageTiming(base);
     }
@@ -504,10 +506,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     if (chosen.at?.server) throw new Error(`Your server ${chosen.at.server.name} does not answer. Check that it is on and Ollama runs there, or choose another model for OK Filow in Settings > Advanced.`, { cause: e });
     // The desktop shell reads "is not running" (localai.js OLLAMA_STOPPED) and starts an installed Ollama in the background.
     throw new Error(`Ollama, which runs OK Filow's answers on this PC, is not running. If it is installed, Filow is starting it now: ask again in a minute. If not, install it in Settings > Local models, or set "Answers from" to FreeLLMAPI or Cloud in the OK Filow panel.`, { cause: e });
-  } finally {
-    if (reading) turn.completed?.(undefined, undefined, undefined);
-    readImageTime?.stop();
-  }
+  } finally { readImageTime?.stop(); }
   if (res.status === 404) throw new Error(`The screen helper for this computer's setup is not downloaded yet. Get it in Settings > Local models with "Download now", or set "Answers from" to FreeLLMAPI or Cloud in the OK Filow panel.`);
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 300)}`);
   if (!res.body) return;

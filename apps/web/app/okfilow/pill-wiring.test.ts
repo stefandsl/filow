@@ -28,7 +28,7 @@ describe("the panel and the eye", () => {
 
   it("a screenshot taken before the eye was closed is dropped at the moment of sending: no picture, and the request says so", () => {
     expect(panel).toContain("const withScreen = stillSees(seeing, statusRef.current?.seeScreen);");
-    expect(panel).toContain("images: withScreen ? answerImages : [],");
+    expect(panel).toContain("images: withScreen ? images : [],");
     expect(panel).toContain("sees: withScreen ? askSees(statusRef.current?.seeScreen) : false,");
     // decided after the headers were fetched: nothing is awaited between the decision and the request
     expect(panel).toMatch(/const withScreen = stillSees\(seeing, statusRef\.current\?\.seeScreen\);\n\s*if \(seeing && !withScreen\) \{ setAsksSee\(false\); setInkStatus\(null\); anchor = undefined; \}\n(\s*(markTime|if \(tm\.marks\.fetchStart)[^\n]*\n)*\s*const res = await fetch\("\/api\/buddy\/ask", \{/);
@@ -54,7 +54,13 @@ describe("the panel and the eye", () => {
     expect(panel.indexOf("void startSpokenPicture")).toBeGreaterThan(panel.indexOf("const opening = openMicrophone"));
     expect(panel).toContain("void startSpokenPicture(early, mayRead,");
     expect(panel).toContain("() => b.capture({ images: true, preview: true })");
-    expect(panel).toContain("if (!send || !preview.current?.shot) cancelPreview();");
+    expect(panel).toContain("if (send) pictures.current.released();");
+    expect(panel).toContain("if (early) settlePicture(early, seeing ? shot : undefined);");
+    // Only a key press, and the queued restart of one, says that the question key is held.
+    expect(panel.match(/void start(Listening|Ref\.current)\([^;]*undefined, [^;]*;/g)).toEqual([
+      "void startRef.current(next, undefined, queuedHold.current);", "void startRef.current(next, undefined, queuedHold.current);",
+      'void startListening(p?.purpose === "dictate" ? "dictate" : "talk", undefined, questionHold(p));',
+    ]);
     expect(panel).toMatch(/if \(!question\) \{\s*cancelPreview\(\)/);
     expect(panel).toContain("const seeing = !answerWithoutScreen && plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);");
   });

@@ -1,16 +1,82 @@
 import type { OkFilowCapture } from "./bridge";
+import { requestLanguage } from "./lang";
 
 export type SpokenPicture = { abort: AbortController; shot?: OkFilowCapture };
 
+/** A caret is shown for about 530 ms and hidden for as long: two captures this far apart see it change. */
+export const STILL_MS = 550;
+const KEEP_MS = 60_000;
+
+/** Only the hold of the question key: the shortcut toggle and the buttons send no key purpose. */
+export const questionHold = (press?: { purpose?: string }) => press?.purpose === "talk";
+
+/** The language the next answer will most likely use: the last question's, else that of text with no language of its own. */
+export const pictureLanguage = (last: string | null, uiLanguage: string) => last ?? requestLanguage("", uiLanguage) ?? "en";
+
+/** The same screens, byte for byte. An aborted read costs more than no read, so nothing is tolerated. */
+export function sameCapture(a: OkFilowCapture, b: OkFilowCapture) {
+  return !a.userInk && !b.userInk && !a.marked.length && !b.marked.length && a.images.length > 0
+    && JSON.stringify([a.images, a.screens, a.displays]) === JSON.stringify([b.images, b.screens, b.displays]);
+}
+
+/** The one early picture of the panel. */
+export function createSpokenPictures() {
+  const pictures = {
+    current: null as SpokenPicture | null,
+    cancel() {
+      pictures.current?.abort.abort();
+      pictures.current = null;
+    },
+    /** A recording starts: the last picture goes, and only a held question key gets a new one. */
+    begin(why: string, held: boolean): SpokenPicture | null {
+      pictures.cancel();
+      if (why === "talk" && held) pictures.current = { abort: new AbortController() };
+      return pictures.current;
+    },
+    /** The keys are up: a picture not yet known to be still is not waited for. */
+    released() { if (!pictures.current?.shot) pictures.cancel(); },
+    /** A question starts. One that was not spoken with this picture (typed, phone, wake) cancels it. */
+    asked(early?: SpokenPicture | null) { if (!early) pictures.cancel(); },
+  };
+  return pictures;
+}
+
+/** The comparison at release: the early picture is dropped here, and its read goes on only when nothing changed. */
+export function settlePicture(preview: SpokenPicture, shot?: OkFilowCapture) {
+  const same = !!preview.shot && !!shot && sameCapture(preview.shot, shot);
+  delete preview.shot;
+  if (!same) preview.abort.abort();
+}
+
+function pause(ms: number, signal: AbortSignal) {
+  return new Promise<void>(resolve => {
+    const done = () => { clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); };
+    const timer = setTimeout(done, ms);
+    signal.addEventListener("abort", done);
+  });
+}
+
 export async function startSpokenPicture(preview: SpokenPicture, maySee: () => boolean, eligible: () => Promise<boolean>,
   capture: () => Promise<OkFilowCapture>, send: (shot: OkFilowCapture) => Promise<void>) {
-  const active = () => !preview.abort.signal.aborted && maySee();
+  const { signal } = preview.abort;
+  const active = () => !signal.aborted && maySee();
+  const usable = (shot: OkFilowCapture) => !shot.userInk && !shot.marked.length && shot.images.length > 0;
+  /** The picture of a screen that stood still, or nothing. */
+  const still = async () => {
+    const started = Date.now();
+    const first = await capture();
+    if (!active() || !usable(first)) return;
+    await pause(Math.max(0, STILL_MS - (Date.now() - started)), signal);
+    if (!active()) return;
+    return sameCapture(first, await capture()) && active() ? first : undefined;
+  };
   try {
     if (!active() || !await eligible() || !active()) return;
-    const shot = await capture();
-    if (!active() || shot.userInk || shot.marked.length || !shot.images.length) return;
-    preview.shot = shot;
-    await send(shot);
+    const expiry = setTimeout(() => { if (preview.shot) preview.abort.abort(); }, KEEP_MS);
+    signal.addEventListener("abort", () => { clearTimeout(expiry); delete preview.shot; }, { once: true });
+    preview.shot = await still();
+    if (preview.shot) await send(preview.shot);
+    else clearTimeout(expiry);
   } catch {
     // Capture, authorization and runner availability are checked again by the ordinary question.
     delete preview.shot;

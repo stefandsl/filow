@@ -17,7 +17,7 @@ export type LocalChatTurn = {
 
 // Next can bundle warm-up and chat in different route modules in the same server process.
 // Keep the selected batch for the lifetime requested from Ollama, including across panel reopens.
-type Prefix = { system: string; until: number; needsRefresh: boolean; tokens?: number; turn?: symbol; contended?: boolean };
+type Prefix = { system: string; until: number; needsRefresh: boolean; tokens?: number; turn?: symbol; contended?: boolean; observed?: number };
 type Runner = { batch: number; expires: number; reading?: boolean; prefix?: Prefix };
 const server = globalThis as typeof globalThis & { filowScreenBatches?: Map<string, Runner> };
 const batches = server.filowScreenBatches ??= new Map<string, Runner>();
@@ -56,6 +56,7 @@ export function localRunnerOptions(model: string, base: string, preferred = 512,
 // Only the latest matching answer can certify it, including on a retried chat.
 function observeTurn(runner: Runner, prefix: Prefix, turn: LocalChatTurn) {
   prefix.needsRefresh = true;
+  prefix.observed = (prefix.observed ?? 0) + 1;
   if (prefix.contended) return;
   const id = prefix.turn = Symbol();
   turn.completed = (prompt, cached, generated) => {
@@ -67,6 +68,36 @@ function observeTurn(runner: Runner, prefix: Prefix, turn: LocalChatTurn) {
       && typeof cached === "number" && Number.isSafeInteger(cached) && cached >= end && cached <= prompt
       && typeof generated === "number" && Number.isSafeInteger(generated) && generated >= 0
       && prompt + generated - end < runner.batch) prefix.needsRefresh = false;
+  };
+}
+
+/**
+ * A picture read ahead of its question (providers.ts readPicture): only on a runner that holds this system
+ * prefix, with the batch it has. It reads no system prompt, and the bookkeeping changes only when it
+ * completes: an aborted or failed one never lost the system checkpoint.
+ */
+export function preparePictureRead(base: string, turn: LocalChatTurn, fixedSystem: string) {
+  const now = Date.now();
+  const runner = batches.get(base);
+  const prefix = runner?.prefix;
+  if (!runner || !prefix || runner.expires <= now || runner.reading || prefix.system !== fixedSystem || prefix.until <= now
+    || (prefix.needsRefresh && batchForTurn(turn) !== runner.batch)) return;
+  const { observed } = prefix;
+  return {
+    options: { ...LOCAL_CONTEXT, num_batch: runner.batch },
+    completed(...counts: [prompt: unknown, cached: unknown, generated: unknown]) {
+      // An answer that followed is the latest turn and speaks for the runner.
+      if (runner.prefix !== prefix || prefix.observed !== observed) return;
+      if (prefix.turn) {
+        prefix.contended = true;
+        delete prefix.turn;
+      }
+      const end = Date.now();
+      runner.expires = end + 30 * 60_000;
+      prefix.until = end + 25 * 60_000;
+      observeTurn(runner, prefix, turn);
+      turn.completed?.(...counts);
+    },
   };
 }
 
@@ -83,7 +114,7 @@ export async function prepareLocalChat(model: string, base: string, turn: LocalC
     delete runner.prefix;
     return options;
   }
-  if ((!turn?.followsPicture && runner.prefix?.turn) || (runner.reading && runner.prefix)) {
+  if (runner.prefix?.turn || (runner.reading && runner.prefix)) {
     runner.prefix.contended = true;
     delete runner.prefix.turn;
   }
