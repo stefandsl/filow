@@ -43,6 +43,29 @@ it("a busy runtime that was ready stays ready; one that was never seen, is refus
     expect((await checkRuntime(base)).state).toBe("unreachable"); // refused: stopped, not busy
   } finally { timeout.mockRestore(); servers.splice(servers.indexOf(server), 1); if (server.listening) { server.closeAllConnections(); server.close(); } }
 });
+it("a last version counts for 30 minutes, for this PC only, and not for a question that was stopped", async () => {
+  const timedOut = () => { throw new DOMException("timed out", "TimeoutError"); };
+  const answer = async () => new Response(JSON.stringify({ version: "0.40.0" }));
+  const call = vi.spyOn(globalThis, "fetch");
+  const now = vi.spyOn(Date, "now");
+  try {
+    for (const [base, after, state] of [["http://127.0.0.1:4991", 29, "ready"], ["http://localhost:4991", 31, "unreachable"], ["http://[::1]:4991", 29, "ready"], ["http://192.168.1.20:4991", 1, "unreachable"], ["http://127.0.0.1.example.com", 1, "unreachable"]] as const) {
+      now.mockReturnValue(1e12);
+      call.mockImplementation(answer);
+      expect((await checkRuntime(base)).state).toBe("ready");
+      now.mockReturnValue(1e12 + after * 60_000);
+      call.mockImplementation(timedOut);
+      expect([base, (await checkRuntime(base)).state]).toEqual([base, state]);
+    }
+    now.mockReturnValue(1e12 + 60_000);
+    expect((await checkRuntime("http://127.0.0.1:4991", {}, AbortSignal.abort())).state).toBe("unreachable");
+    expect((await checkRuntime("http://127.0.0.1:4991")).state).toBe("ready"); // a stop forgets nothing
+    call.mockImplementation(() => { throw new TypeError("fetch failed"); });
+    expect((await checkRuntime("http://127.0.0.1:4991")).state).toBe("unreachable");
+    call.mockImplementation(timedOut);
+    expect((await checkRuntime("http://127.0.0.1:4991")).state).toBe("unreachable"); // refused once: forgotten
+  } finally { call.mockRestore(); now.mockRestore(); }
+});
 it.each(LANGS)("blocks an old runtime before chat with the fix in %s", async language => {
   const { base, calls } = await fake("0.8.9");
   const run = async () => { for await (const part of askOllama({ question: "q", language, images: [], screens: [] }, undefined, { model: "fake", pictures: false, at: { base, headers: {}, server: null } })) void part; };

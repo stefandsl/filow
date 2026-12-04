@@ -828,7 +828,7 @@ export default function OkFilowPanel() {
         // screen: with the switch on it is withdrawn, so the full notice comes before any screenshot goes.
         if (!opts.phone && screenYesMissing(seeing, out.standing("ask", recipient) === "granted", statusRef.current?.askWordsOnly, recipient.id)) await out.forget(consentKey("ask", recipient));
         const asked = !opts.phone && out.standing("ask", recipient) === "ask";
-        if (asked) b.text(t("noticeWaiting"));
+        if (asked) { opts.speaking?.restore?.(); b.text(t("noticeWaiting")); }
         const decision = opts.phone ? "granted" : await out.allow("ask", recipient, undefined, !seeing);
         if (run.current !== id) return sendTimings(tm, "superseded", b);
         // Which notice the yes was given to is kept, so it is never stretched to cover more later.
@@ -927,7 +927,7 @@ export default function OkFilowPanel() {
         // The saved preferences' own yes travels in its own header (the server checks both).
         const memoryHeader: Record<string, string> = remembered.length && to ? { [MEMORY_CONSENT_HEADER]: consentKey("memory", to) } : {};
         const headers = { "Content-Type": "application/json", ...(await engineHeaders()), ...consent, ...memoryHeader, "X-Filow-Run": String(id) };
-        // The small checks before the answer get the processor first; the answer itself is never kept waiting.
+        // The small checks before the answer get the processor first; the answer runs low for this long at most.
         setTimeout(() => opts.speaking?.restore?.(), SENT_MS);
         // The eye was closed after the screenshot was taken (while the notice was open, say): the
         // picture is dropped here, at the last moment before anything is sent, and the question goes

@@ -56,6 +56,7 @@ describe("the panel and the eye", () => {
     // nothing that can wait for the user keeps it low
     expect(panel).toMatch(/if \(job\) opts\.speaking\?\.restore\?\.\(\);[^\n]*\n\s*if \(job && "needsConsent" in job\)/);
     expect(panel).toMatch(/opts\.speaking\?\.restore\?\.\(\);[^\n]*\n\s*setHeard\(question\);[\s\S]{0,160}screenRoute\.needed/);
+    expect(panel).toContain('if (asked) { opts.speaking?.restore?.(); b.text(t("noticeWaiting")); }');
     // a question hands its priority on to the answer, whose every end puts it back; every other way out does it here
     expect(panel).toMatch(/passedOn = true;\s*void ask\(question, \{ preview: early, speaking \}\)\.finally\(\(\) => \{\s*speaking\?\.restore\?\.\(\);/);
     expect(panel).toMatch(/finally \{\s*if \(!passedOn\) speaking\?\.restore\?\.\(\);/);
