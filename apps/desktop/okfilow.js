@@ -1658,7 +1658,7 @@ function createOkFilow(deps) {
       const { width, height } = img.getSize();
       const index = out.images.length + 1;
       pictured[at] = index;
-      if (maxWidth === LOCAL_IMAGE_MAX_WIDTH) (out.still ??= []).push(stillKey(img, d));
+      if (maxWidth === LOCAL_IMAGE_MAX_WIDTH) try { (out.still ??= []).push(stillKey(img, d)); } catch { (out.still ??= []).push(`${Date.now()}`); }
       out.images.push(`data:image/jpeg;base64,${img.toJPEG(72).toString("base64")}`);
       out.screens.push({ index, width, height, cursor: d.id === cursor.id });
       out.displays.push({ index, id: d.id, bounds: plan?.bounds ?? d.bounds });

@@ -133,3 +133,15 @@ it("compares the pictures outside the taskbar when their digests were made", () 
   expect(sameCapture(shot("same", ["a"]), shot("same"))).toBe(false);
   expect(sameCapture(shot("a"), shot("b"))).toBe(false);
 });
+
+it("sends the pixels that were already read when only the taskbar changed", () => {
+  const preview: SpokenPicture = { abort: new AbortController(), shot: { ...copy(), images: ["clock 10:00"], still: ["a"] } };
+  const fresh = { ...copy(), images: ["clock 10:01"], still: ["a"] };
+  settlePicture(preview, fresh);
+  expect(fresh.images).toEqual(["clock 10:00"]);
+  expect(preview.abort.signal.aborted).toBe(false);
+  const changed = { ...copy(), images: ["other"], still: ["b"] };
+  const second: SpokenPicture = { abort: new AbortController(), shot: { ...copy(), images: ["clock 10:00"], still: ["a"] } };
+  settlePicture(second, changed);
+  expect(changed.images).toEqual(["other"]);
+});

@@ -25,6 +25,8 @@ const fakeImage = (w: number, h: number): Record<string, unknown> => ({
   getSize: () => ({ width: w, height: h }),
   resize: ({ width }: { width: number }) => fakeImage(width, Math.round((h * width) / w)),
   toJPEG: (q: number) => Buffer.from(`jpeg${w}x${h}q${q}`),
+  crop: () => fakeImage(w, h),
+  toBitmap: () => Buffer.from("pixels"),
   isEmpty: () => false,
 });
 class FakeContents {
@@ -207,7 +209,7 @@ describe("FILOW_OKF_QA_SCREEN: OK Filow's synthetic screen", () => {
       ]);
       expect(shot).toEqual({ images: ["data:image/jpeg;base64," + Buffer.from("jpeg512x288q72").toString("base64")],
         screens: [{ index: 1, width: 512, height: 288, cursor: true }],
-        displays: [{ index: 1, id: display.id, bounds: display.bounds }], selected: "", marked: [], elements: [] });
+        displays: [{ index: 1, id: display.id, bounds: display.bounds }], selected: "", marked: [], elements: [], still: [expect.stringMatching(/^[0-9a-f]{64}$/)] });
       snapshot.mockResolvedValueOnce([{displayId:2}]);
       const elsewhere = await ipcHandle.get("okfilow:capture")!(evt, { images:true });
       expect(elsewhere).toEqual({ ...(shot as Shot), inkOffScreen:true });

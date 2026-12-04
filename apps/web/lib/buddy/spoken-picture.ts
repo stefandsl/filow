@@ -41,9 +41,11 @@ export function createSpokenPictures() {
   return pictures;
 }
 
-/** The comparison at release: the early picture is dropped here, and its read goes on only when nothing changed. */
+/** The comparison at release: the early picture is dropped here, and its read goes on only when nothing changed.
+ * The question then carries the early pixels, which are the ones already read. */
 export function settlePicture(preview: SpokenPicture, shot?: OkFilowCapture) {
   const same = !!preview.shot && !!shot && sameCapture(preview.shot, shot);
+  if (same) shot!.images = preview.shot!.images;
   delete preview.shot;
   if (!same) preview.abort.abort();
 }

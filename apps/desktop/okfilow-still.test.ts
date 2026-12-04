@@ -27,6 +27,11 @@ it.each([
   expect(stillKey(image([[...content]]), { bounds, workArea })).not.toBe(still);
 });
 
+it("takes an app docked to the side for content, not for a taskbar", () => {
+  const workArea = { x: -1520, y: 0, width: 1520, height: 1080 };
+  expect(stillKey(image([[40, 100]]), { bounds, workArea })).not.toBe(stillKey(image(), { bounds, workArea }));
+});
+
 it("sees the whole picture when no taskbar is shown", () => {
   for (const workArea of [bounds, undefined]) {
     for (const at of [[0, 0], [511, 287]] as [number, number][]) {
