@@ -180,7 +180,7 @@ it.each(["words", "cancel", "new press", "capture", "send"])("puts the model's p
   expect(run.order.filter(o => o === "normal")).toHaveLength(1);
 });
 
-it("keeps the model low until the words are there on a screen that moves, and leaves it alone when no picture is eligible", async () => {
+it("keeps the model low after release on a screen that moves, and leaves it alone when no picture is eligible", async () => {
   const run = polite({ second: { ...copy(), images: ["first", "other"] } });
   await vi.advanceTimersByTimeAsync(STILL_MS);
   await run.started;

@@ -1619,7 +1619,7 @@ export default function OkFilowPanel() {
     passedOn = true;
     void ask(question, { preview: early, speaking }).finally(() => {
       speaking?.restore?.();
-      if (pictures.current.current === early) cancelPreview();
+      if (early && pictures.current.current === early) cancelPreview();
     });
     } finally {
       if (!passedOn) speaking?.restore?.();
