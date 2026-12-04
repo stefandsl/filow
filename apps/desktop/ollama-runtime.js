@@ -11,12 +11,21 @@ function runtimeState(version, minimum = MIN_OLLAMA_VERSION) {
   }
   return version.includes("-") ? "old" : "ready";
 }
+/** The last version read from each address, and until when it counts: a computer busy with a model answers late, and that is not a stopped Ollama. */
+const seen = new Map();
+const SEEN_MS = 30 * 60_000;
 async function checkRuntime(base, headers = {}, signal, minimum = MIN_OLLAMA_VERSION) {
   try {
     const response = await fetch(`${base}/api/version`, { headers, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(3000)]) : AbortSignal.timeout(3000) });
     if (!response.ok) return { state: "unreachable", version: "", minimum };
     const { version } = await response.json();
+    if (typeof version === "string") seen.set(base, { version, until: Date.now() + SEEN_MS });
     return { state: runtimeState(version, minimum), version: typeof version === "string" ? version : "", minimum };
-  } catch { return { state: "unreachable", version: "", minimum }; }
+  } catch (error) {
+    const last = seen.get(base);
+    if (error?.name === "TimeoutError" && !signal?.aborted && last && last.until > Date.now()) return { state: runtimeState(last.version, minimum), version: last.version, minimum };
+    if (error?.name !== "TimeoutError" && !signal?.aborted) seen.delete(base);
+    return { state: "unreachable", version: "", minimum };
+  }
 }
 module.exports = { MIN_OLLAMA_VERSION, runtimeState, checkRuntime };

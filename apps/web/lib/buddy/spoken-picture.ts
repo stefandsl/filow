@@ -1,12 +1,13 @@
 import type { OkFilowCapture } from "./bridge";
 import { requestLanguage } from "./lang";
 
-export type SpokenPicture = { abort: AbortController; shot?: OkFilowCapture; /** Puts the model's priority back, once. */ restore?: () => void; restored?: Promise<unknown> };
+export type SpokenPicture = { abort: AbortController; shot?: OkFilowCapture; /** Puts the model's priority back, once. */ restore?: () => void };
 
 /** A caret is shown for about 530 ms and hidden for as long: two captures this far apart see it change. */
 export const STILL_MS = 550;
 const KEEP_MS = 60_000;
-const NORMAL_MS = 50;
+/** After a question is sent, the checks before its answer still come first for this long. */
+export const SENT_MS = 1000;
 
 /** Only the hold of the question key: the shortcut toggle and the buttons send no key purpose. */
 export const questionHold = (press?: { purpose?: string }) => press?.purpose === "talk";
@@ -24,7 +25,7 @@ export function sameCapture(a: OkFilowCapture, b: OkFilowCapture) {
 export function createSpokenPictures() {
   const pictures = {
     current: null as SpokenPicture | null,
-    /** The last held question, whose priority stays low until its screen is captured. */
+    /** The last held question, whose priority stays low until it is sent. */
     speaking: null as SpokenPicture | null,
     cancel() {
       pictures.speaking?.restore?.();
@@ -43,16 +44,8 @@ export function createSpokenPictures() {
       pictures.current?.abort.abort();
       pictures.current = null;
     },
-    /** Before an answer is asked for: the priority that was just put back is waited for, for a moment only. */
-    async normal() {
-      const restored = pictures.speaking?.restored;
-      if (!restored) return;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      await Promise.race([restored, new Promise<void>(resolve => { timer = setTimeout(resolve, NORMAL_MS); })]);
-      clearTimeout(timer);
-    },
     /** A question starts. One that was not spoken with this picture (typed, phone, wake) cancels it; one of this
-     * recording (`speaking`) keeps the priority low until its screen is captured, also without a picture. */
+     * recording (`speaking`) keeps the priority low until it is sent, also without a picture. */
     asked(early?: SpokenPicture | null, speaking?: SpokenPicture | null) {
       if (early) return;
       if (!speaking) return pictures.cancel();
@@ -97,11 +90,11 @@ export async function startSpokenPicture(preview: SpokenPicture, maySee: () => b
   };
   try {
     if (!active() || !await eligible() || !active()) return;
-    // Down before the read, so that the model leaves the processor to the recognizer and to the capture at release; up again once that is taken.
+    // Down before the read, so that the model leaves the processor to the recognizer and to the capture at release; up again once the question is sent.
     const quiet = Promise.resolve(priority(true)).catch(() => 0);
     preview.restore = () => {
       delete preview.restore;
-      preview.restored = Promise.resolve(priority(false)).catch(() => 0);
+      void Promise.resolve(priority(false)).catch(() => 0);
     };
     const expiry = setTimeout(() => { preview.restore?.(); if (preview.shot) preview.abort.abort(); }, KEEP_MS);
     signal.addEventListener("abort", () => { if (!preview.restore) clearTimeout(expiry); delete preview.shot; }, { once: true });

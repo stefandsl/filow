@@ -50,17 +50,17 @@ describe("the panel and the eye", () => {
     expect(panel).toContain("const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;");
     expect(panel.match(/b\.capture\(/g)).toHaveLength(2);
     expect(panel).toContain("}, low => b.modelPriority?.(low));");
-    // Low until the picture at release is taken, back before the answer is asked for.
+    // Low until the question has left for the model.
     // not when the words are there: the model would be back while the picture of the screen is still taken
     expect(panel).not.toMatch(/await waitForTranscript\([\s\S]{0,300}?restore\?\.\(\);\s*\/\/ A new recording/);
-    expect(panel).toMatch(/await b\.capture\(\{ images: seeing, questionWindow[^\n]*\n\s*const early = opts\.preview;\s*opts\.speaking\?\.restore\?\.\(\);/);
     // nothing that can wait for the user keeps it low
     expect(panel).toMatch(/if \(job\) opts\.speaking\?\.restore\?\.\(\);[^\n]*\n\s*if \(job && "needsConsent" in job\)/);
     expect(panel).toMatch(/opts\.speaking\?\.restore\?\.\(\);[^\n]*\n\s*setHeard\(question\);[\s\S]{0,160}screenRoute\.needed/);
     // a question hands its priority on to the answer, whose every end puts it back; every other way out does it here
     expect(panel).toMatch(/passedOn = true;\s*void ask\(question, \{ preview: early, speaking \}\)\.finally\(\(\) => \{\s*speaking\?\.restore\?\.\(\);/);
     expect(panel).toMatch(/finally \{\s*if \(!passedOn\) speaking\?\.restore\?\.\(\);/);
-    expect(panel).toMatch(/const send = async \([^)]*\(\) => void\) => \{\s*await pictures\.current\.normal\(\);/);
+    expect(panel).toMatch(/setTimeout\(\(\) => opts\.speaking\?\.restore\?\.\(\), SENT_MS\);\s*\/\/ The eye was closed after/);
+    expect(panel).not.toMatch(/const early = opts\.preview;\s*opts\.speaking/);
     expect(panel).toContain('const previewAllowed = status?.enabled === true && status.seeScreen !== "off"');
     expect(panel).toContain("if (!early || !mayRead()) idleRead.current.cancel();");
     // The conversation is read once the answer, its grounding and its learning are over, on this PC only.

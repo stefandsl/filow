@@ -192,7 +192,7 @@ export type OkFilowBridge = {
   /** `images: false` ("Look at my screen" is off): no picture of the screen is taken; `images` comes back empty. */
   beginQuestion(): Promise<{ previous: number; started: number }>;
   capture(opts?: { preview?: boolean; images?: boolean; questionWindow?: { previous: number; started: number } }): Promise<OkFilowCapture>;
-  /** The local model's programs below normal priority until the question's screen is captured, or back (Windows; apps/desktop/okfilow-uia.js). */
+  /** The local model's programs below normal priority until the question is sent, or back (Windows; apps/desktop/okfilow-uia.js). */
   modelPriority?(low: boolean): Promise<number>;
   setMode(mode: OkFilowMode, extra?: Record<string, unknown>): Promise<void>;
   level(v: number): void;

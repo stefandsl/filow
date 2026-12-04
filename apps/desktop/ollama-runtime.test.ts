@@ -1,5 +1,5 @@
 import os from "node:os";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { createServer, type Server } from "node:http";
 import { checkRuntime, runtimeState } from "./ollama-runtime";
 import { askOllama } from "../web/lib/buddy/providers";
@@ -23,6 +23,25 @@ it.each([["0.8.9", "old"], ["0.9.0", "ready"], ["0.40.0", "ready"], ["1.0.0", "r
 });
 it("reports an unreachable runtime within the deadline", async () => {
   expect((await checkRuntime("http://127.0.0.1:4993")).state).toBe("unreachable");
+});
+it("a busy runtime that was ready stays ready; one that was never seen, is refused, or was stopped does not", async () => {
+  let hang = false;
+  const server = createServer((_req, res) => { res.setHeader("Connection", "close"); if (!hang) res.end(JSON.stringify({ version: "0.40.0" })); });
+  servers.push(server); await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => { const c = new AbortController(); setTimeout(() => c.abort(new DOMException("timed out", "TimeoutError")), 80); return c.signal; });
+  try {
+    hang = true;
+    expect((await checkRuntime(base)).state).toBe("unreachable"); // never seen
+    hang = false;
+    expect((await checkRuntime(base)).state).toBe("ready");
+    hang = true;
+    expect(await checkRuntime(base)).toMatchObject({ state: "ready", version: "0.40.0" });
+    expect((await checkRuntime(base, {}, undefined, "0.41.0")).state).toBe("old"); // the floor is still checked
+    expect((await checkRuntime(base, {}, AbortSignal.abort())).state).toBe("unreachable"); // the user stopped
+    server.closeAllConnections(); await new Promise<void>(r => server.close(() => r()));
+    expect((await checkRuntime(base)).state).toBe("unreachable"); // refused: stopped, not busy
+  } finally { timeout.mockRestore(); servers.splice(servers.indexOf(server), 1); if (server.listening) { server.closeAllConnections(); server.close(); } }
 });
 it.each(LANGS)("blocks an old runtime before chat with the fix in %s", async language => {
   const { base, calls } = await fake("0.8.9");

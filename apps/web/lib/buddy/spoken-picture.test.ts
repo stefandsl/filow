@@ -243,16 +243,3 @@ it("a release before the screen is known to be still leaves the model low for th
   expect(run.order).toEqual(["low", "normal"]);
 });
 
-it.each([["at once", 0], ["never", 50]])("an answer waits for the priority %s: %i ms at most", async (how, ms) => {
-  const pictures = createSpokenPictures();
-  let sent = -1;
-  await pictures.normal(); // nothing was lowered
-  pictures.begin("talk", true);
-  pictures.speaking!.restored = how === "never" ? new Promise(() => {}) : Promise.resolve();
-  const started = Date.now();
-  void pictures.normal().then(() => { sent = Date.now() - started; });
-  await vi.advanceTimersByTimeAsync(Number(ms) ? 49 : 0);
-  expect(sent).toBe(ms ? -1 : 0);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(sent).toBe(ms);
-});

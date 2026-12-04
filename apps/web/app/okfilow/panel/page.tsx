@@ -1,5 +1,5 @@
 "use client";
-import { createSpokenPictures, pictureLanguage, questionHold, settlePicture, startSpokenPicture, type SpokenPicture } from "@/lib/buddy/spoken-picture";
+import { createSpokenPictures, pictureLanguage, questionHold, SENT_MS, settlePicture, startSpokenPicture, type SpokenPicture } from "@/lib/buddy/spoken-picture";
 import { createIdleRead } from "@/lib/buddy/idle-read";
 import { panelInkStatus, panelMarkWindow } from "./ink";
 import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mic-meter";
@@ -788,7 +788,6 @@ export default function OkFilowPanel() {
       // With "Look at my screen" off no picture of the screen is even taken.
       const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;
       const early = opts.preview;
-      opts.speaking?.restore?.();
       if (early) settlePicture(early, seeing ? shot : undefined);
       markTime(tm, "captured");
       if (run.current !== id) return sendTimings(tm, "superseded", b);
@@ -924,11 +923,12 @@ export default function OkFilowPanel() {
         return result;
       };
       const send = async (consent: Record<string, string>, quiet?: () => void) => {
-        await pictures.current.normal();
         // X-Filow-Run: the speed baseline's server marks of this answer (lib/buddy/timing.ts); a number, nothing else.
         // The saved preferences' own yes travels in its own header (the server checks both).
         const memoryHeader: Record<string, string> = remembered.length && to ? { [MEMORY_CONSENT_HEADER]: consentKey("memory", to) } : {};
         const headers = { "Content-Type": "application/json", ...(await engineHeaders()), ...consent, ...memoryHeader, "X-Filow-Run": String(id) };
+        // The small checks before the answer get the processor first; the answer itself is never kept waiting.
+        setTimeout(() => opts.speaking?.restore?.(), SENT_MS);
         // The eye was closed after the screenshot was taken (while the notice was open, say): the
         // picture is dropped here, at the last moment before anything is sent, and the question goes
         // with the words only. Nothing of the screen leaves.
