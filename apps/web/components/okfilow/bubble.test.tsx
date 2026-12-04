@@ -280,7 +280,7 @@ describe("while the microphone is still opening", () => {
     // (it used to stay open until the recognizer was ready, 2 s or more on the first use, and what was said after the keys went up was heard)
     expect(stop).toMatch(/else micOpening\.current\?\.cancel\(\);\s*(\/\/[^\n]*\n\s*)*stopAudio\(\);\s*return;\s*\}/);
     // the stop that waited for the recognizer still runs, with the microphone already closed
-    expect(stop).toMatch(/if \(!audio\.current && !deferred\) return;/);
+    expect(stop).toMatch(/if \(!audio\.current && !deferred\) \{\s*if \(!stopping\.current\) speaking\?\.restore\?\.\(\);\s*return;\s*\}/);
     expect(start).toMatch(/const failed = await loading;\s*if \(failed\) throw failed;\s*starting\.current = false;\s*if \(pendingStop\.current !== null\) \{\s*const send = pendingStop\.current;\s*pendingStop\.current = null;\s*void stopRef\.current\(send, true\);/);
     // sound that came before the recognizer was ready is handed over when it is
     expect(start).toMatch(/recognizerReady = true;\s*for \(const s of queued\) b\.stt\.feed\(s\);/);
