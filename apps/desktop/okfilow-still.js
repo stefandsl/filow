@@ -21,4 +21,14 @@ function stillKey(img, { bounds, workArea }) {
   return createHash("sha256").update(kept.toBitmap()).digest("hex");
 }
 
-module.exports = { stillKey };
+/**
+ * A picture with nothing on it (BGRA, alpha left out). While the panel hides itself from screenshots,
+ * Windows can return the whole screen black; a model that reads it answers about a black screen.
+ */
+function isBlack(img) {
+  const px = img.toBitmap();
+  for (let i = 0; i < px.length; i += 4) if (px[i] > 8 || px[i + 1] > 8 || px[i + 2] > 8) return false;
+  return px.length > 0;
+}
+
+module.exports = { stillKey, isBlack };

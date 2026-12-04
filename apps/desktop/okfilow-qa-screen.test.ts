@@ -216,6 +216,28 @@ describe("FILOW_OKF_QA_SCREEN: OK Filow's synthetic screen", () => {
     } finally { loader._load = load; sources.mockRestore(); vi.unstubAllEnvs(); event = initialize(); }
   });
 
+  it("drops a black early picture without failing, and keeps a black picture taken for the question", async () => {
+    const load = loader._load;
+    loader._load = function (request, ...rest) {
+      if (request === "./ink/controller") return { createInk: () => ({ snapshot: async () => [],
+        withoutLayer: (capture: () => unknown) => capture(), active: () => false, menu: () => [] }) };
+      return load.call(this, request, ...rest);
+    };
+    vi.stubEnv("FILOW_OKF_QA_SCREEN", "");
+    const black = { ...fakeImage(1920, 1080), resize: () => ({ ...fakeImage(512, 288), toBitmap: () => Buffer.alloc(512 * 288 * 4) }) };
+    const sources = vi.spyOn(fakeElectron.desktopCapturer, "getSources").mockResolvedValue([{ display_id: "1", thumbnail: black }] as never[]);
+    try {
+      const evt = initialize();
+      const capture = ipcHandle.get("okfilow:capture")!;
+      const before = lines.length;
+      const early = await capture(evt, { images: true, preview: true }) as Shot;
+      expect(early.images).toEqual([]);
+      expect(lines.slice(before).filter((l) => /early picture black/.test(l))).toHaveLength(1);
+      const shot = await capture(evt, { images: true }) as Shot;
+      expect(shot.images).toHaveLength(1);
+    } finally { loader._load = load; sources.mockRestore(); vi.unstubAllEnvs(); event = initialize(); }
+  });
+
   it("does not enlarge small captures or rescale normalized target rectangles", () => {
     const reader = created.createQaScreen(screenDir, { nativeImage: { createFromPath: () => fakeImage(320, 180) } });
     const shot = reader.capture(true, 512);

@@ -30,7 +30,7 @@ const { overlayRects, inkPlacement } = require("./okfilow-rects");
 const { modelBounds } = require("./okfilow-model-place");
 const { answerRoot, defaultAnswerDir, writeAnswer, deleteAnswers } = require("./okfilow-answers");
 const { createElementReader, scanForShot, windowHandle } = require("./okfilow-uia");
-const { stillKey } = require("./okfilow-still");
+const { stillKey, isBlack } = require("./okfilow-still");
 const { trustedUiSender } = require("./ui-preferences");
 const { createPhoneInbox } = require("./okfilow-phone");
 // Measured runs (qa-headless.js): nothing of OK Filow appears on screen with FILOW_QA_HEADLESS=1.
@@ -1655,6 +1655,8 @@ function createOkFilow(deps) {
         }
         logLine(`okfilow: question marks present=true count=${plan.count} crop=${Boolean(plan.crop)}`);
       } else if (size.width > maxWidth) img = img.resize({ width: maxWidth, quality: "good" });
+      // A black early picture is not read: the question then uses the picture taken when it is asked.
+      if (preview && isBlack(img)) { logLine("okfilow: early picture black, not read"); return; }
       const { width, height } = img.getSize();
       const index = out.images.length + 1;
       pictured[at] = index;
@@ -1671,7 +1673,7 @@ function createOkFilow(deps) {
       }
     });
     if (!preview) strokes = [];
-    if (wantImages && !out.images.length) throw new Error(menuText("okfNoCapture"));
+    if (wantImages && !out.images.length && !preview) throw new Error(menuText("okfNoCapture"));
     out.elements = await named(pictured, crops);
     return out;
   }

@@ -52,7 +52,7 @@ describe("stopping an answer (desktop shell)", () => {
     expect(capture).toContain("const pendingInk = wantImages ? ink.snapshot(opts.questionWindow ?? beginQuestion()) : [];");
     expect(capture).toContain("await protectedSources(");
     expect(main).toMatch(/await screenSources\(want, async \(\) => \{[\s\S]*?desktopCapturer\.getSources[\s\S]*?ink\.withoutLayer\(\(\) => budget === undefined \? read\(\) : bounded\(read\(\), budget\)/);
-    expect(main).toContain('if (wantImages && !out.images.length) throw');
+    expect(main).toContain('if (wantImages && !out.images.length && !preview) throw');
     const preload = source("okfilow-preload.js");
     expect(preload).toContain('onStop: on("okfilow:stop")');
     expect(preload).toContain('ipcRenderer.send("okfilow:stopAnswer", source)');

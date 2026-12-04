@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { createRequire } from "node:module";
-const { stillKey } = createRequire(import.meta.url)("./okfilow-still.js");
+const { stillKey, isBlack } = createRequire(import.meta.url)("./okfilow-still.js");
 
 const W = 512, H = 288;
 function image(paint: [number, number][] = []) {
@@ -38,4 +38,13 @@ it("sees the whole picture when no taskbar is shown", () => {
       expect(stillKey(image([at]), { bounds, workArea })).not.toBe(stillKey(image(), { bounds, workArea }));
     }
   }
+});
+
+it("calls a picture black only when every pixel is black, whatever the alpha", () => {
+  const n = 512 * 288;
+  const bgra = (paint?: number, value = 9) => { const px = Buffer.alloc(n * 4); for (let i = 3; i < px.length; i += 4) px[i] = 255; if (paint !== undefined) px[paint] = value; return { toBitmap: () => px }; };
+  expect(isBlack(bgra())).toBe(true);
+  expect(isBlack(bgra(0, 8))).toBe(true); // capture noise
+  for (const at of [0, 1, 2, (n - 1) * 4 + 2]) expect(isBlack(bgra(at))).toBe(false);
+  expect(isBlack({ toBitmap: () => Buffer.alloc(0) })).toBe(false);
 });
