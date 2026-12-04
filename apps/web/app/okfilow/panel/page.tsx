@@ -786,6 +786,7 @@ export default function OkFilowPanel() {
       // With "Look at my screen" off no picture of the screen is even taken.
       const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;
       const early = opts.preview;
+      early?.restore?.();
       if (early) settlePicture(early, seeing ? shot : undefined);
       markTime(tm, "captured");
       if (run.current !== id) return sendTimings(tm, "superseded", b);
@@ -1511,6 +1512,8 @@ export default function OkFilowPanel() {
      * stop's words are in the app another recording may be stopping, and its flag is not ours to clear.
      */
     let handedOver = false;
+    /** The answer puts the model's priority back, once its picture of the screen is taken. */
+    let asking = false;
     const startQueued = () => {
       if (handedOver) return;
       handedOver = true;
@@ -1535,8 +1538,6 @@ export default function OkFilowPanel() {
     if (why !== "dictate" && pendingMarks.current) pendingMarks.current.sttStop = Date.now();
     // The worker flushes before acknowledging stop. Allow one turn for final-result IPC.
     await waitForTranscript(() => Boolean(joinTranscript(committed.current, partial.current)), why === "dictate", () => Boolean(queuedStart.current));
-    // The recognizer is done: the model gets its priority back before the answer is asked for.
-    speaking?.restore?.();
     // A new recording started meanwhile (a press during hands-free): leave its state alone.
     if (session.current !== sid) return;
     const question = joinTranscript(committed.current, partial.current);
@@ -1613,9 +1614,13 @@ export default function OkFilowPanel() {
     }
     if (pendingMarks.current) pendingMarks.current.heard = Date.now();
     const early = pictures.current.current;
-    void ask(question, { preview: early }).finally(() => { if (pictures.current.current === early) cancelPreview(); });
+    asking = early !== null && early === speaking;
+    void ask(question, { preview: early }).finally(() => {
+      early?.restore?.();
+      if (pictures.current.current === early) cancelPreview();
+    });
     } finally {
-      speaking?.restore?.();
+      if (!asking) speaking?.restore?.();
       startQueued();
     }
   }, [ask, cancelPreview, dictT, setMode, stopAudio, t]);

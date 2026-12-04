@@ -24,7 +24,7 @@ export function sameCapture(a: OkFilowCapture, b: OkFilowCapture) {
 export function createSpokenPictures() {
   const pictures = {
     current: null as SpokenPicture | null,
-    /** The last held question, whose priority stays low until its words are there. */
+    /** The last held question, whose priority stays low until its screen is captured. */
     speaking: null as SpokenPicture | null,
     cancel() {
       pictures.speaking?.restore?.();
@@ -91,7 +91,7 @@ export async function startSpokenPicture(preview: SpokenPicture, maySee: () => b
   };
   try {
     if (!active() || !await eligible() || !active()) return;
-    // Down before the read, so that the model leaves the processor to the recognizer; up again once the words are there.
+    // Down before the read, so that the model leaves the processor to the recognizer and to the capture at release; up again once that is taken.
     const quiet = Promise.resolve(priority(true)).catch(() => 0);
     preview.restore = () => {
       delete preview.restore;
