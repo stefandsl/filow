@@ -18,7 +18,7 @@ export type ServerTiming = {
 
 const RUN = /^\d{1,9}g?$/;
 
-export type LocalReadKind = "load" | "prefix" | "learn" | "structured" | "target" | "answer" | "whiteboard";
+export type LocalReadKind = "picture" | "load" | "prefix" | "learn" | "structured" | "target" | "answer" | "whiteboard";
 
 /** Include untimed helper calls so a later prefix miss can be traced across requests. */
 export function logLocalDispatch(kind: LocalReadKind, options: { num_ctx?: number; num_batch?: number },

@@ -198,8 +198,13 @@ describe("FILOW_OKF_QA_SCREEN: OK Filow's synthetic screen", () => {
       .mockResolvedValue([{ display_id: "1", thumbnail: fakeImage(1920,1080) }] as never[]);
     try {
       const evt = initialize();
-      const shot = await ipcHandle.get("okfilow:capture")!(evt, { images: true });
-      expect(snapshot).toHaveBeenCalledOnce();
+      const capture = ipcHandle.get("okfilow:capture")!;
+      const preview = await capture(evt, { images: true, preview: true });
+      const shot = await capture(evt, { images: true });
+      expect(preview).toEqual(shot);
+      expect(snapshot.mock.calls).toEqual([
+        [expect.objectContaining({ previous: 0 })], [expect.objectContaining({ previous: 0 })],
+      ]);
       expect(shot).toEqual({ images: ["data:image/jpeg;base64," + Buffer.from("jpeg512x288q72").toString("base64")],
         screens: [{ index: 1, width: 512, height: 288, cursor: true }],
         displays: [{ index: 1, id: display.id, bounds: display.bounds }], selected: "", marked: [], elements: [] });

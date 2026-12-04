@@ -2,7 +2,8 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { NextResponse } from "next/server";
 import { isPhoneQuestionForModel } from "@filow/core";
 import { requireEngine } from "@/lib/engineAuth";
-import { dataUrlBytes, MAX_IMAGE_BYTES } from "@/lib/vision/openrouter";
+import { cancelPictureRead } from "@/lib/buddy/picture-state";
+import { askImages } from "@/lib/buddy/ask-images";
 import { askRecipient, CONSENT_HEADER, consentDenied, MEMORY_CONSENT_HEADER, memoryAllowed, serverRecipient } from "@/lib/buddy/outbound";
 import { sanitizeMemory } from "@/lib/buddy/memory";
 import { DRAW_MAX_TOKENS, drawTaskOf } from "@/lib/buddy/drawModels";
@@ -76,6 +77,7 @@ async function answer(req: Request, timing: ReturnType<typeof createServerTiming
   const plainQuestion = question.split(/\n\((?:Text I have selected:|While asking I marked this with a highlighter,)/, 1)[0];
   const known = buddyLang(body.requestLanguage) ?? requestLanguage(plainQuestion, uiLang) ?? buddyLang(body.language);
   if (photo) {
+    cancelPictureRead();
     const photoLang = known ?? "en";
     const said = process.env.FILOW_OFFLINE === "1" ? okfText(photoLang)("photoOffline") : photoAnswer(photo, okfText(photoLang)("photoHere"));
     return new Response(said, {
@@ -84,14 +86,9 @@ async function answer(req: Request, timing: ReturnType<typeof createServerTiming
   }
   // "Look at my screen" in the panel: false = the user's words only, and no screenshot is read or
   // forwarded even if one was sent; true or absent = one screenshot per screen, as before.
-  const sees = typeof body.sees === "boolean" ? body.sees : undefined;
-  const images = sees === false ? [] : Array.isArray(body.images) ? body.images.slice(0, 4) : [];
-  const screens = Array.isArray(body.screens) ? body.screens.slice(0, sees === false ? 4 : images.length) : [];
-  if (sees !== false && (!images.length || screens.length !== images.length)) return NextResponse.json({ error: "one screenshot per screen is required" }, { status: 400 });
-  for (const image of images) {
-    if (typeof image !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(image)) return NextResponse.json({ error: "images must be JPEG, PNG or WebP data URLs" }, { status: 400 });
-    if (dataUrlBytes(image) > MAX_IMAGE_BYTES) return NextResponse.json({ error: "image too large" }, { status: 413 });
-  }
+  const checked = askImages(body);
+  if (checked instanceof Response) return checked;
+  const { sees, images, screens } = checked;
   const provider = resolveBuddyProvider(body.provider);
   // Resume after Stop: the conversation ends with the part of the answer the user saw (lib/buddy/prompt.ts).
   const carryOn = resumeQuestion(body.history, body.resume);
@@ -101,6 +98,7 @@ async function answer(req: Request, timing: ReturnType<typeof createServerTiming
   // Online, a drawing goes to its own model (lib/buddy/drawModels.ts); the yes must be for that model's maker.
   const drawModel = provider === "cloud" && drawing ? drawCloudModel(drawTaskOf(drawing)) : undefined;
   const cloudRecipient = () => (drawModel ? askRecipient(drawModel) : buddyCloudRecipient());
+  if (provider !== "local" || !images.length || hasInk || quoted || drawing) cancelPictureRead();
   if (provider === "cloud") {
     const refused = consentDenied(req, "ask", cloudRecipient());
     if (refused) return refused;

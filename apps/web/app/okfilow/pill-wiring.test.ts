@@ -28,7 +28,7 @@ describe("the panel and the eye", () => {
 
   it("a screenshot taken before the eye was closed is dropped at the moment of sending: no picture, and the request says so", () => {
     expect(panel).toContain("const withScreen = stillSees(seeing, statusRef.current?.seeScreen);");
-    expect(panel).toContain("images: withScreen ? images : [],");
+    expect(panel).toContain("images: withScreen ? answerImages : [],");
     expect(panel).toContain("sees: withScreen ? askSees(statusRef.current?.seeScreen) : false,");
     // decided after the headers were fetched: nothing is awaited between the decision and the request
     expect(panel).toMatch(/const withScreen = stillSees\(seeing, statusRef\.current\?\.seeScreen\);\n\s*if \(seeing && !withScreen\) \{ setAsksSee\(false\); setInkStatus\(null\); anchor = undefined; \}\n(\s*(markTime|if \(tm\.marks\.fetchStart)[^\n]*\n)*\s*const res = await fetch\("\/api\/buddy\/ask", \{/);
@@ -48,7 +48,14 @@ describe("the panel and the eye", () => {
 
   it("a capture is asked for with the eye as it is when the question, or its continuation, starts", () => {
     expect(panel).toContain("const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;");
-    expect(panel.match(/b\.capture\(/g)).toHaveLength(1);
+    expect(panel.match(/b\.capture\(/g)).toHaveLength(2);
+    expect(panel).toContain('seesScreen(s.seeScreen, "local", localScreenRef.current)');
+    expect(panel).toContain('askRoute(s) === "local"');
+    expect(panel.indexOf("void startSpokenPicture")).toBeGreaterThan(panel.indexOf("const opening = openMicrophone"));
+    expect(panel).toContain("void startSpokenPicture(early, mayRead,");
+    expect(panel).toContain("() => b.capture({ images: true, preview: true })");
+    expect(panel).toContain("if (!send || !preview.current?.shot) cancelPreview();");
+    expect(panel).toMatch(/if \(!question\) \{\s*cancelPreview\(\)/);
     expect(panel).toContain("const seeing = !answerWithoutScreen && plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);");
   });
 });

@@ -1,4 +1,6 @@
 "use client";
+import { startSpokenPicture, type SpokenPicture } from "@/lib/buddy/spoken-picture";
+import { sameCapture } from "@/lib/buddy/picture-compare";
 import { panelInkStatus, panelMarkWindow } from "./ink";
 import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mic-meter";
 // OK Filow panel: settings + the "brain" (hold-to-talk -> speech-to-text on this PC ->
@@ -217,6 +219,16 @@ export default function OkFilowPanel() {
     void result.then(mode => { if (!mode && screenLookup.current?.result === result) screenLookup.current = null; });
     return result;
   }, []);
+  const preview = useRef<SpokenPicture | null>(null);
+  const cancelPreview = useCallback(() => {
+    preview.current?.abort.abort();
+    preview.current = null;
+  }, []);
+  const previewAllowed = status?.seeScreen !== "off" && askRoute(status) === "local";
+  useEffect(() => {
+    if (!previewAllowed) cancelPreview();
+    return cancelPreview;
+  }, [previewAllowed, cancelPreview]);
   const lastMarkWindow = useRef<ReturnType<OkFilowBridge["beginQuestion"]> | undefined>(undefined);
   const [inkStatus, setInkStatus] = useState<"usingMark" | "markOffScreen" | null>(null);
   const [asksSee, setAsksSee] = useState(true);
@@ -589,7 +601,7 @@ export default function OkFilowPanel() {
    * is the conversation's last answer (Resume after Stop, lib/buddy/turn.ts resumePlan); `said`: the
    * start of it the user already heard, which the voice does not say again.
    */
-  const ask = useCallback(async (question: string, opts: { typed?: boolean; retry?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string } } = {}) => {
+  const ask = useCallback(async (question: string, opts: { preview?: SpokenPicture | null; typed?: boolean; retry?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string } } = {}) => {
     if (lessonTurn.current) return;
     setRecovery(null);
     const b = okFilowBridge();
@@ -599,6 +611,7 @@ export default function OkFilowPanel() {
     const source: AskSource = opts.phone ? "phone" : "presenter";
     const plan = askPlan(source, { typed: opts.typed, typedVoice: statusRef.current?.typedVoice });
     if (opts.phone && (modeRef.current !== "idle" || opts.resume)) return;
+    if (!opts.preview) cancelPreview();
     const questionWindow = panelMarkWindow(plan.capture, Boolean(opts.resume || opts.retry), lastMarkWindow, b.beginQuestion);
     setInkStatus(null);
     // The presenter asks something: a phone's question still waiting for their yes is dropped, never asked after.
@@ -764,6 +777,8 @@ export default function OkFilowPanel() {
     try {
       // With "Look at my screen" off no picture of the screen is even taken.
       const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;
+      const early = opts.preview;
+      if (early && (!seeing || !early.shot || !await sameCapture(early.shot, shot).catch(() => false))) early.abort.abort();
       markTime(tm, "captured");
       if (run.current !== id) return sendTimings(tm, "superseded", b);
       setInkStatus(panelInkStatus(shot));
@@ -905,6 +920,8 @@ export default function OkFilowPanel() {
         // The eye was closed after the screenshot was taken (while the notice was open, say): the
         // picture is dropped here, at the last moment before anything is sent, and the question goes
         // with the words only. Nothing of the screen leaves.
+        const answerImages = route === "local" && !viaServer && early?.shot && !early.abort.signal.aborted
+          ? early.shot.images : images;
         const withScreen = stillSees(seeing, statusRef.current?.seeScreen);
         if (seeing && !withScreen) { setAsksSee(false); setInkStatus(null); anchor = undefined; }
         markTime(tm, "fetchStart");
@@ -915,7 +932,7 @@ export default function OkFilowPanel() {
           headers,
           // sees: false when this question goes without the screen; else the user's own choice, or nothing so the setup decides
           // resume: the conversation ends with the part of the answer already shown, and the model carries on from it
-          body: JSON.stringify({ ...panelQuestion(source, question, markedNote, langRef.current), images: withScreen ? images : [], ...(withScreen && shot.userInk ? { userInk: true } : {}), screens: shot.screens, elements: withScreen ? shot.elements : undefined, history: plan.history ? presenterHistory(history.current) : [], provider: route, setup: getSetupPreference(), sees: withScreen ? askSees(statusRef.current?.seeScreen) : false, ...(resume ? { resume: true } : {}), ...(remembered.length ? { memory: remembered } : {}) }),
+          body: JSON.stringify({ ...panelQuestion(source, question, markedNote, langRef.current), images: withScreen ? answerImages : [], ...(withScreen && shot.userInk ? { userInk: true } : {}), screens: shot.screens, elements: withScreen ? shot.elements : undefined, history: plan.history ? presenterHistory(history.current) : [], provider: route, setup: getSetupPreference(), sees: withScreen ? askSees(statusRef.current?.seeScreen) : false, ...(resume ? { resume: true } : {}), ...(remembered.length ? { memory: remembered } : {}) }),
         });
         if (!res.ok || !res.body) {
           // Refused before anything was forwarded (no yes on record, Offline mode, FreeLLMAPI without a key): nothing went outside.
@@ -1152,7 +1169,7 @@ export default function OkFilowPanel() {
       abort.abort();
       if (handsFree.current) setTimeout(() => handsFree.current && listenAgain.current(), 1500);
     }
-  }, [endAnswer, engineHeaders, fail, groundAnswer, noteVisual, out, readLocalScreen, releaseMarks, sendMarks, setMode, speak, speaker, t]);
+  }, [cancelPreview, endAnswer, engineHeaders, fail, groundAnswer, noteVisual, out, readLocalScreen, releaseMarks, sendMarks, setMode, speak, speaker, t]);
 
   /**
    * Resume (the button, the key). A paused answer carries on exactly where it paused: the text that
@@ -1315,10 +1332,38 @@ export default function OkFilowPanel() {
         onNote: () => { noted = true; b.text(t("micOpening")); },
         onOpened: (ms, used) => b.micOpened?.({ ms, state: used ? "live" : "late", fallback }),
       });
+      cancelPreview();
+      const mayRead = () => {
+        const s = statusRef.current;
+        return s?.enabled === true && askRoute(s) === "local"
+          && seesScreen(s.seeScreen, "local", localScreenRef.current);
+      };
+      if (why !== "dictate" && !lessonTurn.current && mayRead()) {
+        const early: SpokenPicture = { abort: new AbortController() };
+        preview.current = early;
+        const signal = early.abort.signal;
+        const setup = getSetupPreference();
+        const sees = askSees(statusRef.current?.seeScreen);
+        const headers = engineHeadersRef.current();
+        void startSpokenPicture(early, mayRead, async () => {
+          const params = new URLSearchParams({ setup });
+          if (sees !== undefined) params.set("sees", String(sees));
+          const check = await fetch(`/api/buddy/picture?${params}`, { headers: await headers, signal, redirect: "error" });
+          return check.ok && (await check.json()).eligible === true;
+        }, () => b.capture({ images: true, preview: true }), async shot => {
+          const response = await fetch("/api/buddy/picture", {
+            method: "POST", signal, redirect: "error", headers: { ...await headers, "Content-Type": "application/json" },
+            body: JSON.stringify({ provider: "local", setup, sees, language: langRef.current, history: presenterHistory(history.current),
+              screens: shot.screens, images: shot.images, question: "This is the screen now." }),
+          });
+          if (!response.ok) throw new Error("picture unavailable");
+        });
+      }
       micOpening.current = opening;
       const got = await opening.done;
       micOpening.current = null;
       if (got.state === "abandoned") {
+        cancelPreview();
         // The keys went up, or the wait ended, with the microphone still not open: nothing was recorded,
         // and the user is told that (never to hold the keys longer). Escape just ends it.
         starting.current = false;
@@ -1399,6 +1444,7 @@ export default function OkFilowPanel() {
         void stopRef.current(send, true);
       }
     } catch (e) {
+      cancelPreview();
       starting.current = false;
       pendingStop.current = null;
       micOpening.current = null;
@@ -1414,7 +1460,7 @@ export default function OkFilowPanel() {
         fail(e instanceof Error ? e.message || e.name : String(e), true);
       }
     }
-  }, [dictT, endAnswer, fail, setMode, stopAudio, t]);
+  }, [cancelPreview, dictT, endAnswer, fail, setMode, stopAudio, t]);
   const startRef = useRef(startListening);
   startRef.current = startListening;
 
@@ -1425,6 +1471,7 @@ export default function OkFilowPanel() {
     // (before it could start) just drops it. `deferred`: this is the stop that was waiting for the
     // microphone to open, not that press's release, so the recording is stopped and the press starts after.
     if (queuedStart.current && !deferred) { queuedStart.current = null; return; }
+    if (!send || !preview.current?.shot) cancelPreview();
     if (starting.current) {
       pendingStop.current = send;
       // The microphone is still opening: a quick open is waited for (a short tap), a slow one is given
@@ -1531,6 +1578,7 @@ export default function OkFilowPanel() {
       return idle();
     }
     if (!question) {
+      cancelPreview();
       if (why === "handsfree" && handsFree.current) { setMode("idle"); return listenAgain.current(); }
       // The keys are down again (a press waits in queuedStart and starts in `finally`): this recording's
       // "I didn't catch that" is not said over the new one.
@@ -1541,15 +1589,17 @@ export default function OkFilowPanel() {
       return setMode("error", { error: line });
     }
     if (isBubbleCloseCommand(question) && await hadBubble.current) {
+      cancelPreview();
       b.closeBubbleByVoice?.();
       return setMode("idle");
     }
     if (pendingMarks.current) pendingMarks.current.heard = Date.now();
-    void ask(question);
+    const early = preview.current;
+    void ask(question, { preview: early }).finally(() => { if (preview.current === early) cancelPreview(); });
     } finally {
       startQueued();
     }
-  }, [ask, dictT, setMode, stopAudio, t]);
+  }, [ask, cancelPreview, dictT, setMode, stopAudio, t]);
   useEffect(() => {
     const b = okFilowBridge();
     if (!b?.onWake) return;

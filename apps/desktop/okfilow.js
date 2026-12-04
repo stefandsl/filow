@@ -1596,13 +1596,13 @@ function createOkFilow(deps) {
   }
   async function capture(opts = {}) {
     // The eye closed (the stored setting is "off"): no picture is taken, whoever asks and whatever they ask for.
+    const preview = opts.preview === true;
     const want = { images: opts.images, seeScreen: cfg().seeScreen };
     const wantImages = mayCapture(want);
     const maxWidth = cfg().provider === "local" ? LOCAL_IMAGE_MAX_WIDTH : IMAGE_MAX_WIDTH;
     // A measured run's synthetic screen: the real one is never read, and nothing is waited for.
     if (qaScreen) {
-      selection = Promise.resolve("");
-      strokes = [];
+      if (!preview) { selection = Promise.resolve(""); strokes = []; }
       return qaScreen.capture(wantImages, maxWidth);
     }
     const displays = screen.getAllDisplays();
@@ -1615,15 +1615,16 @@ function createOkFilow(deps) {
     const ordered = (cfg().allScreens ? [cursor, ...displays.filter((d) => d.id !== cursor.id)] : [cursor]).slice(0, 4);
     // The names on those screens, read while the picture is taken; no picture, no scan (okfilow-uia.js).
     // (OK Filow's own windows, kept out of the picture below, are left out of the names too; the main window is in both)
+    if (preview) opts.questionWindow = { previous: previousQuestion, started: Date.now() };
     const pendingInk = wantImages ? ink.snapshot(opts.questionWindow ?? beginQuestion()) : [];
-    const named = scanForShot(uia, ordered, { pictures: wantImages, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: allWindows().map(windowHandle).filter(Boolean) });
+    const named = preview ? () => [] : scanForShot(uia, ordered, { pictures: wantImages, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: allWindows().map(windowHandle).filter(Boolean) });
     // Starting native capture can block Electron from delivering a ready renderer reply.
     const inkStrokes = await pendingInk;
     const sources = await protectedSources({ width: Math.min(maxW, 2560), height: Math.min(maxH, 2560) }, wantImages);
     const markedDisplays = new Set(inkStrokes.map(s => s.displayId));
     const compositor = inkStrokes.length ? await import("./ink/picture.mjs") : null;
-    const selected = await Promise.race([selection, new Promise((r) => setTimeout(() => r(""), 1200))]);
-    selection = Promise.resolve("");
+    const selected = preview ? "" : await Promise.race([selection, new Promise((r) => setTimeout(() => r(""), 1200))]);
+    if (!preview) selection = Promise.resolve("");
     const out = { images: [], screens: [], displays: [], marked: [], selected, elements: [] };
     /** Each display's place among the screenshots (0: none was taken of it). */
     if (inkStrokes.some(s => !ordered.some(d => d.id === s.displayId))) out.inkOffScreen = true;
@@ -1667,7 +1668,7 @@ function createOkFilow(deps) {
         });
       }
     });
-    strokes = [];
+    if (!preview) strokes = [];
     if (wantImages && !out.images.length) throw new Error(menuText("okfNoCapture"));
     out.elements = await named(pictured, crops);
     return out;
@@ -1700,7 +1701,7 @@ function createOkFilow(deps) {
   ipcMain.handle("okfilow:begin-question", guard(beginQuestion));
   ipcMain.handle("okfilow:capture", guard(async (opts) => {
     const t = Date.now();
-    const out = await capture(opts && typeof opts === "object" ? { images: opts.images !== false, questionWindow: opts.questionWindow } : {});
+    const out = await capture(opts && typeof opts === "object" ? { preview: opts.preview === true, images: opts.images !== false, questionWindow: opts.questionWindow } : {});
     logLine(`okfilow: captured ${out.images.length} screen(s) in ${Date.now() - t} ms, ${out.elements.length} named thing(s)`);
     return out;
   }));

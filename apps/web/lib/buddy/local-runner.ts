@@ -6,6 +6,7 @@ import { logLocalDispatch, logLocalRead } from "./timing";
 export const LOCAL_CONTEXT = { num_ctx: 8192 };
 
 export type LocalChatTurn = {
+  followsPicture?: boolean;
   run?: string;
   completed?: (prompt: unknown, cached: unknown, generated: unknown) => void;
   question: string;
@@ -82,7 +83,7 @@ export async function prepareLocalChat(model: string, base: string, turn: LocalC
     delete runner.prefix;
     return options;
   }
-  if (runner.prefix?.turn || (runner.reading && runner.prefix)) {
+  if ((!turn?.followsPicture && runner.prefix?.turn) || (runner.reading && runner.prefix)) {
     runner.prefix.contended = true;
     delete runner.prefix.turn;
   }
@@ -97,7 +98,7 @@ export async function prepareLocalChat(model: string, base: string, turn: LocalC
   // After a mismatched turn the tail can displace the shared checkpoint. Refresh it
   // before another mismatched turn, but reuse an unused panel warm-up for the first.
   if (runner.prefix?.system === fixedSystem && runner.prefix.until > now
-    && (!turn || preferred === runner.batch || !runner.prefix.needsRefresh)) {
+    && (!turn || turn.followsPicture || preferred === runner.batch || !runner.prefix.needsRefresh)) {
     if (turn) observeTurn(runner, runner.prefix, turn);
     runner.prefix.until = now + 25 * 60_000;
     return options;

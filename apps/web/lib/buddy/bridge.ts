@@ -189,7 +189,7 @@ export type OkFilowBridge = {
   configure(patch: OkFilowPatch): Promise<OkFilowStatus>;
   /** `images: false` ("Look at my screen" is off): no picture of the screen is taken; `images` comes back empty. */
   beginQuestion(): Promise<{ previous: number; started: number }>;
-  capture(opts?: { images?: boolean; questionWindow?: { previous: number; started: number } }): Promise<OkFilowCapture>;
+  capture(opts?: { preview?: boolean; images?: boolean; questionWindow?: { previous: number; started: number } }): Promise<OkFilowCapture>;
   setMode(mode: OkFilowMode, extra?: Record<string, unknown>): Promise<void>;
   level(v: number): void;
   text(t: string): void;

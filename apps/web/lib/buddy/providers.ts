@@ -1,3 +1,5 @@
+import { pictureState, cancelPictureRead, type PictureRead } from "./picture-state";
+import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { isLoopback } from "./media";
 import { readRoles } from "@/lib/modelRoles/store";
@@ -153,7 +155,7 @@ export async function serverSetup(preference?: unknown, installed?: string[]): P
  * per task in Settings (lib/modelRoles/helper.ts); throws when none fits, saying why.
  */
 /** `pins: false`: the setup's own choice on this PC only (no yes was given for the user's server). */
-export async function resolveLocalHelper(preference: unknown, question: string, sees?: boolean, task: PinOptions["task"] = "okfilowAnswers", pins = true, inventory?: string[]): Promise<LocalHelper> {
+export async function resolveLocalHelper(preference: unknown, question: string, sees?: boolean, task: PinOptions["task"] = "okfilowAnswers", pins: boolean | PinOptions["roles"] = true, inventory?: string[]): Promise<LocalHelper> {
   const see = typeof sees === "boolean" ? sees : undefined;
   if (process.env.BUDDY_LOCAL_MODEL) return localHelper(await serverSetup(preference, []), [], question, undefined, see);
   const installed = inventory ?? await installedModels() ?? [];
@@ -168,7 +170,7 @@ export async function resolveLocalHelper(preference: unknown, question: string, 
     if (auto instanceof Error) throw auto;
     return auto;
   }
-  return pinHelper(auto, { task, pointOnly: isPointOnly(question), setupPointer: setup.choices.screenHelper.pointer ?? null, sees: see });
+  return pinHelper(auto, { task, pointOnly: isPointOnly(question), setupPointer: setup.choices.screenHelper.pointer ?? null, sees: see, ...(typeof pins === "object" ? { roles: pins } : {}) });
 }
 
 /**
@@ -357,7 +359,44 @@ export async function* askOllama(req: BuddyAskRequest, signal?: AbortSignal, hel
 
 class EmptyLocalStream extends Error {}
 
-async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper?: LocalHelper, shape?: AskShape, timing?: ServerTiming | null, requestDate = new Date()): AsyncGenerator<string> {
+export async function pictureHelper(setup: unknown, sees?: boolean, chosen?: LocalHelper) {
+  if (sees === false || !isLoopback(new URL(OLLAMA_URL()).hostname)) return;
+  const roles = chosen ? undefined : readRoles();
+  if (roles?.pins.okfilowAnswers && roles.pins.okfilowAnswers.source !== "local") return;
+  // A speculative answer does not need to contact the model that places points.
+  const answerRoles = roles && { ...roles, pins: { okfilowAnswers: roles.pins.okfilowAnswers } };
+  const helper = chosen ?? await resolveLocalHelper(setup, "", sees, "okfilowAnswers", answerRoles);
+  if (!helper.pictures || helper.at?.server || !isSmallScreenHelper(helper.model)
+    || !isLoopback(new URL(helper.at?.base ?? OLLAMA_URL()).hostname)
+    || (await detectedGpu()).ollama || await powerSaverActive()) return;
+  return helper;
+}
+
+const pictureLead = "This is the screen now.";
+
+function pictureMessages(system: string, history: { role: string; content: string }[], images: string[]) {
+  return [{ role: "system", content: system }, ...history, { role: "user", content: pictureLead, images }];
+}
+
+export async function readPicture(req: BuddyAskRequest, signal: AbortSignal, chosen?: LocalHelper) {
+  if (signal.aborted) return;
+  cancelPictureRead();
+  const read: PictureRead = { controller: new AbortController(), until: Date.now() + 180_000 };
+  pictureState.filowPictureRead = read;
+  try {
+    if (req.provider !== "local" || req.userInk || !req.images.length) return;
+    const helper = await pictureHelper(req.setup, req.sees, chosen);
+    const stop = AbortSignal.any([signal, read.controller.signal]);
+    if (!helper || stop.aborted) return;
+    for await (const _part of askOllamaOnce(req, stop, helper, undefined, undefined, new Date(), read)) { /* no generated words */ }
+  } catch { delete read.key; }
+  finally {
+    read.finished = true;
+    if ((!read.key || signal.aborted) && pictureState.filowPictureRead === read) delete pictureState.filowPictureRead;
+  }
+}
+
+async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper?: LocalHelper, shape?: AskShape, timing?: ServerTiming | null, requestDate = new Date(), reading?: PictureRead): AsyncGenerator<string> {
   const chosen = helper ?? (await resolveLocalHelper(req.setup, req.question, req.sees));
   const model = chosen.model;
   const pictures = shape?.pictures ?? chosen.pictures;
@@ -393,8 +432,40 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     const reusable = isSmallScreenHelper(model) && !shape && !targetPrompt && pictures && !chosen.at?.server && !isPointOnly(req.question)
       && !isPhoneQuestionForModel(req.question) && req.screens.every(screen => Number.isInteger(screen.index))
       && !(await detectedGpu()).ollama;
+    const pending = pictureState.filowPictureRead;
+    const prefix = pending && reusable && !marked && !locator && images.length && isLoopback(new URL(base).hostname)
+      ? pictureMessages(system, history, images) : undefined;
+    const key = prefix && createHash("sha256").update(JSON.stringify([base, model, req.screens, prefix])).digest("hex");
+    const match = !!key && key === pending?.key && pending.until > Date.now();
+    if (reading && (!prefix || pending !== reading)) return;
+    if (!reading && pending) {
+      if (!match) cancelPictureRead();
+      else {
+        // Consume once. A later turn can still abort a picture being read ahead of this answer.
+        delete pending.key;
+        if (pending.finished) delete pictureState.filowPictureRead;
+      }
+    }
+    if (reading) turn.question = pictureLead;
+    turn.followsPicture = match;
     const sizing = await prepareLocalChat(model, base, turn,
       reusable ? system : undefined, headers, requestSignal);
+    if (reading && prefix) {
+      requestSignal.throwIfAborted();
+      reading.key = key;
+      logLocalDispatch("picture", sizing, turn);
+      const response = await fetch(`${base}/api/chat`, {
+        method: "POST", headers, signal: requestSignal, redirect: "error",
+        body: JSON.stringify({ model, stream: false, think: false, keep_alive: "30m",
+          options: { ...sizing, num_predict: 1 }, messages: prefix }),
+      });
+      if (!response.ok) throw new Error("picture unavailable");
+      const done = await response.json();
+      if (!done?.done || done.error) throw new Error("picture incomplete");
+      logLocalRead("picture", run, done);
+      turn.completed?.(done.prompt_eval_count, done.prompt_eval_cached_count, done.eval_count);
+      return;
+    }
     if (timing && !chosen.at?.server && images.length === 1) {
       readImageTime = startImageTiming(base);
     }
@@ -404,7 +475,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     }
     if (timing) timing.marks.answerSent = Date.now();
     res = await fetch(`${base}/api/chat`, {
-      method: "POST", headers, signal: requestSignal,
+      method: "POST", headers, signal: requestSignal, ...(match ? { redirect: "error" } : {}),
       body: JSON.stringify({
         model,
         stream: true,
@@ -416,7 +487,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
         options: { ...sizing, temperature: shape?.temperature ?? 0.3, num_predict: (shape?.maxTokens ?? 1500) * (process.env.BUDDY_LOCAL_THINK === "1" ? 4 : 1) },
         // A JSON schema the answer must follow (Ollama structured output), when the caller has one.
         ...(shape?.format ? { format: shape.format } : {}),
-        messages: [
+        messages: match && prefix ? [...prefix, { role: "user", content: question }] : [
           { role: "system", content: system },
           ...history,
           // Gemma reads images placed on the message before the text. Text mode sends no picture at all.
@@ -433,7 +504,10 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
     if (chosen.at?.server) throw new Error(`Your server ${chosen.at.server.name} does not answer. Check that it is on and Ollama runs there, or choose another model for OK Filow in Settings > Advanced.`, { cause: e });
     // The desktop shell reads "is not running" (localai.js OLLAMA_STOPPED) and starts an installed Ollama in the background.
     throw new Error(`Ollama, which runs OK Filow's answers on this PC, is not running. If it is installed, Filow is starting it now: ask again in a minute. If not, install it in Settings > Local models, or set "Answers from" to FreeLLMAPI or Cloud in the OK Filow panel.`, { cause: e });
-  } finally { readImageTime?.stop(); }
+  } finally {
+    if (reading) turn.completed?.(undefined, undefined, undefined);
+    readImageTime?.stop();
+  }
   if (res.status === 404) throw new Error(`The screen helper for this computer's setup is not downloaded yet. Get it in Settings > Local models with "Download now", or set "Answers from" to FreeLLMAPI or Cloud in the OK Filow panel.`);
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 300)}`);
   if (!res.body) return;
@@ -577,6 +651,7 @@ export const whiteboardCloudRecipient = (chosen?: unknown): Recipient => askReci
  * throws before any network call (the panel asks first, this is the second lock).
  */
 export function askBuddy(provider: BuddyProviderId, req: BuddyAskRequest, signal?: AbortSignal, helper?: LocalHelper, shape?: AskShape, timing?: ServerTiming | null): AsyncGenerator<string> {
+  if (provider !== "local") cancelPictureRead();
   if (provider === "freellm") {
     // offline, no key or an address outside the user's network: refused before the consent check
     requireFreeLlm();
