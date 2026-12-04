@@ -1,11 +1,12 @@
 import type { OkFilowCapture } from "./bridge";
 import { requestLanguage } from "./lang";
 
-export type SpokenPicture = { abort: AbortController; shot?: OkFilowCapture; /** Puts the model's priority back, once. */ restore?: () => void };
+export type SpokenPicture = { abort: AbortController; shot?: OkFilowCapture; /** Puts the model's priority back, once. */ restore?: () => void; restored?: Promise<unknown> };
 
 /** A caret is shown for about 530 ms and hidden for as long: two captures this far apart see it change. */
 export const STILL_MS = 550;
 const KEEP_MS = 60_000;
+const NORMAL_MS = 50;
 
 /** Only the hold of the question key: the shortcut toggle and the buttons send no key purpose. */
 export const questionHold = (press?: { purpose?: string }) => press?.purpose === "talk";
@@ -23,20 +24,32 @@ export function sameCapture(a: OkFilowCapture, b: OkFilowCapture) {
 export function createSpokenPictures() {
   const pictures = {
     current: null as SpokenPicture | null,
+    /** The last held question, whose priority stays low until its words are there. */
+    speaking: null as SpokenPicture | null,
     cancel() {
+      pictures.speaking?.restore?.();
       pictures.current?.abort.abort();
       pictures.current = null;
     },
     /** A recording starts: the last picture goes, and only a held question key gets a new one. */
     begin(why: string, held: boolean): SpokenPicture | null {
       pictures.cancel();
-      if (why === "talk" && held) pictures.current = { abort: new AbortController() };
+      if (why === "talk" && held) pictures.current = pictures.speaking = { abort: new AbortController() };
       return pictures.current;
     },
     /** The keys are up: a picture not yet known to be still is not waited for. */
     released() {
-      pictures.current?.restore?.();
-      if (!pictures.current?.shot) pictures.cancel();
+      if (pictures.current?.shot) return;
+      pictures.current?.abort.abort();
+      pictures.current = null;
+    },
+    /** Before an answer is asked for: the priority that was just put back is waited for, for a moment only. */
+    async normal() {
+      const restored = pictures.speaking?.restored;
+      if (!restored) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([restored, new Promise<void>(resolve => { timer = setTimeout(resolve, NORMAL_MS); })]);
+      clearTimeout(timer);
     },
     /** A question starts. One that was not spoken with this picture (typed, phone, wake) cancels it. */
     asked(early?: SpokenPicture | null) { if (!early) pictures.cancel(); },
@@ -78,19 +91,18 @@ export async function startSpokenPicture(preview: SpokenPicture, maySee: () => b
   };
   try {
     if (!active() || !await eligible() || !active()) return;
-    // Down before the read, so that the model leaves the processor to the recognizer; up again at release.
+    // Down before the read, so that the model leaves the processor to the recognizer; up again once the words are there.
     const quiet = Promise.resolve(priority(true)).catch(() => 0);
     preview.restore = () => {
       delete preview.restore;
-      void Promise.resolve(priority(false)).catch(() => 0);
+      preview.restored = Promise.resolve(priority(false)).catch(() => 0);
     };
-    signal.addEventListener("abort", () => preview.restore?.(), { once: true });
-    const expiry = setTimeout(() => { if (preview.shot) preview.abort.abort(); }, KEEP_MS);
-    signal.addEventListener("abort", () => { clearTimeout(expiry); delete preview.shot; }, { once: true });
+    const expiry = setTimeout(() => { preview.restore?.(); if (preview.shot) preview.abort.abort(); }, KEEP_MS);
+    signal.addEventListener("abort", () => { if (!preview.restore) clearTimeout(expiry); delete preview.shot; }, { once: true });
     preview.shot = await still();
     await quiet;
     if (preview.shot && active()) await send(preview.shot);
-    else clearTimeout(expiry);
+
   } catch {
     // Capture, authorization and runner availability are checked again by the ordinary question.
     delete preview.shot;

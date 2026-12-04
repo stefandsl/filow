@@ -17,7 +17,7 @@
 //   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost first
 //   low <name,name...>   lowers the running programs with these names (this user, this session) from normal
 //        to below-normal priority, so speech recognition keeps its share of a small processor
-//   normal   puts back exactly those, and what they started meanwhile (a new process inherits the lower class)
+//   normal   puts back exactly those
 //   -> {"low":2} how many are lowered now, or {"normal":true}. Answered at once, also while a scan runs.
 //   quit   (or the end of standard input: the app that started it is gone). Priorities are put back first.
 // The first line it writes is {"ready":true}.
@@ -45,8 +45,6 @@ static class Priority {
   const uint TOKEN_QUERY = 8;
   static readonly List<Process> held = new List<Process>();
   static readonly object gate = new object();
-  static string[] names = new string[0];
-  static DateTime since;
 
   static bool Mine(Process p, Process self, SecurityIdentifier me) {
     if (p.Id == self.Id || p.SessionId != self.SessionId) return false;
@@ -56,33 +54,33 @@ static class Priority {
     finally { CloseHandle(token); }
   }
 
-  /** This user's programs of these names that have priority class `from`, for `change` to take or leave. */
-  static void Each(ProcessPriorityClass from, Func<Process, bool> change) {
-    using (Process self = Process.GetCurrentProcess()) using (WindowsIdentity user = WindowsIdentity.GetCurrent())
-      foreach (string name in names) foreach (Process p in Process.GetProcessesByName(name)) {
-        bool keep = false;
-        try { keep = Mine(p, self, user.User) && p.PriorityClass == from && change(p); } catch { } // denied, or just ended
-        if (!keep) p.Dispose();
-      }
-  }
-
   public static int Low(string[] wanted) {
     lock (gate) {
-      if (held.Count == 0) { names = wanted; since = DateTime.Now; }
-      try { Each(ProcessPriorityClass.Normal, delegate(Process p) { p.PriorityClass = ProcessPriorityClass.BelowNormal; held.Add(p); return true; }); } catch { }
+      try {
+        using (Process self = Process.GetCurrentProcess()) using (WindowsIdentity user = WindowsIdentity.GetCurrent())
+          foreach (string name in wanted) foreach (Process p in Process.GetProcessesByName(name)) {
+            bool keep = false;
+            try {
+              if (Mine(p, self, user.User) && p.PriorityClass == ProcessPriorityClass.Normal) {
+                p.PriorityClass = ProcessPriorityClass.BelowNormal;
+                held.Add(p);
+                keep = true;
+              }
+            } catch { } // denied, or just ended
+            if (!keep) p.Dispose();
+          }
+      } catch { }
       return held.Count;
     }
   }
 
   public static void Restore() {
     lock (gate) {
-      if (held.Count == 0) return;
       foreach (Process p in held) {
         try { p.Refresh(); if (!p.HasExited && p.PriorityClass == ProcessPriorityClass.BelowNormal) p.PriorityClass = ProcessPriorityClass.Normal; } catch { }
         p.Dispose();
       }
       held.Clear();
-      try { Each(ProcessPriorityClass.BelowNormal, delegate(Process p) { if (p.StartTime >= since) p.PriorityClass = ProcessPriorityClass.Normal; return false; }); } catch { }
     }
   }
 }

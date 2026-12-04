@@ -167,11 +167,11 @@ it("lowers the model before the picture is sent, and waits for it", async () => 
   expect(run.order).toEqual(["low", "send"]);
 });
 
-it.each(["release", "cancel", "new press", "capture", "send"])("puts the model's priority back once on %s", async how => {
+it.each(["words", "cancel", "new press", "capture", "send"])("puts the model's priority back once on %s", async how => {
   const run = polite({ fail: how === "capture" || how === "send" ? how : undefined });
   await vi.advanceTimersByTimeAsync(STILL_MS);
   await run.started;
-  if (how === "release") run.pictures.released();
+  if (how === "words") run.pictures.speaking!.restore!();
   if (how === "cancel") run.pictures.cancel();
   if (how === "new press") run.pictures.begin("dictate", false);
   expect(run.order.filter(o => o === "normal")).toHaveLength(1);
@@ -180,12 +180,15 @@ it.each(["release", "cancel", "new press", "capture", "send"])("puts the model's
   expect(run.order.filter(o => o === "normal")).toHaveLength(1);
 });
 
-it("keeps the model low until release on a screen that moves, and leaves it alone when no picture is eligible", async () => {
+it("keeps the model low until the words are there on a screen that moves, and leaves it alone when no picture is eligible", async () => {
   const run = polite({ second: { ...copy(), images: ["first", "other"] } });
   await vi.advanceTimersByTimeAsync(STILL_MS);
   await run.started;
   expect(run.order).toEqual(["low"]);
   run.pictures.released();
+  expect(run.pictures.current).toBeNull();
+  expect(run.order).toEqual(["low"]);
+  run.pictures.speaking!.restore!();
   expect(run.order).toEqual(["low", "normal"]);
   const off = polite({ eligible: false });
   await off.started;
@@ -198,4 +201,38 @@ it.each(["reject", "absent"])("sends the picture without a helper: %s", async ho
   await vi.advanceTimersByTimeAsync(STILL_MS);
   await run.started;
   expect(run.send).toHaveBeenCalledOnce();
+});
+
+it("is low after release, with a still picture, and never longer than a minute", async () => {
+  const run = polite();
+  await vi.advanceTimersByTimeAsync(STILL_MS);
+  await run.started;
+  run.pictures.released();
+  expect(run.order).toEqual(["low", "send"]);
+  await vi.advanceTimersByTimeAsync(60_000 - STILL_MS);
+  expect(run.order).toEqual(["low", "send", "normal"]);
+});
+
+it("a release before the screen is known to be still leaves the model low for the recognizer, and a minute ends it", async () => {
+  const run = polite();
+  await vi.advanceTimersByTimeAsync(STILL_MS - 100);
+  run.pictures.released();
+  await run.started;
+  expect(run.order).toEqual(["low"]);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(run.order).toEqual(["low", "normal"]);
+});
+
+it.each([["at once", 0], ["never", 50]])("an answer waits for the priority %s: %i ms at most", async (how, ms) => {
+  const pictures = createSpokenPictures();
+  let sent = -1;
+  await pictures.normal(); // nothing was lowered
+  pictures.begin("talk", true);
+  pictures.speaking!.restored = how === "never" ? new Promise(() => {}) : Promise.resolve();
+  const started = Date.now();
+  void pictures.normal().then(() => { sent = Date.now() - started; });
+  await vi.advanceTimersByTimeAsync(Number(ms) ? 49 : 0);
+  expect(sent).toBe(ms ? -1 : 0);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(sent).toBe(ms);
 });

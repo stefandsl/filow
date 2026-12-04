@@ -422,8 +422,9 @@ export async function readHistory(req: BuddyAskRequest, signal: AbortSignal, cho
     read.key = startKey(base, helper.model, system, history);
     const turn = { question: "", history, imageCount: 0, readKey: read.key };
     ready = await prepareHistoryRead(helper.model, base, turn, system, headers, stop);
+    if (!ready || !history.length) return;
     // A question that came during the system read brings the history itself.
-    if (!ready || read.followed || !history.length) return;
+    if (read.followed) return ready.drop();
     stop.throwIfAborted();
     logLocalDispatch("history", ready.options, turn);
     const response = await fetch(`${base}/api/chat`, {

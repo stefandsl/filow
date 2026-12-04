@@ -19,8 +19,8 @@ export type LocalChatTurn = {
 
 // Next can bundle warm-up and chat in different route modules in the same server process.
 // Keep the selected batch for the lifetime requested from Ollama, including across panel reopens.
-type Prefix = { system: string; until: number; needsRefresh: boolean; tokens?: number; turn?: symbol; contended?: boolean; observed?: number; history?: string };
-type Runner = { batch: number; expires: number; reading?: boolean; prefix?: Prefix };
+type Prefix = { system: string; until: number; needsRefresh: boolean; tokens?: number; turn?: symbol; contended?: boolean; observed?: number; history?: string; historyEnd?: number };
+type Runner = { batch: number; expires: number; reading?: boolean; prefix?: Prefix; /** A picture found no history checkpoint: this runtime ends that read in another way. */ historyMissed?: boolean };
 const server = globalThis as typeof globalThis & { filowScreenBatches?: Map<string, Runner> };
 const batches = server.filowScreenBatches ??= new Map<string, Runner>();
 
@@ -59,6 +59,7 @@ export function localRunnerOptions(model: string, base: string, preferred = 512,
 function observeTurn(runner: Runner, prefix: Prefix, turn: LocalChatTurn) {
   prefix.needsRefresh = true;
   delete prefix.history;
+  delete prefix.historyEnd;
   prefix.observed = (prefix.observed ?? 0) + 1;
   if (prefix.contended) return;
   const id = prefix.turn = Symbol();
@@ -87,7 +88,12 @@ export function preparePictureRead(base: string, turn: LocalChatTurn, fixedSyste
   // A history read that this picture starts with leaves its own checkpoint, whatever the batch class.
   const follows = !!turn.readKey && prefix.history === turn.readKey;
   if (!follows && (runner.reading || (prefix.needsRefresh && batchForTurn(turn) !== runner.batch))) return;
-  return readAhead(runner, prefix, turn);
+  const read = readAhead(runner, prefix, turn);
+  const end = follows ? prefix.historyEnd : undefined;
+  return { ...read, completed(...counts: [prompt: unknown, cached: unknown, generated: unknown]) {
+    if (end !== undefined && !(Number(counts[1] ?? 0) >= end)) runner.historyMissed = true;
+    read.completed(...counts);
+  } };
 }
 
 function readAhead(runner: Runner, prefix: Prefix, turn: LocalChatTurn) {
@@ -116,7 +122,7 @@ function readAhead(runner: Runner, prefix: Prefix, turn: LocalChatTurn) {
  */
 export async function prepareHistoryRead(model: string, base: string, turn: LocalChatTurn & { readKey: string }, fixedSystem: string,
   headers: HeadersInit, signal: AbortSignal) {
-  const runner = batches.get(base);
+  const runner: Runner | undefined = batches.get(base);
   const now = Date.now();
   if (!runner || runner.expires <= now || runner.reading) return;
   const held = runner.prefix;
@@ -124,11 +130,17 @@ export async function prepareHistoryRead(model: string, base: string, turn: Loca
     delete runner.prefix;
     const reading = prepareLocalChat(model, base, undefined, fixedSystem, headers, signal);
     const fresh = runner.prefix as Prefix | undefined;
-    if (fresh) fresh.history = turn.readKey;
+    if (fresh && !runner.historyMissed) fresh.history = turn.readKey;
     await reading;
     if (!fresh || runner.prefix !== fresh) return;
+    if (signal.aborted) {
+      delete runner.prefix;
+      return;
+    }
   }
+  if (runner.historyMissed || signal.aborted) return;
   const prefix = runner.prefix!;
+  delete prefix.historyEnd;
   // Set before sending, so that a question that comes meanwhile queues behind this read.
   prefix.history = turn.readKey;
   const read = readAhead(runner, prefix, turn);
@@ -139,6 +151,9 @@ export async function prepareHistoryRead(model: string, base: string, turn: Loca
       if (prefix.history !== turn.readKey) return; // an answer followed and speaks for the runner
       read.completed(...counts);
       prefix.history = turn.readKey;
+      const [prompt, cached] = counts;
+      // A runtime that leaves the cached count out says nothing about a miss.
+      prefix.historyEnd = typeof prompt === "number" && typeof cached === "number" ? prompt - 4 : undefined;
     },
     /** A picture queued behind this read: it speaks for the runner when it completes. */
     followed() { if (prefix.history === turn.readKey) prefix.needsRefresh = true; },
@@ -165,8 +180,11 @@ export async function prepareLocalChat(model: string, base: string, turn: LocalC
   }
   if (runner.reading) {
     if (turn && runner.prefix) {
-      if (runner.prefix.system === fixedSystem) runner.prefix.needsRefresh = true;
-      else delete runner.prefix;
+      // This turn is the latest on the runner and is not observed: no history is counted on after it.
+      if (runner.prefix.system === fixedSystem) {
+        runner.prefix.needsRefresh = true;
+        delete runner.prefix.history;
+      } else delete runner.prefix;
     }
     return options;
   }

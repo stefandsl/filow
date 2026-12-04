@@ -50,6 +50,11 @@ describe("the panel and the eye", () => {
     expect(panel).toContain("const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;");
     expect(panel.match(/b\.capture\(/g)).toHaveLength(2);
     expect(panel).toContain("}, low => b.modelPriority?.(low));");
+    // Low until the recognizer's final words, back before the answer is asked for.
+    expect(panel).toMatch(/await waitForTranscript\([\s\S]{0,300}?speaking\?\.restore\?\.\(\);\s*\/\/ A new recording/);
+    expect(panel).toMatch(/finally \{\s*speaking\?\.restore\?\.\(\);/);
+    expect(panel).toMatch(/const send = async \([^)]*\(\) => void\) => \{\s*await pictures\.current\.normal\(\);/);
+    expect(panel).toContain('const previewAllowed = status?.enabled === true && status.seeScreen !== "off"');
     expect(panel).toContain("if (!early || !mayRead()) idleRead.current.cancel();");
     // The conversation is read once the answer, its grounding and its learning are over, on this PC only.
     expect(panel).toMatch(/if \(route === "local" && !viaServer && seeing && source === "presenter"\) \{\s*void idleRead\.current\.start\(\[grounding, learning \?\? Promise\.resolve\(\)\], \(\) => run\.current === id && mayRead\(\)/);

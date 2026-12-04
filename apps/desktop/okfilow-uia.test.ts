@@ -200,7 +200,7 @@ describe("the reader", () => {
 });
 
 describe("the local model's priority", () => {
-  const LOW = "low llama-server,ollama,ollama_llama_server\n";
+  const LOW = "low llama-server,ollama_llama_server\n";
   function ready(platform = "win32") {
     const h = fakeHelper();
     const lines: string[] = [];
@@ -217,7 +217,9 @@ describe("the local model's priority", () => {
     say('{"low":2}\n');
     await expect(down).resolves.toBe(2);
     expect(lines).toEqual(["okfilow: model priority low=2"]);
-    await r.priority(false);
+    const back = r.priority(false);
+    say('{"normal":true}\n');
+    await back;
     await r.priority(false);
     expect(sent).toEqual([LOW, "normal\n"]);
     await vi.advanceTimersByTimeAsync(120_000);
@@ -248,7 +250,7 @@ describe("the local model's priority", () => {
     await expect(down).resolves.toBe(1);
     say('{"ms":1,"partial":false,"elements":[["a","Button",1,1,9,9]]}\n');
     await expect(scan).resolves.toMatchObject({ elements: [["a", "Button", 1, 1, 9, 9]] });
-    await r.priority(false);
+    void r.priority(false);
     const again = r.priority(true);
     say('{"normal":true}\n');
     say('{"low":3}\n');
@@ -289,9 +291,38 @@ describe("the local model's priority", () => {
     expect(hung.procs[0].kill).not.toHaveBeenCalled();
   });
 
-  it("is asked only with OK Filow on, answers on this PC and the eye open; anything else puts it back", () => {
+  it("an end right after the restore was asked for waits for it, until the helper says it is done or a bounded time", async () => {
+    const quick = ready();
+    void quick.r.priority(true);
+    void quick.r.priority(false);
+    quick.r.stop();
+    expect(quick.procs[0].kill).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(quick.procs[0].kill).toHaveBeenCalledTimes(1);
+    const done = ready();
+    void done.r.priority(true);
+    const back = done.r.priority(false);
+    done.say('{"low":1}\n{"normal":true}\n');
+    await expect(back).resolves.toBe(0);
+    done.r.stop();
+    expect(done.procs[0].kill).toHaveBeenCalledTimes(1);
+    const silent = ready();
+    void silent.r.priority(true);
+    const never = silent.r.priority(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect(never).resolves.toBe(0);
+  });
+
+  it("touches only this user's programs of this session", () => {
+    const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
+    expect(cs).toContain("if (p.Id == self.Id || p.SessionId != self.SessionId) return false;");
+    expect(cs).toContain("return me.Equals(owner.User);");
+    expect(cs).toContain("if (Mine(p, self, user.User) && p.PriorityClass == ProcessPriorityClass.Normal) {");
+  });
+
+  it("the panel decides, and only OK Filow's own windows may ask", () => {
     const main = readFileSync(new URL("./okfilow.js", import.meta.url), "utf8");
-    expect(main).toContain('ipcMain.handle("okfilow:model-priority", guard((low) => uia?.priority?.(low === true && cfg().enabled && cfg().provider === "local" && cfg().seeScreen !== "off") ?? 0));');
+    expect(main).toContain('ipcMain.handle("okfilow:model-priority", guard((low) => uia?.priority?.(low === true) ?? 0));');
     expect(readFileSync(new URL("./okfilow-preload.js", import.meta.url), "utf8")).toContain('modelPriority: (low) => ipcRenderer.invoke("okfilow:model-priority", low),');
   });
 });
@@ -400,28 +431,30 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       return r;
     };
     try {
-      const a = program(), b = program(), lower = program();
-      os.setPriority(a, normal); os.setPriority(b, normal); os.setPriority(lower, idle);
+      const a = program(), b = program(), lower = program(), kept = program();
+      os.setPriority(a, normal); os.setPriority(b, normal); os.setPriority(lower, idle); os.setPriority(kept, below);
       const r = await reader();
       expect(await r.priority(true)).toBe(2);
       expect([a, b, lower].map((pid) => os.getPriority(pid))).toEqual([below, below, idle]);
       expect(os.getPriority(process.pid)).not.toBe(below);
-      // a program started meanwhile by a lowered one inherits its class
-      const child = program();
-      os.setPriority(child, below);
+      // nothing but what was lowered is put back: not the user's own choice, not one started meanwhile
+      const later = program();
+      os.setPriority(later, below);
       await r.priority(false);
-      for (const pid of [a, b, child]) await becomes(pid, normal);
-      expect(os.getPriority(lower)).toBe(idle);
+      const untouched = () => expect([lower, kept, later].map((pid) => os.getPriority(pid))).toEqual([idle, below, below]);
+      expect([a, b].map((pid) => os.getPriority(pid))).toEqual([normal, normal]);
+      untouched();
       // at quit
-      expect(await r.priority(true)).toBe(3);
+      expect(await r.priority(true)).toBe(2);
       r.stop();
-      for (const pid of [a, b, child]) await becomes(pid, normal);
+      for (const pid of [a, b]) await becomes(pid, normal);
       // the app is killed: nothing asks for anything any more
       const app = spawn(process.execPath, ["-e", `const r=require(${JSON.stringify(require.resolve("./okfilow-uia.js"))}).createElementReader({exe:${JSON.stringify(exe)},modelPrograms:${JSON.stringify(name)}});r.start();setInterval(()=>r.ready&&r.priority(true),200)`], { windowsHide: true, stdio: "ignore" });
       running.push(app);
       await becomes(a, below);
       app.kill("SIGKILL");
-      for (const pid of [a, b, child]) await becomes(pid, normal);
+      for (const pid of [a, b]) await becomes(pid, normal);
+      untouched();
     } finally {
       for (const p of running) p.kill();
     }

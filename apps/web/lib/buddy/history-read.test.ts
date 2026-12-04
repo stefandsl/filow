@@ -146,6 +146,63 @@ it.each(["cloud", "own", "remote", "gpu", "saver", "off", "text", "large"])("ski
   expect(mock.chats).toEqual([]);
 });
 
+it("an aborted picture behind the history read leaves the system checkpoint uncertain", async () => {
+  const mock = ollama(chat => isHistory(chat) || isPicture(chat), chat => ({ prompt_eval_count: isSystem(chat) ? 1000 : 1200, prompt_eval_cached_count: 996, eval_count: 5 }));
+  await answer();
+  const [entry] = runners().values();
+  expect(entry.prefix?.needsRefresh).toBe(false);
+  const reading = read(idle());
+  await vi.waitFor(() => expect(mock.held).toHaveLength(1));
+  const cancel = new AbortController();
+  const picture = readPicture(base, cancel.signal, helper);
+  await vi.waitFor(() => expect(mock.held).toHaveLength(2));
+  mock.held[0].release();
+  await reading;
+  cancel.abort();
+  await picture;
+  expect(entry.prefix?.needsRefresh).toBe(true);
+});
+
+it.each(["abort", "late abort", "answer", "picture", "other language"])("a system read that ends with %s leaves no false prefix or history", async how => {
+  let primed = false, pictureFails = false;
+  const mock = ollama(chat => primed && isSystem(chat), chat => pictureFails && isPicture(chat) ? { done: false } : {});
+  await answer();
+  await ground();
+  primed = true;
+  const abort = new AbortController();
+  const reading = read(idle(), helper, abort.signal);
+  await vi.waitFor(() => expect(mock.held).toHaveLength(1));
+  const [entry] = runners().values();
+  if (how === "late abort") mock.held[0].release();
+  if (how.endsWith("abort")) abort.abort();
+  if (how === "answer") await answer();
+  if (how === "other language") await answer({ ...base, language: "it" });
+  // (a picture queued behind the system read fails: the history it followed was never read)
+  if (how === "picture") { pictureFails = true; await readPicture(base, never(), helper); pictureFails = false; }
+  if (how === "answer") expect(entry.prefix?.history).toBeUndefined();
+  mock.held[0].release();
+  await reading;
+  expect(entry.prefix?.history).toBeUndefined();
+  if (how.endsWith("abort") || how === "other language") expect(entry.prefix).toBeUndefined();
+  expect(count(mock, isHistory)).toBe(0);
+});
+
+it("reads the history no more after a picture that found no checkpoint of it", async () => {
+  let cached: number | undefined = 1196;
+  const mock = ollama(undefined, chat => isSystem(chat) ? { prompt_eval_count: 1000 }
+    : { prompt_eval_count: isHistory(chat) ? 1200 : 1500, prompt_eval_cached_count: isHistory(chat) ? 996 : cached, eval_count: 1 });
+  await answer();
+  for (const found of [1196, 996]) {
+    cached = found;
+    await read(idle());
+    await readPicture(base, never(), helper);
+    await answer();
+  }
+  expect(count(mock, isHistory)).toBe(2);
+  await read(idle());
+  expect(count(mock, isHistory)).toBe(2);
+});
+
 it.each(["picture", "answer"])("a %s that starts with the history queues behind it", async kind => {
   const mock = ollama(isHistory);
   await answer();

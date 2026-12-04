@@ -231,7 +231,7 @@ export default function OkFilowPanel() {
     const s = statusRef.current;
     return s?.enabled === true && askRoute(s) === "local" && seesScreen(s.seeScreen, "local", localScreenRef.current);
   }, []);
-  const previewAllowed = status?.seeScreen !== "off" && askRoute(status) === "local";
+  const previewAllowed = status?.enabled === true && status.seeScreen !== "off" && askRoute(status) === "local";
   useEffect(() => {
     const cancel = () => { cancelPreview(); idleRead.current.cancel(); };
     if (!previewAllowed) cancel();
@@ -921,6 +921,7 @@ export default function OkFilowPanel() {
         return result;
       };
       const send = async (consent: Record<string, string>, quiet?: () => void) => {
+        await pictures.current.normal();
         // X-Filow-Run: the speed baseline's server marks of this answer (lib/buddy/timing.ts); a number, nothing else.
         // The saved preferences' own yes travels in its own header (the server checks both).
         const memoryHeader: Record<string, string> = remembered.length && to ? { [MEMORY_CONSENT_HEADER]: consentKey("memory", to) } : {};
@@ -1496,7 +1497,11 @@ export default function OkFilowPanel() {
       return;
     }
     // (`deferred`: the stop that waited for the recognizer; its microphone was closed when the keys went up)
-    if (!audio.current && !deferred) return;
+    const speaking = pictures.current.speaking;
+    if (!audio.current && !deferred) {
+      if (!stopping.current) speaking?.restore?.();
+      return;
+    }
     stopping.current = true;
     // Hands-free dictation: from here the rest is typed below, not phrase by phrase.
     const phrases = flow.current;
@@ -1530,6 +1535,8 @@ export default function OkFilowPanel() {
     if (why !== "dictate" && pendingMarks.current) pendingMarks.current.sttStop = Date.now();
     // The worker flushes before acknowledging stop. Allow one turn for final-result IPC.
     await waitForTranscript(() => Boolean(joinTranscript(committed.current, partial.current)), why === "dictate", () => Boolean(queuedStart.current));
+    // The recognizer is done: the model gets its priority back before the answer is asked for.
+    speaking?.restore?.();
     // A new recording started meanwhile (a press during hands-free): leave its state alone.
     if (session.current !== sid) return;
     const question = joinTranscript(committed.current, partial.current);
@@ -1608,6 +1615,7 @@ export default function OkFilowPanel() {
     const early = pictures.current.current;
     void ask(question, { preview: early }).finally(() => { if (pictures.current.current === early) cancelPreview(); });
     } finally {
+      speaking?.restore?.();
       startQueued();
     }
   }, [ask, cancelPreview, dictT, setMode, stopAudio, t]);

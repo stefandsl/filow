@@ -26,8 +26,8 @@ const MAX_STARTS = 4;
 const HUNG_MS = 10_000;
 /** The longest reply: 600 elements of 80 characters, with room to spare. */
 const MAX_LINE_CHARS = 400_000;
-/** The programs of the local model, kept below normal priority while the user speaks (the helper's `low`). */
-const MODEL_PROGRAMS = "llama-server,ollama,ollama_llama_server";
+/** The runners of the local model (never Ollama itself, which starts them and would hand its class on), kept below normal priority while the user speaks (the helper's `low`). */
+const MODEL_PROGRAMS = "llama-server,ollama_llama_server";
 /** They are never kept there longer than this. */
 const LOW_MAX_MS = 60_000;
 /** The early picture waits no longer than this for them. */
@@ -104,6 +104,8 @@ function createElementReader(opts = {}) {
   let lowTimer = null;
   /** Who waits for the helper's word on them. */
   let lowWaiting = [];
+  /** Asked to put them back, and not yet told that it is done. */
+  let restoring = [];
 
   function lowOver() {
     clearTimeout(lowTimer);
@@ -112,18 +114,31 @@ function createElementReader(opts = {}) {
   }
 
   function restore() {
-    if (!lowTimer) return;
+    if (!lowTimer) return Promise.all(restoring.map((r) => r.confirmed)).then(() => 0);
     lowOver();
-    try { child.stdin.write("normal\n"); } catch {}
+    const one = {};
+    one.confirmed = new Promise((resolve) => {
+      const timer = setTimeout(() => one.done(), END_MS);
+      timer.unref?.();
+      one.done = () => {
+        clearTimeout(timer);
+        restoring = restoring.filter((r) => r !== one);
+        resolve(0);
+      };
+    });
+    restoring.push(one);
+    try { child.stdin.write("normal\n"); } catch { one.done(); }
+    return one.confirmed;
   }
 
   /**
    * The local model's programs go below normal priority (`low`), or back to what they were. Never waited
-   * for by the microphone or the recognizer. Resolves with how many are low now, 0 without an answer.
+   * for by the microphone or the recognizer. Resolves with how many are low now (0 without an answer), or
+   * once they are back.
    */
   function priority(low) {
     if (platform !== "win32") return Promise.resolve(0);
-    if (!low) { restore(); return Promise.resolve(0); }
+    if (!low) return restore();
     clearTimeout(lowTimer);
     lowTimer = null;
     if (!child || !ready) {
@@ -147,8 +162,9 @@ function createElementReader(opts = {}) {
   /** Ends a helper; one that may hold priorities down puts them back first. */
   function end(c) {
     const kill = () => { try { c.kill(); } catch {} };
-    const held = lowTimer !== null;
+    const held = lowTimer !== null || restoring.length > 0;
     lowOver();
+    for (const r of restoring) r.done();
     try { c.stdin.write("quit\n"); } catch {}
     if (!held) return kill();
     const timer = setTimeout(kill, END_MS);
@@ -164,7 +180,7 @@ function createElementReader(opts = {}) {
       return;
     }
     if (msg && msg.ready) { ready = true; return; }
-    if (msg && msg.normal) return;
+    if (msg && msg.normal) { restoring[0]?.done(); return; }
     if (msg && Number.isSafeInteger(msg.low)) { lowWaiting[0]?.(msg.low); return; }
     if (stale > 0) { stale--; if (!stale) staleSince = 0; return; }
     if (!waiting) return;
@@ -212,6 +228,7 @@ function createElementReader(opts = {}) {
       stale = 0;
       staleSince = 0;
       lowOver();
+      for (const r of restoring) r.done();
       if (waiting) { clearTimeout(waiting.timer); waiting.resolve(null); waiting = null; }
       if (!stopped) log(`okfilow: screen names helper ended (${why}); start ${starts} of ${MAX_STARTS}`);
     };
