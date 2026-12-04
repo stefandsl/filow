@@ -51,8 +51,14 @@ export function createSpokenPictures() {
       await Promise.race([restored, new Promise<void>(resolve => { timer = setTimeout(resolve, NORMAL_MS); })]);
       clearTimeout(timer);
     },
-    /** A question starts. One that was not spoken with this picture (typed, phone, wake) cancels it. */
-    asked(early?: SpokenPicture | null) { if (!early) pictures.cancel(); },
+    /** A question starts. One that was not spoken with this picture (typed, phone, wake) cancels it; one of this
+     * recording (`speaking`) keeps the priority low until its screen is captured, also without a picture. */
+    asked(early?: SpokenPicture | null, speaking?: SpokenPicture | null) {
+      if (early) return;
+      if (!speaking) return pictures.cancel();
+      pictures.current?.abort.abort();
+      pictures.current = null;
+    },
   };
   return pictures;
 }

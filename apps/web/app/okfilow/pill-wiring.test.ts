@@ -53,10 +53,13 @@ describe("the panel and the eye", () => {
     // Low until the picture at release is taken, back before the answer is asked for.
     // not when the words are there: the model would be back while the picture of the screen is still taken
     expect(panel).not.toMatch(/await waitForTranscript\([\s\S]{0,300}?restore\?\.\(\);\s*\/\/ A new recording/);
-    expect(panel).toMatch(/await b\.capture\(\{ images: seeing, questionWindow[^\n]*\n\s*const early = opts\.preview;\s*early\?\.restore\?\.\(\);/);
+    expect(panel).toMatch(/await b\.capture\(\{ images: seeing, questionWindow[^\n]*\n\s*const early = opts\.preview;\s*opts\.speaking\?\.restore\?\.\(\);/);
+    // nothing that can wait for the user keeps it low
+    expect(panel).toMatch(/if \(job\) opts\.speaking\?\.restore\?\.\(\);[^\n]*\n\s*if \(job && "needsConsent" in job\)/);
+    expect(panel).toMatch(/opts\.speaking\?\.restore\?\.\(\);[^\n]*\n\s*setHeard\(question\);[\s\S]{0,160}screenRoute\.needed/);
     // a question hands its priority on to the answer, whose every end puts it back; every other way out does it here
-    expect(panel).toMatch(/asking = early !== null && early === speaking;\s*void ask\(question, \{ preview: early \}\)\.finally\(\(\) => \{\s*early\?\.restore\?\.\(\);/);
-    expect(panel).toMatch(/finally \{\s*if \(!asking\) speaking\?\.restore\?\.\(\);/);
+    expect(panel).toMatch(/passedOn = true;\s*void ask\(question, \{ preview: early, speaking \}\)\.finally\(\(\) => \{\s*speaking\?\.restore\?\.\(\);/);
+    expect(panel).toMatch(/finally \{\s*if \(!passedOn\) speaking\?\.restore\?\.\(\);/);
     expect(panel).toMatch(/const send = async \([^)]*\(\) => void\) => \{\s*await pictures\.current\.normal\(\);/);
     expect(panel).toContain('const previewAllowed = status?.enabled === true && status.seeScreen !== "off"');
     expect(panel).toContain("if (!early || !mayRead()) idleRead.current.cancel();");

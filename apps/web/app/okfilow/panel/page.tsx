@@ -609,7 +609,7 @@ export default function OkFilowPanel() {
    * is the conversation's last answer (Resume after Stop, lib/buddy/turn.ts resumePlan); `said`: the
    * start of it the user already heard, which the voice does not say again.
    */
-  const ask = useCallback(async (question: string, opts: { preview?: SpokenPicture | null; typed?: boolean; retry?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string } } = {}) => {
+  const ask = useCallback(async (question: string, opts: { preview?: SpokenPicture | null; speaking?: SpokenPicture | null; typed?: boolean; retry?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string } } = {}) => {
     if (lessonTurn.current) return;
     setRecovery(null);
     const b = okFilowBridge();
@@ -619,7 +619,7 @@ export default function OkFilowPanel() {
     const source: AskSource = opts.phone ? "phone" : "presenter";
     const plan = askPlan(source, { typed: opts.typed, typedVoice: statusRef.current?.typedVoice });
     if (opts.phone && (modeRef.current !== "idle" || opts.resume)) return;
-    pictures.current.asked(opts.preview);
+    pictures.current.asked(opts.preview, opts.speaking);
     const questionWindow = panelMarkWindow(plan.capture, Boolean(opts.resume || opts.retry), lastMarkWindow, b.beginQuestion);
     setInkStatus(null);
     // The presenter asks something: a phone's question still waiting for their yes is dropped, never asked after.
@@ -659,6 +659,7 @@ export default function OkFilowPanel() {
       // (a continuation is never an agent request: the answer it carries on came from the model; nor is a phone's question)
       let job = resume || !plan.agents ? null : await b.agents.start(question, lastAnswer);
       markTime(tm, "agentChecked");
+      if (job) opts.speaking?.restore?.(); // no picture follows soon: a notice or a spoken reply comes first
       if (job && "needsConsent" in job) {
         // The task and the last answer would go to the maker of the coding agent: ask first.
         const { recipient, cli } = job.needsConsent;
@@ -742,6 +743,7 @@ export default function OkFilowPanel() {
         const check = res.ok && await res.json();
         if (!abort.signal.aborted && run.current === id) setFreeScreenReady(check.ok === true && check.ready > 0);
       })().catch(() => {});
+      opts.speaking?.restore?.(); // the choice may take long
       setHeard(question);
       setAnswer("");
       setError("");
@@ -786,7 +788,7 @@ export default function OkFilowPanel() {
       // With "Look at my screen" off no picture of the screen is even taken.
       const shot: OkFilowCapture = plan.capture ? await b.capture({ images: seeing, questionWindow: await questionWindow }) : NO_CAPTURE;
       const early = opts.preview;
-      early?.restore?.();
+      opts.speaking?.restore?.();
       if (early) settlePicture(early, seeing ? shot : undefined);
       markTime(tm, "captured");
       if (run.current !== id) return sendTimings(tm, "superseded", b);
@@ -1513,7 +1515,7 @@ export default function OkFilowPanel() {
      */
     let handedOver = false;
     /** The answer puts the model's priority back, once its picture of the screen is taken. */
-    let asking = false;
+    let passedOn = false;
     const startQueued = () => {
       if (handedOver) return;
       handedOver = true;
@@ -1614,13 +1616,13 @@ export default function OkFilowPanel() {
     }
     if (pendingMarks.current) pendingMarks.current.heard = Date.now();
     const early = pictures.current.current;
-    asking = early !== null && early === speaking;
-    void ask(question, { preview: early }).finally(() => {
-      early?.restore?.();
+    passedOn = true;
+    void ask(question, { preview: early, speaking }).finally(() => {
+      speaking?.restore?.();
       if (pictures.current.current === early) cancelPreview();
     });
     } finally {
-      if (!asking) speaking?.restore?.();
+      if (!passedOn) speaking?.restore?.();
       startQueued();
     }
   }, [ask, cancelPreview, dictT, setMode, stopAudio, t]);

@@ -26,7 +26,7 @@ const MAX_STARTS = 4;
 const HUNG_MS = 10_000;
 /** The longest reply: 600 elements of 80 characters, with room to spare. */
 const MAX_LINE_CHARS = 400_000;
-/** The runners of the local model (never Ollama itself, which starts them and would hand its class on), kept below normal priority while the user speaks (the helper's `low`). */
+/** The runners of the local model (never Ollama itself, which starts them and would hand its class on), kept below normal priority while the user speaks and until the question's screen is captured (the helper's `low`). */
 const MODEL_PROGRAMS = "llama-server,ollama_llama_server";
 /** They are never kept there longer than this. */
 const LOW_MAX_MS = 60_000;

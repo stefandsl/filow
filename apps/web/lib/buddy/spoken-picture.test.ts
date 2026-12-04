@@ -196,6 +196,26 @@ it("keeps the model low until the words are there on a screen that moves, and le
   expect(off.order).toEqual([]);
 });
 
+it("a question whose picture was not still keeps its own priority low for the capture; another question gives it back", async () => {
+  for (const own of [true, false]) {
+    const run = polite({ second: { ...copy(), images: ["first", "other"] } });
+    await vi.advanceTimersByTimeAsync(STILL_MS);
+    await run.started;
+    run.pictures.released();
+    const speaking = run.pictures.speaking;
+    run.pictures.asked(null, own ? speaking : null);
+    expect(run.order).toEqual(own ? ["low"] : ["low", "normal"]);
+    speaking!.restore?.();
+    expect(run.order).toEqual(["low", "normal"]);
+  }
+  const still = polite();
+  await vi.advanceTimersByTimeAsync(STILL_MS);
+  await still.started;
+  still.pictures.asked(still.pictures.current, still.pictures.speaking);
+  expect(still.pictures.current!.abort.signal.aborted).toBe(false);
+  expect(still.order).toEqual(["low", "send"]);
+});
+
 it.each(["reject", "absent"])("sends the picture without a helper: %s", async how => {
   const run = polite({ low: how === "reject" ? Promise.reject(new Error("no helper")) : Promise.resolve(undefined) });
   await vi.advanceTimersByTimeAsync(STILL_MS);
