@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireEngine } from "@/lib/engineAuth";
-import { serverSetup } from "@/lib/buddy/providers";
+import { installedModels, serverSetup } from "@/lib/buddy/providers";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,11 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const denied = requireEngine(req);
   if (denied) return denied;
-  const setup = await serverSetup(new URL(req.url).searchParams.get("setup") ?? "auto");
-  return NextResponse.json({ local: setup.choices.screenHelper.mode }, { headers: { "Cache-Control": "no-store" } });
+  // The installed models, as for the answers themselves: a model already downloaded needs no free disk.
+  const installed = await installedModels();
+  const helper = (await serverSetup(new URL(req.url).searchParams.get("setup") ?? "auto", installed)).choices.screenHelper;
+  // Ollama silent (still starting, or stopped): what is installed is unknown, so a lack of disk is too.
+  // null is not kept by the panel, which asks again with the next question.
+  const local = installed === undefined && helper.mode === "none" && helper.lacking === "disk" ? null : helper.mode;
+  return NextResponse.json({ local }, { headers: { "Cache-Control": "no-store" } });
 }

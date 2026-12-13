@@ -285,6 +285,9 @@ export default function OkFilowPanel() {
     };
   }, [readLocalScreen]);
 
+  // Unknown at the first read (Ollama still starting): asked again once the app has started.
+  useEffect(() => { if (appStarted && localScreen === null) void readLocalScreen(); }, [appStarted, localScreen, readLocalScreen]);
+
   useEffect(() => {
     if (!appStarted || !bridge || !status?.enabled || mode !== "idle" || localScreen === null || sttReady === null) return;
     return warmup.current.schedule(async (signal, claim) => {
@@ -730,7 +733,8 @@ export default function OkFilowPanel() {
     // A continuation follows the eye as it is now, not as it was when the question was first asked.
     // A phone's question goes with its words only: no screenshot is taken at all (askPlan).
     const screenQuestion = plan.capture && asksAboutScreen(question);
-    const local = screenQuestion ? await readLocalScreen() : localScreenRef.current;
+    // Still unknown (Ollama was starting at the first read): asked again; a known mode is cached.
+    const local = screenQuestion || localScreenRef.current === null ? await readLocalScreen() : localScreenRef.current;
     if (abort.signal.aborted || run.current !== id) return;
     const screenAction = screenQuestion ? screenQuestionAction(askRoute(statusRef.current), local,
       statusRef.current?.seeScreen, sessionStorage.getItem("screenRouteAsked") === "1", !!resume) : "answer";

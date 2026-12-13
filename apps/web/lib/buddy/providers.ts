@@ -133,7 +133,8 @@ export function localHelper(setup: Pick<ResolvedSetup, "active" | "choices">, in
   return { model: h.model, pictures, ...(h.pointer && pictures ? { pointer: h.pointer } : {}) };
 }
 
-async function installedModels(signal?: AbortSignal): Promise<string[] | undefined> {
+/** The Ollama tags installed on this PC; undefined when Ollama does not answer within 3 s. */
+export async function installedModels(signal?: AbortSignal): Promise<string[] | undefined> {
   try {
     const timeout = AbortSignal.timeout(3000);
     const res = await fetch(`${OLLAMA_URL()}/api/tags`, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });

@@ -11,6 +11,11 @@ const panel = read("panel/page.tsx");
 const overlay = read("overlay/page.tsx");
 
 describe("the panel and the eye", () => {
+  it("a setup mode still unknown (null) is asked again: once the app has started, and with the next question", () => {
+    expect(panel).toContain("useEffect(() => { if (appStarted && localScreen === null) void readLocalScreen(); }, [appStarted, localScreen, readLocalScreen]);");
+    expect(panel).toContain("const local = screenQuestion || localScreenRef.current === null ? await readLocalScreen() : localScreenRef.current;");
+  });
+
   it("the eye's button and shortcut flip the one setting, as the user's own choice", () => {
     expect(panel).toContain("const got = await b.configure({ seeScreen: eyeToggle(s.seeScreen, askRoute(s), localScreenRef.current) });");
     // the only two writers of the setting in the panel: the eye and the switch, both with on or off
