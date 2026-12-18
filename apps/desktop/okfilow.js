@@ -11,6 +11,7 @@ const globalShortcut = shortcutsFor(electronShortcuts, INPUT_OFF);
 const { keyboardPermission } = require("./mac-permissions");
 const path = require("node:path");
 const os = require("node:os");
+const { randomUUID } = require("node:crypto");
 const { qaHardware } = require("./qa.js");
 const { hookKeys, createShakeInput, createGestures, chordHeld, ARM_MS } = require("./okfilow-gestures");
 const { createReleaseTail, RELEASE_TAIL_MS } = require("./dictation-release");
@@ -30,7 +31,7 @@ const { overlayRects, inkPlacement } = require("./okfilow-rects");
 const { modelBounds } = require("./okfilow-model-place");
 const { answerRoot, defaultAnswerDir, writeAnswer, deleteAnswers } = require("./okfilow-answers");
 const { createElementReader, scanForShot, windowHandle } = require("./okfilow-uia");
-const { holdReason, maskPicture } = require("./okfilow-mask");
+const { holdReason, maskPicture, maskForSave } = require("./okfilow-mask");
 const { stillKey, isBlack } = require("./okfilow-still");
 const { trustedUiSender } = require("./ui-preferences");
 const { createPhoneInbox } = require("./okfilow-phone");
@@ -237,6 +238,13 @@ function createOkFilow(deps) {
    */
   const foreground = deps.foreground || (() => require("./dictation-target").loadTarget()?.info?.() ?? null);
   let frontWindow = "";
+  /**
+   * Every picture taken, by the id it got when it was taken: "" when it is safe to save, else why not (its
+   * password search did not end well). The panel redraws a picture (burnStrokes) before the answer log, so
+   * the bytes change and only the id is kept with it; a picture without a known id is never saved.
+   */
+  const pictureSafety = new Map();
+  const PICTURE_IDS_KEPT = 64;
   function noteFront() {
     try {
       const i = foreground();
@@ -289,7 +297,9 @@ function createOkFilow(deps) {
         const named = scanForShot(uia, [d], { pictures: true, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: [...allWindows(), inkWindow].map(windowHandle).filter(Boolean), front: noteFront() });
         return async (img) => {
           const p = await named.privacy();
-          const masked = maskPicture(img, p.scan, p.rects[0] ?? null, nativeImage);
+          // a saved file can be copied anywhere later: kept only when every password search ended well
+          const masked = maskForSave(img, p, p.rects[0] ?? null, nativeImage);
+          if (masked.why) logLine(`ink: picture not saved: password field (${masked.why})`);
           if (masked.count) logLine(`ink: password field(s) blacked out: ${masked.count}`);
           return masked.img;
         };
@@ -1707,7 +1717,7 @@ function createOkFilow(deps) {
     const compositor = inkStrokes.length ? await import("./ink/picture.mjs") : null;
     const selected = preview ? "" : await Promise.race([selection, new Promise((r) => setTimeout(() => r(""), 1200))]);
     if (!preview) selection = Promise.resolve("");
-    const out = { images: [], screens: [], displays: [], marked: [], selected, elements: [] };
+    const out = { images: [], pictureIds: [], screens: [], displays: [], marked: [], selected, elements: [] };
     /** Each display's place among the screenshots (0: none was taken of it). */
     if (inkStrokes.some(s => !ordered.some(d => d.id === s.displayId))) out.inkOffScreen = true;
     // Password fields: blacked out of every picture before anything else is done with it. A picture that
@@ -1761,6 +1771,7 @@ function createOkFilow(deps) {
       pictured[at] = index;
       if (maxWidth === LOCAL_IMAGE_MAX_WIDTH) try { (out.still ??= []).push(stillKey(img, d)); } catch { (out.still ??= []).push(`${Date.now()}`); }
       out.images.push(`data:image/jpeg;base64,${img.toJPEG(72).toString("base64")}`);
+      out.pictureIds.push(randomUUID());
       out.screens.push({ index, width, height, cursor: d.id === cursor.id });
       out.displays.push({ index, id: d.id, bounds: plan?.bounds ?? d.bounds });
       // What the user circled while asking, on the 0-1000 grid of this screen.
@@ -1779,7 +1790,10 @@ function createOkFilow(deps) {
         displays: ordered.map((d, i) => ({ index: i + 1, id: d.id, bounds: d.bounds })) };
     }
     if (blacked) logLine(`okfilow: password field(s) blacked out: ${blacked}`);
+    // read on this PC when its search did not end well, but never saved with the answer: a saved file can be copied anywhere later
     if (leaveWhy) out.holdIfLeaves = leaveWhy;
+    for (const id of out.pictureIds) pictureSafety.set(id, leaveWhy);
+    while (pictureSafety.size > PICTURE_IDS_KEPT) pictureSafety.delete(pictureSafety.keys().next().value);
     if (wantImages && !out.images.length && !preview) throw new Error(menuText("okfNoCapture"));
     out.elements = preview ? [] : await named(pictured, crops);
     return out;
@@ -1839,6 +1853,20 @@ function createOkFilow(deps) {
   ipcMain.handle("okfilow:answerLog", guard((entry) => {
     const root = cfg().answerLog ? answerRoot(cfg().answerDir, answersFallback()) : "";
     if (!root || !entry || typeof entry !== "object") return "";
+    // a picture is written with the answer only by the id capture gave it, and only when its password search
+    // ended well; a picture with no id, or one this shell did not give, is not written (pictureSafety)
+    if (Array.isArray(entry.images)) {
+      const ids = Array.isArray(entry.pictureIds) ? entry.pictureIds : [];
+      const kept = [];
+      entry.images.forEach((image, i) => {
+        const id = typeof ids[i] === "string" ? ids[i] : "";
+        const why = pictureSafety.has(id) ? pictureSafety.get(id) : "unknown";
+        if (why) logLine(`okfilow: picture not saved: password field (${why})`);
+        else kept.push(image);
+      });
+      entry = { ...entry, images: kept };
+    }
+    delete entry.pictureIds;
     lastAnswerDir = writeAnswer(root, entry);
     logLine(`okfilow: answer saved to ${lastAnswerDir}`);
     return lastAnswerDir;

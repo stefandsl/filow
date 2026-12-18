@@ -16,9 +16,11 @@
 //        window, the app's main window included, is in the picture and is read like any other.
 //        front: the handle of the window that was in front when the question started (or "-"); its password
 //        search goes first. Focus is never read: OK Filow's own panel may have it by now.
-//   -> first {"passwords":{"rects":[[x,y,w,h],...],"front":"ok","held":""}}: every password field of every window
-//        in the picture, at any depth (its own search, its own time). held "timeout" or "failed": a window's search
-//        did not end well (okfilow-mask.js then holds a picture that would leave the PC). Then, after the walk:
+//   -> first {"passwords":{"rects":[[x,y,w,h],...],"covered":[[x,y,w,h],...],"front":"ok","held":""}}: every password field
+//        of every window in the picture, at any depth (its own search, its own time); covered: the whole rectangle of
+//        each window it cannot read (a program run as administrator), blacked out whole. held "timeout" or "failed":
+//        the search of a window it can read did not end well (okfilow-mask.js then holds a picture that would leave
+//        the PC). Then, after the walk:
 //   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost first;
 //        a password field and everything inside it is ["password field","Edit",x,y,w,h,1]: its own name and
 //        value are never written (okfilow.js blacks these out of the screenshot). It is never left out for the
@@ -165,12 +167,35 @@ public static class OkfScan {
 
   /** The password search of all windows together gets this long, apart from the walk's own allowance. */
   const int PASSWORD_MS = 1000;
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+  [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr token, int cls, out int value, int size, out int needed);
+  const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000, TOKEN_QUERY = 8;
+  const int TOKEN_ELEVATION = 20;
+
+  /** Is this process (or the one that owns the window) run as administrator? Not known: counted as yes. */
+  static bool ElevatedProcess(IntPtr process) {
+    IntPtr token;
+    if (!OpenProcessToken(process, TOKEN_QUERY, out token)) return true; // denied: a program above us
+    try { int v, n; return !GetTokenInformation(token, TOKEN_ELEVATION, out v, 4, out n) || v != 0; }
+    finally { CloseHandle(token); }
+  }
+  static bool Elevated(IntPtr window) {
+    uint pid; GetWindowThreadProcessId(window, out pid);
+    if (pid == 0) return true;
+    IntPtr p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+    if (p == IntPtr.Zero) return true;
+    try { return ElevatedProcess(p); } finally { CloseHandle(p); }
+  }
+  static readonly bool SELF_ELEVATED = ElevatedProcess(Process.GetCurrentProcess().Handle);
   const uint OBJID_CLIENT = 0xFFFFFFFC;
   static readonly Condition IS_PASSWORD = new PropertyCondition(AutomationElement.IsPasswordProperty, true);
   /** The search of an earlier scan that has not ended (an app that does not answer): no other starts until it ends. */
   static Thread searcher;
 
-  class Search { public Win W; public readonly List<System.Windows.Rect> Found = new List<System.Windows.Rect>(); public volatile string State = "timeout"; }
+  class Search { public Win W; public readonly List<System.Windows.Rect> Found = new List<System.Windows.Rect>(); public volatile string State = "timeout"; public volatile bool Covered; }
 
   /** A native edit window with the ES_PASSWORD style, a password character, or the MSAA state "protected". */
   static bool SecretEdit(IntPtr h) {
@@ -194,9 +219,21 @@ public static class OkfScan {
    */
   static void SearchWindow(Search s) {
     try {
+      // a program run as administrator: a normal process reads little or nothing of it, so an empty answer
+      // proves nothing; all of it is blacked out instead (Task Manager would otherwise hold every picture)
+      if (Decide.Cover(SELF_ELEVATED, Elevated(s.W.H))) { s.Covered = true; s.State = "ok"; return; }
       AutomationElement root = AutomationElement.FromHandle(s.W.H);
-      foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, IS_PASSWORD)) {
-        try { if (!e.Current.IsOffscreen) s.Found.Add(e.Current.BoundingRectangle); } catch { } // gone meanwhile
+      Action find = delegate() {
+        foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, IS_PASSWORD)) {
+          try { if (!e.Current.IsOffscreen) s.Found.Add(e.Current.BoundingRectangle); } catch { } // gone meanwhile
+        }
+      };
+      find();
+      if (s.Found.Count == 0 && WEB_CLASSES.Contains(s.W.Cls)) {
+        long id = s.W.H.ToInt64();
+        string page = Decide.PageReady(delegate(out string key) { return PageState(root, id, out key); }, blankBefore, PAGE_TRIES, delegate() { Thread.Sleep(PAGE_WAIT_MS); });
+        if (page == "timeout") { s.State = "timeout"; return; }
+        if (page == "came") find(); // its page came in while we waited
       }
       var edits = new List<IntPtr>();
       EnumChildWindows(s.W.H, delegate(IntPtr h, IntPtr l) { if (IsWindowVisible(h)) edits.Add(h); return true; }, IntPtr.Zero);
@@ -208,48 +245,67 @@ public static class OkfScan {
     } catch { s.State = "failed"; }
   }
 
+  /** Browser engines whose page a screen reader gets only some time after it first asks (Chromium, Edge, Electron, WebView2, Firefox). */
+  static readonly HashSet<string> WEB_CLASSES = new HashSet<string>(new string[] { "Chrome_WidgetWin_0", "Chrome_WidgetWin_1", "MozillaWindowClass" });
   /**
-   * The password search, as JSON: the rectangles on these screens of every password field of every window
-   * in the picture, whatever its depth; `front` how the search of the window that was in front when the
-   * question started went ("ok", "timeout", "failed"; "gone": not on these screens; "none": not given);
-   * `held` "timeout" or "failed" when any window's search did not end well, else "". It has its own time.
+   * Pages (a window and its document element's runtime id) that were empty after the wait in an earlier scan:
+   * a blank page. A new page in the same window has a new document, so it is waited for again (Decide.PageReady).
    */
-  static string Passwords(List<Win> wins, long front, int sx, int sy, int sw, int sh, HashSet<long> skip) {
-    var searches = new List<Search>();
-    // the window in front first: it is the most likely to hold the field
-    wins.Sort(delegate(Win a, Win b) { return (b.H.ToInt64() == front ? 1 : 0) - (a.H.ToInt64() == front ? 1 : 0); });
-    foreach (Win w in wins) {
+  static readonly HashSet<string> blankBefore = new HashSet<string>();
+  const int PAGE_WAIT_MS = 150, PAGE_TRIES = 3;
+
+  static string PageState(AutomationElement root, long id, out string page) {
+    page = "";
+    AutomationElement doc = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document));
+    if (doc == null) return "none";
+    page = id + ":" + string.Join(".", Array.ConvertAll(doc.GetRuntimeId(), delegate(int v) { return v.ToString(CultureInfo.InvariantCulture); }));
+    return TreeWalker.ControlViewWalker.GetFirstChild(doc) == null ? "empty" : "full";
+  }
+
+  /** The windows to search: in the picture, not OK Filow's own, not the desktop, and not searched yet; the one in front first. */
+  static List<Search> ToSearch(HashSet<long> seen, long front, int sx, int sy, int sw, int sh, HashSet<long> skip) {
+    var list = new List<Search>();
+    foreach (Win w in Windows()) {
       long id = w.H.ToInt64();
       if (skip.Contains(id) || w.Cls == "Progman" || w.Cls == "WorkerW") continue;
       if (!(w.R.R > sx && w.R.L < sx + sw && w.R.B > sy && w.R.T < sy + sh)) continue;
-      searches.Add(new Search { W = w });
+      if (seen.Add(id)) list.Add(new Search { W = w });
     }
-    // One window after the other on a thread of its own (UI Automation fails when many windows are asked at
-    // once), stopped at the end of its time; a window not reached by then is a timeout.
-    if (searcher == null || !searcher.IsAlive) {
-      var over = new bool[1];
-      searcher = new Thread(delegate() { foreach (Search s in searches) { lock (over) if (over[0]) return; SearchWindow(s); } });
-      searcher.IsBackground = true;
-      searcher.Start();
-      if (!searcher.Join(PASSWORD_MS)) lock (over) over[0] = true;
-    }
-    var json = new StringBuilder("{\"rects\":[");
-    int n = 0; string held = "", frontState = front == 0 ? "none" : "gone";
-    foreach (Search s in searches) {
-      string state = s.State; // read once: a late thread may still change it
-      if (state != "ok") { if (held != "failed") held = state; if (s.W.H.ToInt64() == front) frontState = state; continue; }
-      if (s.W.H.ToInt64() == front) frontState = "ok";
-      foreach (System.Windows.Rect r in s.Found.ToArray()) {
-        if (r.IsEmpty || !(r.Width >= 1) || !(r.Height >= 1) || double.IsInfinity(r.Width) || double.IsInfinity(r.Height)) continue;
-        if (r.Right <= sx || r.X >= sx + sw || r.Bottom <= sy || r.Y >= sy + sh) continue; // off these screens
-        int x = (int)Math.Floor(r.X), y = (int)Math.Floor(r.Y);
-        if (n++ > 0) json.Append(',');
-        json.Append('[').Append(x).Append(',').Append(y).Append(',').Append((int)Math.Ceiling(r.Right) - x).Append(',').Append((int)Math.Ceiling(r.Bottom) - y).Append(']');
-      }
-    }
-    return json.Append("],\"front\":\"").Append(frontState).Append("\",\"held\":\"").Append(held).Append("\"}").ToString();
+    list.Sort(delegate(Search a, Search b) { return (b.W.H.ToInt64() == front ? 1 : 0) - (a.W.H.ToInt64() == front ? 1 : 0); });
+    return list;
   }
 
+  /** The password search (Decide.Summary gives its JSON). It has its own time; the window list is read again after each round. */
+  static string Passwords(long front, int sx, int sy, int sw, int sh, HashSet<long> skip) {
+    var seen = new HashSet<long>();
+    var clock = Stopwatch.StartNew();
+    // One window after the other on a thread of its own (UI Automation fails when many windows are asked at
+    // once), stopped at the end of its time. A window that opened meanwhile is searched in the next round;
+    // one still not searched at the end stays a timeout.
+    List<Search> searches = Decide.Rounds<Search>(
+      delegate() { return ToSearch(seen, front, sx, sy, sw, sh, skip); },
+      delegate(List<Search> fresh, int left) {
+        var over = new bool[1];
+        searcher = new Thread(delegate() { foreach (Search s in fresh) { lock (over) if (over[0] || stopWarm) return; SearchWindow(s); } });
+        searcher.IsBackground = true;
+        searcher.Start();
+        if (searcher.Join(left) && !stopWarm) return true;
+        lock (over) over[0] = true;
+        return false;
+      },
+      delegate() { return (int)clock.ElapsedMilliseconds; },
+      PASSWORD_MS, 3, searcher != null && searcher.IsAlive);
+    var results = new List<WindowResult>();
+    foreach (Search s in searches) {
+      var r = new WindowResult { Id = s.W.H.ToInt64(), State = s.State, Covered = s.Covered, Window = new Box(s.W.R.L, s.W.R.T, s.W.R.R, s.W.R.B) };
+      foreach (System.Windows.Rect f in s.Found.ToArray()) {
+        if (f.IsEmpty || !(f.Width >= 1) || !(f.Height >= 1) || double.IsInfinity(f.Width) || double.IsInfinity(f.Height)) continue;
+        r.Found.Add(new Box((int)Math.Floor(f.X), (int)Math.Floor(f.Y), (int)Math.Ceiling(f.Right), (int)Math.Ceiling(f.Bottom))); // rounded outwards
+      }
+      results.Add(r);
+    }
+    return Decide.Summary(results, front, new Box(sx, sy, sx + sw, sy + sh));
+  }
   class Node { public AutomationElement E; public int Depth; public bool Secret; }
 
   class Win { public IntPtr H; public string Cls; public RECT R; }
@@ -276,10 +332,29 @@ public static class OkfScan {
     return b.ToString();
   }
 
+  /**
+   * The first password search after the helper starts, done at once with no question: UI Automation's first
+   * calls are slow, and a blank browser page is learned here, so the first question does not hold for them.
+   */
+  static Thread warm;
+  /** Set when a question comes: the first search stops after the window it is in, so the question does not wait for all. */
+  static volatile bool stopWarm;
+  const int WARM_WAIT_MS = 1100;
+
   static string Scan(int sx, int sy, int sw, int sh, int budget, int max, HashSet<long> skip, long front, Action<string> early) {
-    List<Win> wins = Windows();
+    if (warm != null) {
+      // a question soon after the start waits a little for the first search (and its thread) to end
+      var waited = Stopwatch.StartNew();
+      stopWarm = true;
+      warm.Join(WARM_WAIT_MS);
+      Thread left = searcher;
+      if (left != null) left.Join(Math.Max(0, WARM_WAIT_MS - (int)waited.ElapsedMilliseconds));
+      stopWarm = false;
+      warm = null;
+    }
     // The password search first and on its own line, with its own time: it is known even when the walk below runs out of time.
-    early("{\"passwords\":" + Passwords(new List<Win>(wins), front, sx, sy, sw, sh, skip) + "}");
+    early("{\"passwords\":" + Passwords(front, sx, sy, sw, sh, skip) + "}");
+    List<Win> wins = Windows();
     var clock = Stopwatch.StartNew();
     var above = new List<RECT>(); // the windows already walked: they cover what comes after
     var json = new StringBuilder("\"elements\":[");
@@ -376,6 +451,9 @@ public static class OkfScan {
     var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
     Action<string> say = delegate(string text) { lock (output) { try { output.WriteLine(text); } catch (IOException) { } } };
     say("{\"ready\":true}");
+    warm = new Thread(delegate() { try { Passwords(0, -32768, -32768, 65536, 65536, new HashSet<long>()); } catch { } });
+    warm.IsBackground = true;
+    warm.Start();
     // Lines are read apart from the scans: a scan that hangs in an app never keeps a priority down.
     var scans = new BlockingCollection<string>();
     var reader = new Thread(delegate() {

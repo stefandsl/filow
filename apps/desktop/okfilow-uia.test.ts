@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
 import { existsSync, readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Scan = { elements: unknown[]; ms: number; partial: boolean } | null;
@@ -85,13 +85,19 @@ describe("password fields in the helper's answer", () => {
     h.say('{"ms":20,"partial":false,"elements":[]}\n');
     await expect(p).resolves.toEqual({ ms: 20, partial: false, elements: [], passwords: { rects: [{ x: 1930, y: 10, width: 100, height: 20 }], front: "ok", held: "" } });
     // a search that timed out or failed in some window; an answer that is not one is held as failed
-    for (const [line, held] of [['{"rects":[],"front":"timeout","held":"timeout"}', "timeout"], ['{"rects":[],"front":"ok","held":"failed"}', "failed"], ["null", "failed"], ['{"rects":[[1,2,0,5]],"front":"ok","held":""}', "failed"], ['{"rects":[],"front":"ok","held":"odd"}', "failed"]] as const) {
+    for (const [line, held] of [['{"rects":[],"front":"timeout","held":"timeout"}', "timeout"], ['{"rects":[],"front":"ok","held":"failed"}', "failed"], ["null", "failed"], ['{"rects":[[1,2,0,5]],"front":"ok","held":""}', "failed"], ['{"rects":[],"front":"ok","held":"odd"}', "failed"], ['{"rects":[],"front":"elevated","held":"elevated"}', "failed"], ['{"rects":[],"covered":[[1,2,3,0]],"front":"ok","held":""}', "failed"]] as const) {
       p = r.scan(RECT);
       await vi.advanceTimersByTimeAsync(0);
       h.say(`{"passwords":${line}}\n`);
       h.say('{"ms":20,"partial":false,"elements":[]}\n');
       expect(((await p) as { passwords: { held: string } }).passwords.held).toBe(held);
     }
+    // a window of a program run as administrator: its whole rectangle comes back to be blacked out, nothing held
+    p = r.scan(RECT);
+    await vi.advanceTimersByTimeAsync(0);
+    h.say('{"passwords":{"rects":[],"covered":[[1000,200,600,500]],"front":"ok","held":""}}\n');
+    h.say('{"ms":20,"partial":false,"elements":[]}\n');
+    expect(((await p) as { passwords: unknown }).passwords).toEqual({ rects: [], covered: [{ x: 1000, y: 200, width: 600, height: 500 }], front: "ok", held: "" });
     // the walk failed after the search was told
     p = r.scan(RECT);
     await vi.advanceTimersByTimeAsync(0);
@@ -175,17 +181,111 @@ describe("password fields in the helper's answer", () => {
     expect(cs).toContain("if (secret) keep(PASSWORD, type, r.X, r.Y, r.Width, r.Height, true);");
     expect(cs).toContain('Append(secret ? ",1]" : "]")');
     // its own search of every window for password fields, at any depth, before the walk and with its own time
-    expect(cs).toContain('early("{\\"passwords\\":" + Passwords(new List<Win>(wins), front, sx, sy, sw, sh, skip) + "}");');
+    expect(cs).toContain('early("{\\"passwords\\":" + Passwords(front, sx, sy, sw, sh, skip) + "}");');
     expect(cs).toContain("root.FindAll(TreeScope.Descendants, IS_PASSWORD)");
     expect(cs).toContain("new PropertyCondition(AutomationElement.IsPasswordProperty, true)");
     expect(cs).toContain("if (SecretEdit(h) && GetWindowRect(h, out r))");
-    expect(cs).toContain("if (!searcher.Join(PASSWORD_MS)) lock (over) over[0] = true;");
+    // the decisions (rounds, page retry, elevation) are run in "the password search decisions" below; here only that the helper uses them
+    expect(cs).toContain("List<Search> searches = Decide.Rounds<Search>(");
+    expect(cs).toContain("PASSWORD_MS, 3, searcher != null && searcher.IsAlive);");
+    expect(cs).toContain("string page = Decide.PageReady(delegate(out string key) { return PageState(root, id, out key); }, blankBefore, PAGE_TRIES, delegate() { Thread.Sleep(PAGE_WAIT_MS); });");
+    expect(cs).toContain('if (page == "timeout") { s.State = "timeout"; return; }');
+    expect(cs).toContain('if (Decide.Cover(SELF_ELEVATED, Elevated(s.W.H))) { s.Covered = true; s.State = "ok"; return; }');
+    expect(cs).toContain("return Decide.Summary(results, front, new Box(sx, sy, sx + sw, sy + sh));");
+    expect(cs).toContain('page = id + ":" + string.Join(".", Array.ConvertAll(doc.GetRuntimeId(), ');
+    expect(cs).toContain("if (!OpenProcessToken(process, TOKEN_QUERY, out token)) return true; // denied: a program above us");
     expect(cs).toMatch(/const int PASSWORD_MS = (\d+);/);
     // focus is never read: OK Filow's panel may have it by the time the picture is taken
     expect(cs).not.toMatch(/FocusedElement|GetFocus|GetForegroundWindow/);
     expect(cs).not.toMatch(/ValuePattern|ValueProperty|TextPattern|get_accValue/);
   });
 });
+
+// The decisions of the password search (okfilow-uia-decide.cs), compiled here with a small test program and
+// run: a wrong rule fails here, not only a changed line of source. Windows only (the compiler ships with it).
+describe.runIf(process.platform === "win32")("the password search decisions, run", () => {
+  let ask: (lines: string[]) => string[];
+  beforeAll(async () => {
+    const path = require("node:path") as typeof import("node:path");
+    const fs = require("node:fs") as typeof import("node:fs");
+    const { execFileSync, spawnSync } = require("node:child_process") as typeof import("node:child_process");
+    const { cscArgs, frameworkDir } = (await import("./native/uia/build.mjs")) as { cscArgs(fw: string, src: string[], out: string): string[]; frameworkDir(): string };
+    const dir = path.resolve(__dirname, "../../tmp/uia-decide-test");
+    fs.mkdirSync(dir, { recursive: true });
+    const exe = path.join(dir, `decide-${process.pid}.exe`);
+    const fw = frameworkDir();
+    execFileSync(path.join(fw, "csc.exe"), cscArgs(fw, [path.join(__dirname, "native/uia/okfilow-uia-decide.cs"), path.join(__dirname, "native/uia/test/okfilow-uia-decide-test.cs")], exe), { stdio: "pipe", windowsHide: true });
+    ask = (lines) => {
+      const run = spawnSync(exe, [], { input: `${lines.join("\n")}\n`, encoding: "utf8", timeout: 15_000, windowsHide: true });
+      return run.stdout.split(/\r?\n/).filter(Boolean);
+    };
+  }, 60_000);
+
+  it("a window is blacked out instead of read when it runs as administrator or that is not known, unless we do too", () => {
+    expect(ask(["cover 0 1", "cover 0 ?", "cover 0 0", "cover 1 1", "cover 1 ?"])).toEqual(["1", "1", "0", "0", "0"]);
+  });
+
+  it("asks an empty browser page again; one that stays empty is a timeout unless the same page was blank before", () => {
+    expect(ask([
+      "page full:w-1 - 3",
+      "page none - 3",
+      "page empty:w-1,empty:w-1,full:w-1 - 3",
+      "page empty:w-1 - 3",
+      "page empty:w-1 w-1 3",
+      // the same window with a new page (a login page loading after a blank one): asked again, a timeout
+      "page empty:w-2 w-1 3",
+    ])).toEqual([
+      "ready reads=1 waits=0 blank=",
+      "ready reads=1 waits=0 blank=",
+      "came reads=3 waits=2 blank=",
+      "timeout reads=4 waits=3 blank=w-1",
+      "ready reads=1 waits=0 blank=w-1",
+      "timeout reads=4 waits=3 blank=w-1/w-2",
+    ]);
+  });
+
+  it("reads the window list again after each round, stops at the end of its time, and keeps windows never searched", () => {
+    expect(ask([
+      "rounds 1000 3 0 a,b|c|- 1,1 100,200,300",
+      // a round that runs out of time ends the search: a window that opened meanwhile stays unsearched
+      "rounds 1000 3 0 a,b|c|d 0 100",
+      "rounds 1000 3 0 a|b|c 1 100,1000,1000",
+      // an earlier search that has not ended: no round at all
+      "rounds 1000 3 1 a|b 1 0",
+      "rounds 1000 3 0 a|b|c|d 1 0",
+    ])).toEqual([
+      "all=a,b,c runs=a,b:900|c:800",
+      "all=a,b,c runs=a,b:900",
+      "all=a,b,c runs=a:900",
+      "all=a runs=",
+      "all=a,b,c,d runs=a:1000|b:1000|c:1000",
+    ]);
+  });
+
+  it("answers with the fields, the whole of each unreadable window, the front window's state and why it holds", () => {
+    const json = (s: string) => JSON.parse(s) as unknown;
+    const [alone, seeThroughAbove, edge, fields, held, failedFirst] = ask([
+      "summary 7 0,0,1360,768 7:ok:1:100,100,1281,680:-",
+      // a window above it (a full-screen one, or a see-through WinUI one): the elevated window is still covered whole
+      "summary 0 0,0,1360,768 1:ok:0:0,0,1360,768:- 7:ok:1:100,100,1281,680:-",
+      // cut only to these screens
+      "summary 0 0,0,2000,1080 7:ok:1:1900,100,2100,300:-",
+      "summary 0 0,0,100,100 1:ok:0:0,0,100,100:10,10,20,20/200,200,210,210",
+      "summary 2 0,0,10,10 1:timeout:0:0,0,1,1:- 2:failed:0:0,0,1,1:-",
+      "summary 3 0,0,10,10 1:failed:0:0,0,1,1:- 2:timeout:0:0,0,1,1:-",
+    ]);
+    expect(json(alone)).toEqual({ rects: [], covered: [[100, 100, 1181, 580]], front: "ok", held: "" });
+    expect(json(seeThroughAbove)).toEqual({ rects: [], covered: [[100, 100, 1181, 580]], front: "none", held: "" });
+    expect(json(edge)).toEqual({ rects: [], covered: [[1900, 100, 100, 200]], front: "none", held: "" });
+    expect(json(fields)).toEqual({ rects: [[10, 10, 10, 10]], covered: [], front: "none", held: "" });
+    expect(json(held)).toEqual({ rects: [], covered: [], front: "failed", held: "failed" });
+    expect(json(failedFirst)).toEqual({ rects: [], covered: [], front: "gone", held: "failed" });
+  });
+
+  it("never trusts another window to hide an unreadable one: no z-order or transparency rule in the helper", () => {
+    const sources = ["./native/uia/okfilow-uia.cs", "./native/uia/okfilow-uia-decide.cs"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
+    expect(sources).not.toMatch(/AboveEach|List<Box> Visible\(|Decide\.Visible|Layered|WS_EX_LAYERED|0x80000/);
+  });});
 
 describe("the reader", () => {
   it("waits for the walk, the desktop icons' extra 0.3 s and a margin before it gives an answer up", () => {
@@ -194,6 +294,12 @@ describe("the reader", () => {
     // the helper's own password search time is what the reader waits for first
     const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
     expect(cs).toContain("const int PASSWORD_MS = 1000;");
+    // the first search runs when the helper starts (UI Automation's first calls are slow; blank pages are learned),
+    // and a question stops it after the window it is in and waits for it at most this long
+    expect(cs).toContain("warm = new Thread(delegate() { try { Passwords(0, -32768, -32768, 65536, 65536, new HashSet<long>()); } catch { } });");
+    expect(cs).toContain("const int WARM_WAIT_MS = 1100;");
+    expect(cs).toContain("if (searcher.Join(left) && !stopWarm) return true;");
+    expect(SCAN_TIMEOUT_MS).toBeGreaterThan(1100 + 1000);
   });
 
   it("does nothing off Windows: no process, scan gives null", async () => {
@@ -489,7 +595,7 @@ describe("packaging", () => {
   });
 
   it("the helper gives no input and changes no window: no input, focus, window or network calls in its source", () => {
-    const source = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
+    const source = ["./native/uia/okfilow-uia.cs", "./native/uia/okfilow-uia-decide.cs"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
     // one message only, and it only reads: the password character of an edit window
     const sends = [...source.matchAll(/SendMessageTimeout\((?!IntPtr h)([^,]+), (\w+)/g)].map((m) => m[2]);
     expect([...new Set(sends)]).toEqual(["EM_GETPASSWORDCHAR"]);
@@ -500,7 +606,7 @@ describe("packaging", () => {
     expect(cs).not.toMatch(/Pattern\b|GetCurrentPattern|accDoDefaultAction|accSelect|\.Invoke\(|SetValue|Toggle|Expand|ScrollIntoView|SetFocus/);
     // the only Windows functions it calls: these
     const imports = [...source.matchAll(/\[DllImport\("(\w+\.dll)"[^\]]*\]\s*static extern \w+ (\w+)\(/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect([...new Set(imports)].sort()).toEqual(["advapi32.dll OpenProcessToken", "dwmapi.dll DwmGetWindowAttribute", "kernel32.dll CloseHandle", "oleacc.dll AccessibleObjectFromWindow", "user32.dll EnumChildWindows", "user32.dll EnumWindows", "user32.dll GetClassName", "user32.dll GetWindowLong", "user32.dll GetWindowRect", "user32.dll IsIconic", "user32.dll IsWindowVisible", "user32.dll SendMessageTimeout", "user32.dll SetProcessDpiAwarenessContext"]);
+    expect([...new Set(imports)].sort()).toEqual(["advapi32.dll GetTokenInformation", "advapi32.dll OpenProcessToken", "dwmapi.dll DwmGetWindowAttribute", "kernel32.dll CloseHandle", "kernel32.dll OpenProcess", "oleacc.dll AccessibleObjectFromWindow", "user32.dll EnumChildWindows", "user32.dll EnumWindows", "user32.dll GetClassName", "user32.dll GetWindowLong", "user32.dll GetWindowRect", "user32.dll GetWindowThreadProcessId", "user32.dll IsIconic", "user32.dll IsWindowVisible", "user32.dll SendMessageTimeout", "user32.dll SetProcessDpiAwarenessContext"]);
   });
 
   it("is compiled by the .NET Framework's own csc.exe, for any CPU, against UI Automation and MSAA only", async () => {
@@ -528,6 +634,56 @@ it("keeps Windows DataItem controls in the worksheet capture", () => {
 // nothing, and ends when asked. Windows only.
 describe.runIf(process.platform === "win32")("the real helper on Windows", () => {
   beforeEach(() => { vi.useRealTimers(); });
+
+  it("finds a real password box (a WinForms TextBox with a password character) by its rectangle, and never prints its value", async () => {
+    const path = require("node:path") as typeof import("node:path");
+    const { spawn } = require("node:child_process") as typeof import("node:child_process");
+    const { build } = (await import("./native/uia/build.mjs")) as { build(o: { outDir: string; log?: (l: string) => void }): string };
+    const exe = build({ outDir: path.resolve(__dirname, "../../tmp/uia-test"), log: () => {} });
+    const SECRET = "x24-not-a-real-password";
+    // a small window of its own, in physical pixels, that tells where its password box is and its handle
+    const script = [
+      "Add-Type -AssemblyName System.Windows.Forms",
+      "Add-Type -Namespace X24 -Name Dpi -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware();'",
+      "[X24.Dpi]::SetProcessDPIAware() | Out-Null",
+      "$f = New-Object System.Windows.Forms.Form; $f.StartPosition = 'Manual'; $f.Left = 120; $f.Top = 120; $f.Width = 360; $f.Height = 160; $f.TopMost = $true; $f.ShowInTaskbar = $false",
+      `$t = New-Object System.Windows.Forms.TextBox; $t.PasswordChar = '*'; $t.Text = '${SECRET}'; $t.Left = 20; $t.Top = 30; $t.Width = 200; $f.Controls.Add($t)`,
+      "$f.add_Shown({ $r = $f.RectangleToScreen($t.Bounds); [Console]::Out.WriteLine(\"BOX $($f.Handle) $($r.X) $($r.Y) $($r.Width) $($r.Height)\"); [Console]::Out.Flush() })",
+      "$k = New-Object System.Windows.Forms.Timer; $k.Interval = 30000; $k.add_Tick({ $f.Close() }); $k.Start()",
+      "[System.Windows.Forms.Application]::Run($f)",
+    ].join("\n");
+    const form = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "-"], { stdio: ["pipe", "pipe", "ignore"] });
+    form.stdin.end(script);
+    try {
+      const box = await new Promise<number[]>((ok, fail) => {
+        let text = "";
+        const timer = setTimeout(() => fail(new Error("the test window did not open")), 25_000);
+        form.stdout.on("data", (d: Buffer) => {
+          text += d;
+          const m = /BOX (\d+) (-?\d+) (-?\d+) (\d+) (\d+)/.exec(text);
+          if (m) { clearTimeout(timer); ok(m.slice(1).map(Number)); }
+        });
+      });
+      const [hwnd, x, y, w, h] = box;
+      const helper = spawn(exe, [], { stdio: ["pipe", "pipe", "ignore"] });
+      const said = await new Promise<string[]>((ok) => {
+        let text = "";
+        const timer = setTimeout(() => { helper.kill(); ok(text.split("\n")); }, 15_000);
+        helper.stdout.on("data", (d: Buffer) => {
+          text += d;
+          if (text.includes('{"ready":true}') && !text.includes("SENT")) { text += "SENT\n"; helper.stdin.write(`scan ${x - 50} ${y - 50} ${w + 100} ${h + 100} 300 600 - ${hwnd}\n`); }
+          if (/"elements":/.test(text)) { clearTimeout(timer); helper.stdin.end("quit\n"); helper.on("exit", () => ok(text.split("\n"))); }
+        });
+      });
+      const passwords = JSON.parse(said.find((l) => l.startsWith('{"passwords"'))!).passwords;
+      // another window on this PC may hold (a blank browser page seen for the first time); this one was searched and is fine
+      expect(passwords.front).toBe("ok");
+      expect(passwords.rects).toContainEqual([x, y, w, h]);
+      expect(said.join("\n")).not.toContain(SECRET);
+    } finally {
+      form.kill();
+    }
+  }, 60_000);
   it("builds, says it is ready, answers a scan and a bad request, and quits", async () => {
     const path = require("node:path") as typeof import("node:path");
     const { build } = (await import("./native/uia/build.mjs")) as { build(o: { outDir: string; log?: (l: string) => void }): string };
@@ -543,7 +699,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
     const run = spawnSync(exe, [], { input: "scan 1 2\nhello\nscan 0 0 10 10 300 600\nscan 0 0 10 10 300 600 12,abc\nscan -100000 -100000 10 10 300 600 1,2 77\nscan 0 0 10 10 300 600 - 7x\nquit\n", encoding: "utf8", timeout: 10_000 });
     // the password search comes first, on its own line: no window on these screens, so nothing searched; a bad front is a bad request
     const said = run.stdout.split("\n").filter(Boolean).map((l) => l.replace(/"ms":\d+/, '"ms":0'));
-    expect(said[5]).toBe('{"passwords":{"rects":[],"front":"gone","held":""}}');
+    expect(said[5]).toBe('{"passwords":{"rects":[],"covered":[],"front":"gone","held":""}}');
     expect(said.filter((_, i) => i !== 5)).toEqual(['{"ready":true}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"ms":0,"partial":false,"elements":[]}', '{"error":"bad request"}']);
     expect(run.status).toBe(0);
   }, 30_000);

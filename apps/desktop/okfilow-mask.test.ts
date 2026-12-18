@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
 type Rect = { x: number; y: number; width: number; height: number };
-const { passwordRects, holdReason, pictureRects, fillBlack, MARGIN_PX } = require("./okfilow-mask.js") as {
+const { passwordRects, holdReason, pictureRects, fillBlack, maskForSave, MARGIN_PX } = require("./okfilow-mask.js") as {
   passwordRects(scan: unknown): Rect[];
   holdReason(privacy: unknown, leaves: boolean): string;
   pictureRects(rects: Rect[], display: Rect, size: { width: number; height: number }, margin?: number): Array<{ x1: number; y1: number; x2: number; y2: number }>;
   fillBlack(img: unknown, rects: Array<{ x1: number; y1: number; x2: number; y2: number }>, nativeImage: unknown): unknown;
+  maskForSave(img: unknown, privacy: unknown, display: Rect | null, nativeImage: unknown): { img: unknown; count: number; why: string };
   MARGIN_PX: number;
 };
 
@@ -46,6 +47,7 @@ describe("holding a picture that leaves the PC: it fails closed", () => {
     ["no scan: it failed", { scan: null, miss: "failed" }, "failed"],
     ["no password search in the answer (an old helper)", { scan: scan({}) }, "search unknown"],
     ["a window's password search timed out", { scan: scan({ passwords: { rects: [rect], front: "ok", held: "timeout" } }) }, "timeout"],
+    ["a window of a program run as administrator: all of it is blacked out, not held", { scan: scan({ passwords: { rects: [], covered: [rect], front: "ok", held: "" } }) }, ""],
     ["the front window's password search failed", { scan: scan({ passwords: { rects: [], front: "failed", held: "failed" } }) }, "failed"],
     ["every search ended well: the fields found are masked", { scan: scan({ passwords: { rects: [rect], front: "ok", held: "" } }) }, ""],
     ["the general walk ran out of time, the search did not", { scan: scan({ failed: true, partial: true, passwords: { rects: [rect], front: "ok", held: "" } }) }, ""],
@@ -72,5 +74,39 @@ describe("two screens at different scaling", () => {
       expect(pictureRects(found, rects[1], { width: 1280, height: 720 }, 4)).toEqual([{ x1: 317, y1: 197, x2: 523, y2: 243 }]);
       expect(pictureRects(found, rects[0], { width: 1920, height: 1080 }, 4)).toEqual([]);
     });
+  });
+});
+describe("a picture saved to a file (ink saves to Pictures) fails closed, also on this PC", () => {
+  const size = { width: 20, height: 10 };
+  const img = (px: Buffer) => ({ getSize: () => size, toBitmap: () => px, isEmpty: () => false });
+  const nativeImage = { createFromBitmap: (px: Buffer) => img(Buffer.from(px)) };
+  const display = { x: 0, y: 0, width: 20, height: 10 };
+  const white = () => img(Buffer.alloc(20 * 10 * 4, 255));
+  const search = (held: string, rects: Rect[] = []) => ({ scan: { elements: [], passwords: { rects, front: "ok", held } }, rects: [display], miss: null });
+  it.each([
+    ["timeout", search("timeout")],
+    ["failed", search("failed")],
+   ["timeout", { scan: null, rects: [], miss: "timeout" }],
+    ["missing", { scan: null, rects: [], miss: "missing" }],
+    ["search unknown", { scan: { elements: [] }, rects: [display], miss: null }],
+  ])("not saved when %s", (why, privacy) => {
+    expect(maskForSave(white(), privacy, display, nativeImage)).toEqual({ img: null, count: 0, why });
+  });
+  it("saved with the fields black when every search ended well; a screen whose place is unknown is not saved", () => {
+    const got = maskForSave(white(), search("", [{ x: 8, y: 4, width: 2, height: 2 }]), display, nativeImage);
+    expect(got.why).toBe("");
+    expect(got.count).toBe(1);
+    const px = (got.img as { toBitmap(): Buffer }).toBitmap();
+    expect([...px.subarray((5 * 20 + 9) * 4, (5 * 20 + 9) * 4 + 4)]).toEqual([0, 0, 0, 255]);
+    // a window of a program run as administrator: all of it black, saved
+    const admin = { scan: { elements: [], passwords: { rects: [], covered: [{ x: 0, y: 0, width: 10, height: 10 }], front: "ok", held: "" } }, rects: [display], miss: null };
+    const covered = maskForSave(white(), admin, display, nativeImage);
+    expect(covered.why).toBe("");
+    const cpx = (covered.img as { toBitmap(): Buffer }).toBitmap();
+    expect([...cpx.subarray((9 * 20 + 9) * 4, (9 * 20 + 9) * 4 + 4)]).toEqual([0, 0, 0, 255]);
+    expect([...cpx.subarray((9 * 20 + 19) * 4, (9 * 20 + 19) * 4 + 4)]).toEqual([255, 255, 255, 255]);
+    expect(maskForSave(white(), search(""), null, nativeImage).why).toBe("failed");
+    // nothing to ask (not Windows): saved as it is
+    expect(maskForSave(white(), { scan: null, rects: [], miss: null }, display, nativeImage).why).toBe("");
   });
 });

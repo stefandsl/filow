@@ -49,6 +49,9 @@ describe("the panel and the eye", () => {
     expect(panel).toContain("const leaves = leavesThisPc(route, viaServer);");
     expect(panel).toContain("const pictureHeld = Boolean(shot.held) || (leaves && Boolean(shot.holdIfLeaves));");
     expect(panel).toContain("if (leaves && shot.holdIfLeaves && seeing) b.pictureHeld?.(shot.holdIfLeaves);");
+    // the answer log saves a redrawn (burnStrokes) picture only by the id capture gave it, index for index
+    expect(panel).toContain("images: shot.userInk ? [] : images, pictureIds: shot.userInk ? [] : shot.pictureIds ?? [],");
+    expect(panel).toContain("? await Promise.all(shot.images.map((img, i) => burnStrokes(img, ");
     // the notice uses the same rule
     expect(panel).toMatch(/const leaves = leavesThisPc\(route, viaServer\);\n(?:\s*\/\/.*\n)*\s*const pictureHeld = [^\n]*\n\s*if \(leaves\) \{/);
   });

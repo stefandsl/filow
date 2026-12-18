@@ -48,22 +48,30 @@ function isPasswordRow(row) {
 }
 
 /**
- * The helper's password search: { rects, front, held }. rects in physical pixels; front how the search of
- * the window in front went ("ok", "timeout", "failed", "gone", "none"); held "timeout" or "failed" when any
- * window's search did not end well, else "". An answer that is not one is held as "failed".
+ * The helper's password search: { rects, front, held, covered? }. rects in physical pixels; covered the whole
+ * rectangle of each window a normal process cannot read (a program run as administrator), blacked out like a
+ * field and never a reason to hold; front how the search of the window in front went ("ok", "timeout",
+ * "failed", "gone", "none"); held "timeout" or "failed" when the search of a window it should read did not
+ * end well, else "". An answer that is not one is held as "failed".
  */
 function toPasswords(p) {
-  if (!p || typeof p !== "object" || !Array.isArray(p.rects)) return { rects: [], front: "", held: "failed" };
-  const rects = [];
-  for (const r of p.rects) {
-    const [x, y, width, height] = Array.isArray(r) ? r.map(Number) : [];
-    if (![x, y, width, height].every(Number.isFinite) || !(width > 0) || !(height > 0)) return { rects: [], front: "", held: "failed" };
-    rects.push({ x, y, width, height });
-  }
+  const bad = { rects: [], front: "", held: "failed" };
+  if (!p || typeof p !== "object" || !Array.isArray(p.rects)) return bad;
+  const toRects = (list) => {
+    const out = [];
+    for (const r of list) {
+      const [x, y, width, height] = Array.isArray(r) ? r.map(Number) : [];
+      if (![x, y, width, height].every(Number.isFinite) || !(width > 0) || !(height > 0)) return null;
+      out.push({ x, y, width, height });
+    }
+    return out;
+  };
+  const rects = toRects(p.rects);
+  const covered = toRects(Array.isArray(p.covered) ? p.covered : []);
+  if (!rects || !covered) return bad;
   const held = p.held === "" ? "" : p.held === "timeout" ? "timeout" : "failed";
-  return { rects, front: typeof p.front === "string" ? p.front.slice(0, 10) : "", held };
+  return { rects, front: typeof p.front === "string" ? p.front.slice(0, 10) : "", held, ...(covered.length ? { covered } : {}) };
 }
-
 /**
  * The helper's rows ([name, type, x, y, width, height] in physical pixels) as elements on the 0-1000
  * grid of one display. `rect` is that display in the same physical pixels; `screen` its 1-based index

@@ -117,6 +117,8 @@ export type OkFilowCapture = {
   inkOffScreen?: boolean;
   inkAnchor?: { x: number; y: number };
   images: string[];
+  /** The id each picture got when it was taken, by index: the answer log saves a picture only by it (a redrawn picture keeps it). */
+  pictureIds?: string[];
   /** A digest of each picture outside the taskbar (apps/desktop/okfilow-still.js); only for answers on this PC. */
   still?: string[];
   screens: Array<{ index: number; width: number; height: number; cursor?: boolean }>;
@@ -273,7 +275,7 @@ export type OkFilowBridge = {
   notice?: { open(): void; close(): void };
   hidePanel(): void;
   clearVisuals(): void;
-  answerLog(entry: { question: string; raw: string; visuals: unknown; images: string[]; svg?: string }): Promise<string>;
+  answerLog(entry: { question: string; raw: string; visuals: unknown; images: string[]; pictureIds?: string[]; svg?: string }): Promise<string>;
   pickAnswerDir(): Promise<OkFilowStatus>;
   openAnswers(): Promise<boolean>;
   deleteAnswers(): Promise<number>;

@@ -190,6 +190,6 @@ it("blacks out password fields before the picture is saved to Pictures, and save
     expect(await readdir(path.join(dir, "Filow"))).toEqual([name]);
     // the shell passes it
     const main = (await readFile(new URL("./okfilow.js", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
-    expect(main).toMatch(/savePicture: \(display, inkWindow, setCapturing\) => savePicture\(\{[\s\S]*?secure: \(d\) => \{[\s\S]*?maskPicture\(img, p\.scan, p\.rects\[0\] \?\? null, nativeImage\)/);
+    expect(main).toMatch(/savePicture: \(display, inkWindow, setCapturing\) => savePicture\(\{[\s\S]*?secure: \(d\) => \{[\s\S]*?const masked = maskForSave\(img, p, p\.rects\[0\] \?\? null, nativeImage\);\s*if \(masked\.why\) logLine\(`ink: picture not saved: password field \(\$\{masked\.why\}\)`\);[\s\S]*?return masked\.img;/);
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

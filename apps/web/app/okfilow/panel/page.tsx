@@ -1003,7 +1003,7 @@ export default function OkFilowPanel() {
       const text = resume ? joinContinuation(resume.shown, parsed.text) : parsed.text;
       // The raw stream retains app-word provenance; saved visuals identify who supplied the words.
       if (parsed.appWordsLanguage) answerLang = parsed.appWordsLanguage;
-      void b.answerLog({ question, raw: body, visuals: { text, points, marks, cards, model, drawing, wordsSource: parsed.appWordsLanguage ? "app" : "model" }, images: shot.userInk ? [] : images, svg: drawing ? drawingSvg(drawing) : undefined }).catch(() => "");
+      void b.answerLog({ question, raw: body, visuals: { text, points, marks, cards, model, drawing, wordsSource: parsed.appWordsLanguage ? "app" : "model" }, images: shot.userInk ? [] : images, pictureIds: shot.userInk ? [] : shot.pictureIds ?? [], svg: drawing ? drawingSvg(drawing) : undefined }).catch(() => "");
       // A drawing or a model with no sentence is an answer too (it used to be thrown away as "empty").
       if (!text && !points.length && !marks.length && !cards.length && !model && !drawing && !gallery.length && !slide) throw new Error(t("emptyAnswer"));
       setAnswer(text);

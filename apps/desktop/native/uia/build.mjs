@@ -10,6 +10,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+/** The helper: its Windows part and its decisions (okfilow-uia-decide.cs, which the tests also run on their own). */
+export const SOURCES = ["okfilow-uia.cs", "okfilow-uia-decide.cs"];
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
 
 /** The .NET Framework 4 folder that holds csc.exe and the assemblies the helper uses, or "" when there is none. */
@@ -21,7 +23,7 @@ export function frameworkDir(windir = process.env.SystemRoot || process.env.wind
   return "";
 }
 
-/** The compiler's arguments: a console program for any CPU, referencing UI Automation and MSAA only. */
+/** The compiler's arguments: a console program for any CPU, referencing UI Automation and MSAA only. `source`: one file or a list. */
 export function cscArgs(fw, source, out) {
   return [
     "/nologo", "/target:exe", "/platform:anycpu", "/optimize+", "/utf8output",
@@ -30,7 +32,7 @@ export function cscArgs(fw, source, out) {
     `/r:${path.join(fw, "WPF", "UIAutomationTypes.dll")}`,
     `/r:${path.join(fw, "WPF", "WindowsBase.dll")}`,
     `/r:${path.join(fw, "Accessibility.dll")}`,
-    source,
+    ...[source].flat(),
   ];
 }
 
@@ -44,7 +46,7 @@ export function build({ outDir = path.join(here, "bin"), log = console.log } = {
   fs.mkdirSync(outDir, { recursive: true });
   const out = path.join(outDir, "okfilow-uia.exe");
   fs.rmSync(out, { force: true });
-  execFileSync(path.join(fw, "csc.exe"), cscArgs(fw, path.join(here, "okfilow-uia.cs"), out), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+  execFileSync(path.join(fw, "csc.exe"), cscArgs(fw, SOURCES.map((f) => path.join(here, f)), out), { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
   // It must start and say it is ready, then end on "quit": a helper that cannot is not shipped.
   const run = spawnSync(out, [], { input: "quit\n", encoding: "utf8", timeout: 15_000, windowsHide: true });
   if (run.status !== 0 || !String(run.stdout).startsWith('{"ready":true}')) throw new Error(`okfilow-uia: the built helper did not start (status ${run.status}, ${String(run.stdout).slice(0, 80)})`);

@@ -23,6 +23,8 @@ function passwordRects(scan) {
     if ([x, y, width, height].every(Number.isFinite) && width > 0 && height > 0) out.push({ x, y, width, height });
   }
   for (const r of scan.passwords?.rects || []) out.push(r);
+  // a window that cannot be read (a program run as administrator): all of it
+  for (const r of scan.passwords?.covered || []) out.push(r);
   return out;
 }
 
@@ -96,4 +98,16 @@ function maskPicture(img, scan, display, nativeImage) {
   return { img: fillBlack(img, rects, nativeImage), count: rects.length };
 }
 
-module.exports = { passwordRects, holdReason, pictureRects, fillBlack, maskPicture, MARGIN_PX };
+/**
+ * A picture to save to a file (an ink save to Pictures): masked, or { img: null, why } when any password
+ * search did not end well or the pixels cannot be blacked out. A saved file can be copied anywhere later,
+ * so it fails closed like a picture that leaves the PC, also on this PC.
+ */
+function maskForSave(img, privacy, display, nativeImage) {
+  const why = holdReason(privacy, true) || (privacy?.scan && !display ? "failed" : "");
+  if (why) return { img: null, count: 0, why };
+  const masked = maskPicture(img, privacy?.scan ?? null, display, nativeImage);
+  return { ...masked, why: masked.img ? "" : "unreadable" };
+}
+
+module.exports = { passwordRects, holdReason, pictureRects, fillBlack, maskPicture, maskForSave, MARGIN_PX };

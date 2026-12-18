@@ -99,7 +99,7 @@ const fakeElectron = {
 };
 
 type Api = { togglePanel: () => void };
-type Shot = { images: string[]; screens: unknown[]; displays: unknown[]; marked: unknown[]; selected: string; elements: unknown[] };
+type Shot = { images: string[]; pictureIds?: string[]; screens: unknown[]; displays: unknown[]; marked: unknown[]; selected: string; elements: unknown[] };
 let api: Api;
 let event: { sender: FakeContents; senderFrame: { url: string } };
 let created: { createQaScreen: (dir: string, deps: Record<string, unknown>) => { count: number; capture: (images: boolean, maxWidth?: number) => Shot } };
@@ -209,18 +209,22 @@ describe("FILOW_OKF_QA_SCREEN: OK Filow's synthetic screen", () => {
       const capture = ipcHandle.get("okfilow:capture")!;
       const preview = await capture(evt, { images: true, preview: true });
       const shot = await capture(evt, { images: true });
-      expect(preview).toEqual(shot);
+      // each picture gets its own id when it is taken (the answer log saves by it): the rest is the same
+      const uuid = expect.stringMatching(/^[0-9a-f-]{36}$/);
+      expect((preview as Shot).pictureIds).toEqual([uuid]);
+      expect((preview as Shot).pictureIds).not.toEqual((shot as Shot).pictureIds);
+      expect({ ...(preview as Shot), pictureIds: [] }).toEqual({ ...(shot as Shot), pictureIds: [] });
       expect(snapshot.mock.calls).toEqual([
         [expect.objectContaining({ previous: 0 })], [expect.objectContaining({ previous: 0 })],
       ]);
-      expect(shot).toEqual({ images: ["data:image/jpeg;base64," + Buffer.from("jpeg512x288q72").toString("base64")],
+      expect(shot).toEqual({ images: ["data:image/jpeg;base64," + Buffer.from("jpeg512x288q72").toString("base64")], pictureIds: [uuid],
         screens: [{ index: 1, width: 512, height: 288, cursor: true }],
         displays: [{ index: 1, id: display.id, bounds: display.bounds }], selected: "", marked: [], elements: [], still: [expect.stringMatching(/^[0-9a-f]{64}$/)],
         // no screen names helper in this test: on Windows the picture may not leave the PC
         ...(process.platform === "win32" ? { holdIfLeaves: "missing" } : {}) });
       snapshot.mockResolvedValueOnce([{displayId:2}]);
       const elsewhere = await ipcHandle.get("okfilow:capture")!(evt, { images:true });
-      expect(elsewhere).toEqual({ ...(shot as Shot), inkOffScreen:true });
+      expect(elsewhere).toEqual({ ...(shot as Shot), pictureIds: [uuid], inkOffScreen:true });
     } finally { loader._load = load; sources.mockRestore(); vi.unstubAllEnvs(); event = initialize(); }
   });
 
@@ -545,7 +549,7 @@ describe("password fields in OK Filow's pictures", () => {
   /** A password box at 100,100 (200 x 40) with a real-looking name, and a button. */
   const rows = [["hunter2", "Edit", 100, 100, 200, 40, 1], ["OK", "Button", 600, 600, 80, 30]];
 
-  async function shoot(provider: string, scan: unknown, preview = false, o: { reader?: unknown; thumbnail?: unknown; bitmap?: (px: Buffer, s: { width: number; height: number }) => unknown; foreground?: () => unknown; beforeCapture?: () => void } = {}) {
+  async function shoot(provider: string, scan: unknown, preview = false, o: { reader?: unknown; thumbnail?: unknown; bitmap?: (px: Buffer, s: { width: number; height: number }) => unknown; foreground?: () => unknown; beforeCapture?: () => void; after?: (evt: unknown, shot: Shot) => Promise<void> } = {}) {
     const load = loader._load;
     loader._load = function (request, ...rest) {
       if (request === "./ink/controller") return { createInk: () => ({ snapshot: async () => [],
@@ -567,6 +571,7 @@ describe("password fields in OK Filow's pictures", () => {
       o.beforeCapture?.();
       const before = lines.length;
       const shot = await ipcHandle.get("okfilow:capture")!(evt, { images: true, ...(preview ? { preview: true } : {}) }) as Shot & { held?: string };
+      await o.after?.(evt, shot);
       return { shot, log: lines.slice(before), reader: reader as { scan: ReturnType<typeof vi.fn> } };
     } finally {
       settings.okFilow.provider = "local";
@@ -684,5 +689,59 @@ describe("password fields in OK Filow's pictures", () => {
     expect(shot.images).toHaveLength(1);
     expect(shot.held).toBeUndefined();
     expect(pixelAt(shot.images[0], 200, 120)).toEqual(BLACK);
+  });
+
+  it("blacks out the whole window of a program run as administrator and does not hold the picture for it", async () => {
+    // the helper's answer for a window it cannot read (Task Manager): all of its rectangle, nothing held
+    const passwords = { ...search([]), covered: [{ x: 1000, y: 200, width: 600, height: 500 }] };
+    for (const provider of ["cloud", "local"]) {
+      const { shot, log } = await shoot(provider, ok({ passwords }));
+      expect(shot.held).toBeUndefined();
+      expect((shot as { holdIfLeaves?: string }).holdIfLeaves).toBeUndefined();
+      expect(shot.images).toHaveLength(1);
+      for (const [x, y] of [[1010, 210], [1300, 450], [1590, 690]]) expect(pixelAt(shot.images[0], x, y)).toEqual(BLACK);
+      for (const [x, y] of [[980, 450], [1300, 180], [1620, 450], [1300, 720]]) expect(pixelAt(shot.images[0], x, y)).toEqual(WHITE);
+      expect(log.filter((l) => /picture held/.test(l))).toEqual([]);
+    }
+  });
+
+  it("never saves with the answer a picture whose password search did not end well, and says why", async () => {
+    const dir = path.join(tmp, "answers-x24");
+    settings.okFilow.answerLog = true;
+    settings.okFilow.answerDir = dir;
+    try {
+      // one okfilow: a picture whose search timed out, then one whose search ended well; both go to the answer log
+      const scans = [ok({ passwords: search([[100, 100, 200, 40]], "timeout", "ok") }), ok({ elements: [] })];
+      // the panel redraws each picture (burnStrokes) before the answer log: the bytes change, the id stays
+      const burned = (what: string) => `data:image/jpeg;base64,${Buffer.from(`burned ${what}`).toString("base64")}`;
+      let saved = "", before = 0, ids: string[] = [];
+      const { shot } = await shoot("local", null, false, {
+        reader: { start: () => true, stop() {}, priority: async () => 0, scan: vi.fn(async () => scans.shift()) },
+        after: async (evt, first) => {
+          const good = (await ipcHandle.get("okfilow:capture")!(evt, { images: true })) as Shot;
+          ids = [first.pictureIds?.[0] ?? "", good.pictureIds?.[0] ?? ""];
+          before = lines.length;
+          saved = await ipcHandle.get("okfilow:answerLog")!(evt, {
+            question: "q", raw: "r",
+            images: [burned("unsafe"), burned("good"), burned("forged"), burned("no id")],
+            pictureIds: [ids[0], ids[1], "made-up-id"],
+          }) as string;
+        },
+      });
+      expect(shot.images).toHaveLength(1);
+      expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(ids[1]).toMatch(/^[0-9a-f-]{36}$/);
+      expect(ids[0]).not.toBe(ids[1]);
+      expect(fs.readdirSync(saved).filter((n) => n.endsWith(".jpg"))).toEqual(["screen1.jpg"]);
+      expect(fs.readFileSync(path.join(saved, "screen1.jpg")).toString()).toBe("burned good");
+      expect(lines.slice(before)).toEqual(expect.arrayContaining([
+        "okfilow: picture not saved: password field (timeout)",
+        "okfilow: picture not saved: password field (unknown)",
+      ]));
+      expect(lines.slice(before).filter((l) => l.includes("(unknown)"))).toHaveLength(2);
+    } finally {
+      delete settings.okFilow.answerLog;
+      delete settings.okFilow.answerDir;
+    }
   });
 });
