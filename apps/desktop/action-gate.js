@@ -13,6 +13,25 @@ const HARD_DENY_CATEGORIES = new Set([
   "invalid_binding",
 ]);
 
+const japaneseWords = new Intl.Segmenter("ja", { granularity: "word" });
+
+function foldLabel(text) {
+  const folded = text.normalize("NFKC").toLowerCase().normalize("NFD")
+    .replace(/([\p{Script=Latin}\p{Script=Cyrillic}])\p{M}+/gu, "$1").normalize("NFC").replace(/[’‘]/g, "'");
+  return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(folded)
+    ? Array.from(japaneseWords.segment(folded), token => token.segment).join(" ") : folded;
+}
+
+// Terms are split at top-level "|" only. A trailing * marks a stem: up to six more letters
+// (an inflected ending, not a compound word).
+function commands(...groups) {
+  const terms = groups.flatMap(group => group.match(/(?:\([^()]*\)|[^|()])+/g)).map(term =>
+    foldLabel(term).replace(/ +/g, "\\s+").replace(/\*$/, "[\\p{L}\\p{M}]{0,6}"));
+  return new RegExp("(?<![\\p{L}\\p{M}\\p{N}_])(?:" + terms.join("|") + ")(?![\\p{L}\\p{M}\\p{N}_])", "u");
+}
+
+const phrases = (...groups) => new RegExp(commands(...groups).source, "gu");
+
 const RISKY_PATTERNS = [
   {
     category: "payment",
@@ -29,6 +48,63 @@ const RISKY_PATTERNS = [
   {
     category: "sending_message",
     pattern: /\b(send\s*(email|e-mail|message|mail|chat|reply|sms|dm)|compose\s*email|post\s*(comment|reply|message|tweet)|publish\s*post|submit\s*comment)\b/i,
+  },
+  {
+    category: "delete",
+    pattern: commands(
+      "delete|remove|erase|discard|trash|permanently|cannot be undone|don't save|do not save",
+      "empty recycle bin|empty the recycle bin|empty bin|move to (?:the )?recycle bin",
+      // Past participles and nouns ("Elementi eliminati", "Cancellazioni recenti") name no action.
+      "elimin(?!at|ad|azion)*|cancell(?!eri|ett|at|azion)*|rimuov*|scarta|non salvare|svuot*|sposta nel cestino",
+      // Folded, the Romanian imperative "Eliminați" is spelled like the Italian participle; it leads the label.
+      "^eliminati|șterg*|renunț*|nu salv*|golește|goliți|golire coș(?:ul)?|mută în coș(?:ul)?(?: de reciclare)?",
+      "mutați în coș(?:ul)?(?: de reciclare)?|mutare în coș(?:ul)?(?: de reciclare)?",
+      "удал(?!енн)*|стереть|отбросить|не сохранять|очист*|переместить в корзину",
+      "lösch*|entfernen|verwerfen|nicht speichern|leeren|leert|entleeren|in den papierkorb verschieben",
+      "supprimer|supprimez|effacer|jeter|abandonner|ne pas enregistrer|vider|videz",
+      "déplacer vers la corbeille|mettre à la corbeille",
+      "borr(?!ador)*|descartar|no guardar|vaciar|vacíe|vacíen|quitar|mover a la papelera", "削除|消去|破棄|保存しない"),
+    // Removing text formatting deletes nothing.
+    except: phrases(
+      "(?:remove|clear|delete|erase) (?:all )?formatting",
+      "(?:rimuovi|elimina|cancella|togli) (?:la )?formattazione",
+      "formatierung(?:en)? (?:entfernen|löschen)",
+      "(?:supprimer|effacer|enlever) (?:la )?mise en forme",
+      "(?:quitar|eliminar|borrar) (?:el )?formato",
+      "(?:eliminați|elimină|ștergeți|șterge) formatarea",
+      "(?:очистить|удалить) (?:форматирование|формат)"),
+    explanation: "This step may delete or discard an item.",
+  },
+  {
+    category: "sign_out",
+    pattern: commands("sign out|log out|logout|sign-out|log off", "disconnetti|disconnettersi",
+      "deconectare|deconectează-te|deconectați-vă", "выйти из аккаунта", "abmelden|ausloggen",
+      "déconnexion|déconnecter", "cerrar sesión|desconectarse|desconectar", "ログアウト|サインアウト"),
+    explanation: "This step may sign you out.",
+  },
+  {
+    category: "quit_app",
+    pattern: commands("quit|exit", "esci|uscire|termina", "ieșire|ieși|ieșiți", "выход|выйти|завершить",
+      "beenden", "quitter", "salir", "終了"),
+    // Leaving full screen keeps the app open; "Exit code" is a noun.
+    except: phrases(
+      "exit codes?",
+      "(?:exit|quit|leave) (?:the )?(?:full screen|fullscreen)(?: mode)?",
+      "(?:esci|uscire) (?:da|dalla)(?: modalità)?(?: a)? schermo intero",
+      "(?:vollbild|vollbildmodus) (?:beenden|verlassen)",
+      "quitter (?:le )?(?:mode )?plein écran",
+      "salir (?:de|del)(?: modo)?(?: de)? pantalla completa",
+      "(?:ieșire|ieși|ieșiți) din(?: modul)? ecran(?:ul)? complet",
+      "(?:выйти|выход) из полноэкранного режима"),
+    explanation: "This step may quit the app.",
+  },
+  {
+    category: "close_window_or_tab",
+    pattern: commands("close", "chiudi|chiudere", "închid*", "закр[ыо]*", "schließen|schliessen",
+      "fermer", "cerrar", "閉じる"),
+    // A close-up is a picture; a sidebar or panel closes inside the window.
+    except: phrases("close-ups?", "close (?:the )?(?:sidebar|side panel|panel|pane)"),
+    explanation: "This step may close a window or tab.",
   },
 ];
 
@@ -62,6 +138,36 @@ function elementAtCoords(action, elements) {
     }
   }
   return best;
+}
+
+// The labels the gate reads: the element at the point, or the keyboard focus (null). A drag reads both ends.
+function targetLocations({ name, args }) {
+  if (name === "drag_and_drop") return [
+    { x: args.start_x, y: args.start_y }, { x: args.end_x, y: args.end_y },
+  ];
+  if (["press_key", "key_down", "key_up", "hotkey"].includes(name)) return [null];
+  if (Number.isFinite(args?.x) && Number.isFinite(args?.y)) return [{ x: args.x, y: args.y }];
+  return name === "type" ? [null] : [];
+}
+
+function resolveTargets(locations, elements, focused) {
+  return locations.map(point => point ? elementAtCoords({ args: point }, elements) : focused || null);
+}
+
+function shortcutCategory(action) {
+  const aliases = { control: "ctrl", option: "alt", del: "delete", command: "cmd", meta: "cmd", super: "cmd", win: "cmd" };
+  const keys = action.name === "hotkey" ? action.args.keys :
+    ["press_key", "key_down"].includes(action.name) ? [action.args.key] : [];
+  if (!keys.length) return null;
+  const chord = new Set(keys.map(key => {
+    const k = key.trim().toLowerCase().replace(/_[lr]$/, "");
+    return aliases[k] || k;
+  }));
+  if (chord.has("delete") || (chord.has("cmd") && (chord.has("backspace") || chord.has("bs")))) return "delete";
+  if ((chord.has("ctrl") || chord.has("cmd")) && chord.has("q")) return "quit_app";
+  if (((chord.has("alt") || chord.has("ctrl")) && chord.has("f4")) ||
+      ((chord.has("ctrl") || chord.has("cmd")) && chord.has("w"))) return "close_window_or_tab";
+  return null;
 }
 
 /**
@@ -98,14 +204,14 @@ function evaluateActionGate({ binding, target, action, elements = [], confirmedG
     return { allowed: false, confirmable: false, requiresConfirmation: false, category: "target_changed", reason: "Target window changed since capture" };
   }
 
-  const hitEl = elementAtCoords(action, elements);
+  const hits = resolveTargets(targetLocations(action), elements, target.focusedElement);
   const focused = target.focusedElement || {};
   if (
     target.password === true ||
     focused.isPassword === true ||
-    hitEl?.isPassword === true ||
+    hits.some(el => el?.isPassword === true) ||
     PASSWORD_PATTERN.test(String(focused.name || "")) ||
-    PASSWORD_PATTERN.test(String(hitEl?.name || "")) ||
+    hits.some(el => PASSWORD_PATTERN.test(String(el?.name || ""))) ||
     PASSWORD_PATTERN.test(String(action?.intent || ""))
   ) {
     return { allowed: false, confirmable: false, requiresConfirmation: false, category: "password_field", reason: "Password or credential field is never automated" };
@@ -148,17 +254,14 @@ function evaluateActionGate({ binding, target, action, elements = [], confirmedG
     };
   }
 
-  // Independent Filow policy inspection of title, focused control, clicked element, intent, and text
-  const textPool = [
-    target.title || "",
-    focused.name || "",
-    hitEl?.name || "",
-    action?.intent || "",
-    action?.args?.text || "",
-  ].join(" \n ");
-
+  const labels = hits.filter(Boolean).flatMap(el => [
+    ["tooltip", "window"].includes(String(el.type).toLowerCase()) ? "" : el.name || "",
+    el.dialogText || "",
+  ]).map(foldLabel);
+  const shortcut = shortcutCategory(action);
   for (const rule of RISKY_PATTERNS) {
-    if (rule.pattern.test(textPool)) {
+    if (rule.category === shortcut ||
+        labels.some(label => rule.pattern.test(rule.except ? label.replace(rule.except, " ") : label))) {
       if (checkConfirmed()) {
         return { allowed: true, confirmable: true, requiresConfirmation: true, category: rule.category, safetyAcknowledgement: false, payloadHash: digest };
       }
@@ -168,7 +271,7 @@ function evaluateActionGate({ binding, target, action, elements = [], confirmedG
         requiresConfirmation: true,
         category: rule.category,
         reason: `Step matches protected category: ${rule.category}`,
-        explanation: action?.intent || `Confirm ${rule.category.replace(/_/g, " ")} step`,
+        explanation: rule.explanation || action?.intent || `Confirm ${rule.category.replace(/_/g, " ")} step`,
         payloadHash: digest,
       };
     }
@@ -203,6 +306,8 @@ module.exports = {
   HARD_DENY_CATEGORIES,
   payloadDigest,
   elementAtCoords,
+  targetLocations,
+  resolveTargets,
   evaluateActionGate,
   createStepGrant,
   consumeStepGrant,

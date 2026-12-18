@@ -901,3 +901,5 @@ The optional matching model requests missing files from Hugging Face only after 
 When Day-by-day checks a report, it shows progress while the local model loads. If the model is unavailable, tick the task manually.
 
 The Windows installer excludes the computer-use pilots and hides the Computer Use setting. Its download will appear in OK Filow settings once Filow hosts a signed build. In a development copy with the pilot binary installed, the presenter can select or remove it in those settings.
+
+The pilot asks for confirmation before destructive shortcuts such as Alt+F4, Ctrl+W and Shift+Delete, and when the clicked control or its dialog indicates deletion, moving to the Recycle Bin, discarding changes, signing out, quitting, or closing a window or tab. It reads the label of the control, not the window title or the text it types, and it never reads text from a password field.

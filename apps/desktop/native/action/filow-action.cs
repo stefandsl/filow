@@ -343,10 +343,10 @@ public static class FilowActionHelper {
       try {
         var fe = AutomationElement.FocusedElement;
         if (fe != null) {
-          bool isPw = fe.Current.IsPassword;
+          bool isPw = InPasswordTree(fe);
           passwordChecked = true;
           if (isPw) { password = true; hasPasswordField = true; }
-          focusedInfo["name"] = (fe.Current.Name ?? "").Trim();
+          focusedInfo["name"] = isPw ? "" : (fe.Current.Name ?? "").Trim();
           focusedInfo["type"] = fe.Current.ControlType.ProgrammaticName.Replace("ControlType.", "");
           focusedInfo["isPassword"] = isPw;
           object pat;
@@ -395,6 +395,73 @@ public static class FilowActionHelper {
     };
   }
 
+  static bool InPasswordTree(AutomationElement element, Dictionary<AutomationElement, bool> cache = null) {
+    var chain = new List<AutomationElement>();
+    bool password = true;
+    while (element != null && chain.Count < 64) {
+      if (cache != null && cache.TryGetValue(element, out password)) break;
+      chain.Add(element);
+      password = true;
+      if (element.Current.IsPassword) break;
+      element = TreeWalker.RawViewWalker.GetParent(element);
+    }
+    if (element == null) password = false;
+    if (cache != null) foreach (var item in chain) cache[item] = password;
+    return password;
+  }
+
+  static bool IsDialog(AutomationElement el) {
+    return Equals(el.GetCurrentPropertyValue(AutomationElement.IsDialogProperty), true) ||
+      el.Current.ClassName == "#32770" ||
+      (el.Current.ControlType == ControlType.Window && Equals(el.GetCurrentPropertyValue(WindowPattern.IsModalProperty), true));
+  }
+
+  static string ReadDialogText(AutomationElement dialog) {
+    var walker = TreeWalker.RawViewWalker;
+    var text = new StringBuilder(600);
+    var queue = new Queue<AutomationElement>();
+    queue.Enqueue(dialog);
+    int count = 1;
+    while (queue.Count > 0 && text.Length < 600) {
+      var el = queue.Dequeue();
+      if (el.Current.IsPassword || el.Current.ControlType == ControlType.ToolTip || (el != dialog && IsDialog(el))) continue;
+      if (el == dialog || el.Current.ControlType == ControlType.Text) {
+        string name = el.Current.Name ?? "";
+        if (text.Length > 0 && name.Length > 0) text.Append(' ');
+        text.Append(name, 0, Math.Min(name.Length, 600 - text.Length));
+      }
+      if (count >= 40 || text.Length == 600) continue;
+      var child = walker.GetFirstChild(el);
+      while (child != null) {
+        queue.Enqueue(child);
+        if (++count == 40) break;
+        child = walker.GetNextSibling(child);
+      }
+    }
+    return text.ToString();
+  }
+
+  // Text of the dialog that holds the element, so "OK" in "Delete this file?" asks first.
+  static string DialogContext(AutomationElement el, Dictionary<AutomationElement, string> cache) {
+    string context;
+    var chain = new List<AutomationElement>();
+    context = "";
+    try {
+      while (el != null && chain.Count < 64) {
+        if (cache.TryGetValue(el, out context)) break;
+        chain.Add(el);
+        context = "";
+        if (IsDialog(el)) {
+          try { context = ReadDialogText(el); } catch { context = ""; }
+          break;
+        }
+        el = TreeWalker.RawViewWalker.GetParent(el);
+      }
+    } catch { context = ""; }
+    foreach (var ancestor in chain) cache[ancestor] = context;
+    return context;
+  }
+
   static List<Dictionary<string, object>> ReadUiaElements(IntPtr hwnd, RECT bounds, int budgetMs, int maxElements) {
     var list = new List<Dictionary<string, object>>();
     var sw = Stopwatch.StartNew();
@@ -402,7 +469,9 @@ public static class FilowActionHelper {
     int bh = Math.Max(1, bounds.B - bounds.T);
     try {
       var root = AutomationElement.FromHandle(hwnd);
-      if (root == null) return list;
+      var passwords = new Dictionary<AutomationElement, bool>();
+      if (root == null || InPasswordTree(root, passwords)) return list;
+      var contexts = new Dictionary<AutomationElement, string>();
       var q = new Queue<KeyValuePair<AutomationElement, int>>();
       q.Enqueue(new KeyValuePair<AutomationElement, int>(root, 0));
       int seen = 0;
@@ -416,8 +485,8 @@ public static class FilowActionHelper {
             var cur = child.Current;
             var r = cur.BoundingRectangle;
             string type = cur.ControlType.ProgrammaticName.Replace("ControlType.", "");
-            bool isPw = cur.IsPassword;
-            string name = SPACES.Replace((cur.Name ?? "").Trim(), " ");
+            bool isPw = InPasswordTree(child, passwords);
+            string name = isPw ? "" : SPACES.Replace((cur.Name ?? "").Trim(), " ");
             if (name.Length > 120) name = name.Substring(0, 120);
             string val = "";
             string toggle = "";
@@ -445,6 +514,7 @@ public static class FilowActionHelper {
                   { "x1", Math.Round(x1, 1) }, { "y1", Math.Round(y1, 1) },
                   { "x2", Math.Round(x2, 1) }, { "y2", Math.Round(y2, 1) }
                 };
+                if (!isPw) item["dialogText"] = DialogContext(child, contexts);
                 if (val.Length > 0) item["value"] = val;
                 if (toggle.Length > 0) item["toggleState"] = toggle;
                 list.Add(item);

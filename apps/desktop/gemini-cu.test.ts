@@ -174,6 +174,7 @@ describe("X-14 Gemini Computer Use: Filow grant gate refusals", () => {
     const payment = evaluateActionGate({
       binding: baseBinding,
       target: { ...baseTarget, title: "Checkout - Pay $49.00" },
+      elements: [{ name: "Pay now", x1: 450, x2: 550, y1: 450, y2: 550 }],
       action: { id: "c1", name: "click", args: { x: 500, y: 500 }, intent: "Click Pay Now to complete purchase" },
     });
     expect(payment.allowed).toBe(false);
@@ -184,6 +185,7 @@ describe("X-14 Gemini Computer Use: Filow grant gate refusals", () => {
     const account = evaluateActionGate({
       binding: baseBinding,
       target: { ...baseTarget, title: "Sign up - Create Account" },
+      elements: [{ name: "Create account", x1: 450, x2: 550, y1: 450, y2: 550 }],
       action: { id: "c1", name: "click", args: { x: 500, y: 500 }, intent: "Click Create account button" },
     });
     expect(account.allowed).toBe(false);
@@ -194,6 +196,7 @@ describe("X-14 Gemini Computer Use: Filow grant gate refusals", () => {
     const terms = evaluateActionGate({
       binding: baseBinding,
       target: { ...baseTarget, title: "Terms of Service" },
+      elements: [{ name: "I agree", x1: 450, x2: 550, y1: 450, y2: 550 }],
       action: { id: "c1", name: "click", args: { x: 500, y: 500 }, intent: "Click I Agree to accept terms of service" },
     });
     expect(terms.allowed).toBe(false);
@@ -204,6 +207,7 @@ describe("X-14 Gemini Computer Use: Filow grant gate refusals", () => {
     const sendMsg = evaluateActionGate({
       binding: baseBinding,
       target: { ...baseTarget, title: "Compose Email - Mail" },
+      elements: [{ name: "Send message", x1: 450, x2: 550, y1: 450, y2: 550 }],
       action: { id: "c1", name: "click", args: { x: 500, y: 500 }, intent: "Click Send message button" },
     });
     expect(sendMsg.allowed).toBe(false);
@@ -530,7 +534,7 @@ describe("X-14 dispatch boundaries", () => {
   const pay = { name: "Pay now", x1: 495, x2: 505, y1: 495, y2: 505 };
   const opts = { enabled: true, consentGranted: true, task: "Choose option", targetHwnd: 42 };
 
-  function setup(elements: object[] = [], calls = [click]) {
+  function setup(elements: object[] = [], calls: { id: string; name: string; args: object; intent: string }[] = [click]) {
     const { createComputerUseController } = require("./action-loop.js");
     const driver = {
       focusTarget: vi.fn(async (_hwnd: number) => ({ ok: true })),
@@ -550,6 +554,73 @@ describe("X-14 dispatch boundaries", () => {
     const { controller, driver } = setup([pay]);
     expect(await controller.run(opts)).toMatchObject({ category: "payment", reason: "confirmation_declined" });
     expect(driver.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["OK", "Delete Report 12? This cannot be undone.", "delete"],
+    ["Quit", "", "quit_app"],
+    ["Close tab", "", "close_window_or_tab"],
+    ["Close window", "", "close_window_or_tab"],
+  ])("asks before clicking %s in %s", async (name, dialogText, category) => {
+    const { controller, driver } = setup([{ ...pay, name, dialogText }]);
+    expect(await controller.run(opts)).toMatchObject({ category, reason: "confirmation_declined" });
+    expect(driver.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["en", "Delete", "Quit", "Close tab", "Sign out", "Don’t save"],
+    ["it", "Elimina", "Cancella", "Esci", "Chiudi finestra", "Disconnetti", "Non salvare"],
+    ["ro", "ȘTERGE", "Ieșire", "Închide fila", "Deconectare", "Nu salva"],
+    ["ru", "Удалить", "Выход", "Закрыть вкладку", "Выйти", "Не сохранять"],
+    ["de", "LOSCHEN", "Beenden", "Tab schließen", "Abmelden", "Nicht speichern"],
+    ["fr", "Supprimer", "Quitter", "Fermer l’onglet", "Se déconnecter", "Ne pas enregistrer"],
+    ["es", "Eliminar", "Salir", "Cerrar pestaña", "Cerrar sesión", "No guardar"],
+    ["ja", "削除", "終了", "タブを閉じる", "ログアウト", "保存しない"],
+  ])("requires confirmation for destructive commands in %s", async (_lang, ...labels) => {
+    for (const name of labels) {
+      const { controller } = setup([{ ...pay, name }]);
+      expect((await controller.run(opts)).reason, name).toBe("confirmation_declined");
+    }
+  });
+
+  it.each(["Remove formatting", "Undelete", "УдалитьФото", "périméliminar", "Close"])(
+    "allows the neutral label or tooltip %s", async name => {
+      const hit = { ...pay, name, type: name === "Close" ? "ToolTip" : "Button" };
+      const { controller, driver } = setup([hit], [{ ...click, name: "type", intent: "Delete",
+        args: { x: 500, y: 500, text: "Quit" } }]);
+      driver.inspectTarget.mockResolvedValue(Object.assign({}, target, { title: "Discard", focusedElement: { name: "Elimina" } }));
+      expect((await controller.run(opts)).ok).toBe(true);
+    });
+
+  it.each(["alt+f4", "ctrl+w", "ctrl+shift+w", "ctrl+q", "delete", "shift+del", "Control_R+W", "cmd+w", "ctrl+f4"])(
+    "requires a grant for %s", async chord => {
+      const keys = chord.split("+");
+      const action = keys.length === 1 ? { name: "press_key", args: { key: chord } } : { name: "hotkey", args: { keys } };
+      const { controller, driver } = setup([], [{ ...click, ...action }]);
+      expect((await controller.run(opts)).reason).toBe("confirmation_declined");
+      expect(driver.execute).not.toHaveBeenCalled();
+    });
+
+  it("keeps the control-view scan limits and tolerates a failed dialog read", () => {
+    const source = require("node:fs").readFileSync(require.resolve("./native/action/filow-action.cs"), "utf8");
+    const scan = source.split("static List<Dictionary<string, object>> ReadUiaElements")[1].split("static bool LooksBlank")[0];
+    expect(scan).toContain("ControlViewWalker");
+    expect(scan).toContain("pair.Value < 10");
+    expect(scan).toContain("seen < 1200");
+    expect(source).toMatch(/try\s*\{[^{}]*ReadDialogText\([^)]*\)[^{}]*\}\s*catch/s);
+  });
+
+  it("allows OK in an information dialog", async () => {
+    const { controller, driver } = setup([{ ...pay, name: "OK", dialogText: "Report is ready." }]);
+    expect((await controller.run(opts)).ok).toBe(true);
+    expect(driver.execute).toHaveBeenCalledOnce();
+  });
+
+  it("explains the delete risk even when the intent only says to click OK", async () => {
+    const { controller } = setup([{ ...pay, name: "OK", dialogText: "Remove file?" }]);
+    const confirmStep = vi.fn(async () => ({ confirmed: false }));
+    await controller.run({ ...opts, confirmStep });
+    expect(confirmStep).toHaveBeenCalledWith(expect.objectContaining({ explanation: expect.stringMatching(/delet/i) }));
   });
 
   it("dispatches the approved center and ignores any legacy driver snap hints", async () => {
@@ -653,5 +724,46 @@ describe("X-14 dispatch boundaries", () => {
     expect(await controller.run(opts)).toMatchObject({ reason: "multiple_function_calls", steps: 0 });
     expect(driver.execute).not.toHaveBeenCalled();
     expect(planner.continueWithResult).not.toHaveBeenCalled();
+  });
+
+  describe("command words", () => {
+    const { evaluateActionGate } = require("./action-gate.js");
+    const category = (name: string) => evaluateActionGate({
+      binding: { userId: "u", turnId: "t", targetHwnd: 42, snapshotId: "s1" }, target,
+      action: { ...click, args: { x: 500, y: 500 } }, elements: [{ ...pay, type: "Button", name }],
+    }).category;
+
+    it.each([
+      ["Ștergeți", "delete"], ["Ștergeți fișierul", "delete"], ["Închideți", "close_window_or_tab"], ["Nu salvați", "delete"],
+      ["Eliminați", "delete"], ["Ieșiți", "quit_app"],
+      ["Empty Recycle Bin", "delete"], ["Svuota cestino", "delete"], ["Papierkorb leeren", "delete"],
+      ["Vider la corbeille", "delete"], ["Vaciar papelera", "delete"], ["Очистить корзину", "delete"],
+      ["Удалите", "delete"], ["Удаление", "delete"], ["Закройте", "close_window_or_tab"],
+      ["Elimina", "delete"], ["Cancellare", "delete"], ["Löschung", "delete"], ["Supprimez", "delete"], ["Borre", "delete"],
+      ["Quitar", "delete"], ["Exit full screen and quit", "quit_app"], ["Remove formatting and delete", "delete"],
+      ["Move to Recycle Bin", "delete"], ["Sposta nel Cestino", "delete"], ["In den Papierkorb verschieben", "delete"],
+      ["Déplacer vers la Corbeille", "delete"], ["Mover a la papelera de reciclaje", "delete"],
+      ["Mutare în Coșul de reciclare", "delete"], ["Переместить в корзину", "delete"],
+      ["Golește", "delete"], ["Golire coș", "delete"], ["Deconectați-vă", "sign_out"], ["Desconectar", "sign_out"],
+      ["Exit code and quit", "quit_app"], ["Close", "close_window_or_tab"],
+    ])("asks before %s", (name, expected) => {
+      expect(category(name)).toBe(expected);
+    });
+
+    it.each([
+      "Exit full screen", "Exit fullscreen mode", "Esci da schermo intero", "Esci dalla modalità a schermo intero",
+      "Vollbild beenden", "Vollbildmodus verlassen", "Quitter le plein écran", "Quitter le mode plein écran",
+      "Salir de pantalla completa", "Salir del modo de pantalla completa", "Ieșire din ecran complet",
+      "Ieșiți din modul ecran complet", "Выйти из полноэкранного режима", "Выход из полноэкранного режима",
+      "Remove formatting", "Clear all formatting", "Rimuovi formattazione", "Formatierung entfernen",
+      "Supprimer la mise en forme", "Quitar formato", "Eliminar formato", "Eliminați formatarea", "Очистить формат",
+      "Удалить форматирование",
+      "Vidéo", "Leerzeichen", "Leertaste", "Leere Seite", "Удаленный рабочий стол", "Закрепить", "Borrador",
+      "Cancelletto", "Cancelleria", "Vacaciones", "Salvare", "Salvați", "Inchiriere", "Supprimerlesdonnéesmaintenant",
+      "Elementi eliminati", "Supprimé", "Cancellazioni recenti", "Eliminazione guidata", "Exit code", "Close sidebar",
+      "Close-up photo",
+    ])("does not ask before %s", name => {
+      expect(category(name)).toBe("allowed");
+    });
   });
 });

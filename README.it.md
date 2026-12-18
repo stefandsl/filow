@@ -914,3 +914,5 @@ Il modello di confronto facoltativo richiede i file mancanti a Hugging Face solo
 Quando Giorno per giorno verifica un resoconto, mostra un messaggio durante il caricamento del modello locale. Se il modello non è disponibile, spunta manualmente l’attività.
 
 Il programma di installazione per Windows esclude le funzioni sperimentali di controllo del computer e nasconde la relativa impostazione. Il download apparirà nelle impostazioni di OK Filow quando Filow pubblicherà una versione firmata. In una copia di sviluppo con il driver già installato, chi presenta può selezionarlo o rimuoverlo dalle stesse impostazioni.
+
+La funzione sperimentale chiede conferma per scorciatoie come Alt+F4, Ctrl+W e Maiusc+Canc e quando il testo del controllo cliccato o della sua finestra di dialogo indica che il passaggio elimina un elemento, lo sposta nel Cestino, scarta le modifiche, disconnette l’utente, esce da un’app o chiude una finestra o una scheda. Legge il nome del controllo, non il titolo della finestra né il testo che digita, e non legge mai il testo di un campo password.
