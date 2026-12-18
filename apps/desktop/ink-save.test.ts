@@ -162,3 +162,34 @@ it.each(["slow frames", "retry timeout", "permission revoked"])("preserves the s
     expect(fixture.setCapturing.mock.calls).toEqual([[true],[false]]);
   } finally { vi.useRealTimers(); }
 });
+
+
+it("blacks out password fields before the picture is saved to Pictures, and saves nothing when it cannot", async () => {
+  const { maskPicture } = createRequire(import.meta.url)("./okfilow-mask.js") as { maskPicture(img: unknown, scan: unknown, display: unknown, nativeImage: unknown): { img: unknown } };
+  const size = { width: 40, height: 10 };
+  const img = (px: Buffer) => ({ getSize: () => size, toBitmap: () => px, isEmpty: () => false, toPNG: () => px });
+  const nativeImage = { createFromDataURL: () => img(Buffer.alloc(40 * 10 * 4)), createFromBitmap: (px: Buffer) => img(Buffer.from(px)) };
+  const sources = async () => [{ display_id: "1", thumbnail: img(Buffer.alloc(40 * 10 * 4, 255)) }];
+  const scan = { elements: [["password field", "Edit", 2, 2, 4, 4, 1]], focus: { password: false } };
+  const display = { id: 1, bounds: { x: 0, y: 0, width: 40, height: 10 }, scaleFactor: 1 };
+  const started: unknown[] = [];
+  const temp = path.resolve("tmp");
+  await mkdir(temp, { recursive: true });
+  const dir = await mkdtemp(path.join(temp, "pictures-"));
+  const save = (secure: (d: unknown) => (shot: unknown) => Promise<unknown>) => savePicture({ display, withWindows: (read: () => unknown) => read(), logLine: vi.fn(), allowed: () => true,
+    onlyDisplay: () => true, snapshot: async () => "ink", sources, nativeImage, pictures: () => dir, secure });
+  try {
+    await expect(save((d) => { started.push(d); return async (shot) => maskPicture(shot, scan, display.bounds, nativeImage).img; })).resolves.toBe("saved");
+    expect(started).toEqual([display]);
+    const [name] = await readdir(path.join(dir, "Filow"));
+    const saved = await readFile(path.join(dir, "Filow", name));
+    const at = (x: number, y: number) => [...saved.subarray((y * 40 + x) * 4, (y * 40 + x) * 4 + 4)];
+    expect(at(4, 4)).toEqual([0, 0, 0, 255]);
+    expect(at(30, 5)).toEqual([255, 255, 255, 255]);
+    await expect(save(() => async () => null)).rejects.toThrow("Password field not blacked out");
+    expect(await readdir(path.join(dir, "Filow"))).toEqual([name]);
+    // the shell passes it
+    const main = (await readFile(new URL("./okfilow.js", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+    expect(main).toMatch(/savePicture: \(display, inkWindow, setCapturing\) => savePicture\(\{[\s\S]*?secure: \(d\) => \{[\s\S]*?maskPicture\(img, p\.scan, p\.rects\[0\] \?\? null, nativeImage\)/);
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

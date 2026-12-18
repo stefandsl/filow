@@ -32,11 +32,11 @@ describe("the panel and the eye", () => {
   });
 
   it("a screenshot taken before the eye was closed is dropped at the moment of sending: no picture, and the request says so", () => {
-    expect(panel).toContain("const withScreen = stillSees(seeing, statusRef.current?.seeScreen);");
+    expect(panel).toContain("const withScreen = !pictureHeld && stillSees(seeing, statusRef.current?.seeScreen);");
     expect(panel).toContain("images: withScreen ? images : [],");
     expect(panel).toContain("sees: withScreen ? askSees(statusRef.current?.seeScreen) : false,");
     // decided after the headers were fetched: nothing is awaited between the decision and the request
-    expect(panel).toMatch(/const withScreen = stillSees\(seeing, statusRef\.current\?\.seeScreen\);\n\s*if \(seeing && !withScreen\) \{ setAsksSee\(false\); setInkStatus\(null\); anchor = undefined; \}\n(\s*(markTime|if \(tm\.marks\.fetchStart)[^\n]*\n)*\s*const res = await fetch\("\/api\/buddy\/ask", \{/);
+    expect(panel).toMatch(/const withScreen = !pictureHeld && stillSees\(seeing, statusRef\.current\?\.seeScreen\);\n\s*if \(seeing && !withScreen\) \{ setAsksSee\(false\); setInkStatus\(null\); anchor = undefined; \}\n(\s*(markTime|if \(tm\.marks\.fetchStart)[^\n]*\n)*\s*const res = await fetch\("\/api\/buddy\/ask", \{/);
   });
 
   it("shows the captured mark status while thinking or speaking with the eye open", () => {
@@ -45,8 +45,16 @@ describe("the panel and the eye", () => {
     expect(panel).toContain('answering && asksSee && inkStatus && <span>{coreText(`screenRoute.${inkStatus}`, lang)}</span>');
   });
 
+  it("a picture that may not leave this PC (shot.holdIfLeaves) is held when the route leaves it, the user's own server included", () => {
+    expect(panel).toContain("const leaves = leavesThisPc(route, viaServer);");
+    expect(panel).toContain("const pictureHeld = Boolean(shot.held) || (leaves && Boolean(shot.holdIfLeaves));");
+    expect(panel).toContain("if (leaves && shot.holdIfLeaves && seeing) b.pictureHeld?.(shot.holdIfLeaves);");
+    // the notice uses the same rule
+    expect(panel).toMatch(/const leaves = leavesThisPc\(route, viaServer\);\n(?:\s*\/\/.*\n)*\s*const pictureHeld = [^\n]*\n\s*if \(leaves\) \{/);
+  });
+
   it("the second request that finds the point is skipped once the eye is closed", () => {
-    expect(panel).toMatch(/&& !seesText && stillSees\(seeing, statusRef\.current\?\.seeScreen\)\n\s*\? groundAnswer\(/);
+    expect(panel).toMatch(/&& !seesText && !pictureHeld && stillSees\(seeing, statusRef\.current\?\.seeScreen\)\n\s*\? groundAnswer\(/);
     // and groundAnswer is called from nowhere else
     expect(panel.match(/groundAnswer\(/g)).toHaveLength(1);
   });

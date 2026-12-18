@@ -123,7 +123,7 @@ function initialize(overrides: Record<string, unknown> = {}) {
   created = okf;
   api = okf.createOkFilow({
     appUrl: "http://127.0.0.1:4811", getSettings: () => settings, saveSettings: () => {}, iconPath: "", logLine: (l: string) => lines.push(l),
-    sttLocal: { modelReady: () => false }, userData: tmp, menuText: (k: string) => k, isOffline: () => true, elementReader: null,
+    sttLocal: { modelReady: () => false }, userData: tmp, menuText: (k: string) => k, isOffline: () => true, elementReader: null, foreground: () => null,
     dictation: { status: () => ({ enabled: false, chord: "" }), cfg: () => ({ enabled: false }), onChange() {}, activeChord: () => null, diag: { mark() {} } },
     ...overrides,
   });
@@ -215,7 +215,9 @@ describe("FILOW_OKF_QA_SCREEN: OK Filow's synthetic screen", () => {
       ]);
       expect(shot).toEqual({ images: ["data:image/jpeg;base64," + Buffer.from("jpeg512x288q72").toString("base64")],
         screens: [{ index: 1, width: 512, height: 288, cursor: true }],
-        displays: [{ index: 1, id: display.id, bounds: display.bounds }], selected: "", marked: [], elements: [], still: [expect.stringMatching(/^[0-9a-f]{64}$/)] });
+        displays: [{ index: 1, id: display.id, bounds: display.bounds }], selected: "", marked: [], elements: [], still: [expect.stringMatching(/^[0-9a-f]{64}$/)],
+        // no screen names helper in this test: on Windows the picture may not leave the PC
+        ...(process.platform === "win32" ? { holdIfLeaves: "missing" } : {}) });
       snapshot.mockResolvedValueOnce([{displayId:2}]);
       const elsewhere = await ipcHandle.get("okfilow:capture")!(evt, { images:true });
       expect(elsewhere).toEqual({ ...(shot as Shot), inkOffScreen:true });
@@ -506,5 +508,181 @@ describe("idle recognizer preload IPC", () => {
       expect(await ipcHandle.get("okfilow:stt:warm")!(evt)).toBe(allowed);
       expect(start).toHaveBeenCalledTimes(Number(allowed));
     } finally { free.mockRestore(); memory.mockRestore(); }
+  });
+});
+
+
+// Password fields (okfilow-mask.js): blacked out of the picture itself, before resize and JPEG, on every
+// route; on the cloud route a picture whose focused password field cannot be masked is not sent at all.
+describe("password fields in OK Filow's pictures", () => {
+  /** A picture with real pixels (4 bytes each, alpha last); its "JPEG" is a header and the pixels. */
+  const pixelImage = (w: number, h: number, px: Buffer): Record<string, unknown> => ({
+    getSize: () => ({ width: w, height: h }),
+    toBitmap: () => px,
+    isEmpty: () => false,
+    crop: () => pixelImage(w, h, px),
+    resize: ({ width }: { width: number }) => {
+      const height = Math.round((h * width) / w);
+      const out = Buffer.alloc(width * height * 4);
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const from = (Math.floor((y * h) / height) * w + Math.floor((x * w) / width)) * 4;
+        px.copy(out, (y * width + x) * 4, from, from + 4);
+      }
+      return pixelImage(width, height, out);
+    },
+    toJPEG: () => Buffer.concat([Buffer.from(`px${w}x${h};`), px]),
+  });
+  const white = () => pixelImage(1920, 1080, Buffer.alloc(1920 * 1080 * 4, 255));
+  /** The pixel at (x, y) of the screen (1920 x 1080), read in the picture that was sent. */
+  const pixelAt = (image: string, x: number, y: number) => {
+    const raw = Buffer.from(image.replace(/^data:image\/jpeg;base64,/, ""), "base64");
+    const head = /^px(\d+)x(\d+);/.exec(raw.toString("latin1", 0, 24))!;
+    const [w, h] = [Number(head[1]), Number(head[2])];
+    const i = head[0].length + (Math.floor((y * h) / 1080) * w + Math.floor((x * w) / 1920)) * 4;
+    return [...raw.subarray(i, i + 4)];
+  };
+  const BLACK = [0, 0, 0, 255], WHITE = [255, 255, 255, 255];
+  /** A password box at 100,100 (200 x 40) with a real-looking name, and a button. */
+  const rows = [["hunter2", "Edit", 100, 100, 200, 40, 1], ["OK", "Button", 600, 600, 80, 30]];
+
+  async function shoot(provider: string, scan: unknown, preview = false, o: { reader?: unknown; thumbnail?: unknown; bitmap?: (px: Buffer, s: { width: number; height: number }) => unknown; foreground?: () => unknown; beforeCapture?: () => void } = {}) {
+    const load = loader._load;
+    loader._load = function (request, ...rest) {
+      if (request === "./ink/controller") return { createInk: () => ({ snapshot: async () => [],
+        withoutLayer: (capture: () => unknown) => capture(), active: () => false, menu: () => [] }) };
+      return load.call(this, request, ...rest);
+    };
+    vi.stubEnv("FILOW_OKF_QA_SCREEN", "");
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { value: "win32" });
+    const screenFake = fakeElectron.screen as Record<string, unknown>;
+    const imageFake = fakeElectron.nativeImage as Record<string, unknown>;
+    screenFake.dipToScreenRect = (_w: unknown, b: unknown) => b;
+    imageFake.createFromBitmap = o.bitmap ?? ((px: Buffer, s: { width: number; height: number }) => pixelImage(s.width, s.height, Buffer.from(px)));
+    const sources = vi.spyOn(fakeElectron.desktopCapturer, "getSources").mockResolvedValue([{ display_id: "1", thumbnail: o.thumbnail ?? white() }] as never[]);
+    settings.okFilow.provider = provider;
+    const reader = o.reader !== undefined ? o.reader : { start: () => true, stop() {}, priority: async () => 0, scan: vi.fn(async () => scan) };
+    try {
+      const evt = initialize({ elementReader: reader, ...(o.foreground ? { foreground: o.foreground } : {}) });
+      o.beforeCapture?.();
+      const before = lines.length;
+      const shot = await ipcHandle.get("okfilow:capture")!(evt, { images: true, ...(preview ? { preview: true } : {}) }) as Shot & { held?: string };
+      return { shot, log: lines.slice(before), reader: reader as { scan: ReturnType<typeof vi.fn> } };
+    } finally {
+      settings.okFilow.provider = "local";
+      sources.mockRestore();
+      delete screenFake.dipToScreenRect;
+      delete imageFake.createFromBitmap;
+      Object.defineProperty(process, "platform", platform);
+      loader._load = load;
+      vi.unstubAllEnvs();
+      event = initialize();
+    }
+  }
+
+  /** The helper's password search: every field found at any depth; held when a window's search did not end well. */
+  const search = (rects: number[][], held = "", front = "ok") => ({ rects: rects.map(([x, y, width, height]) => ({ x, y, width, height })), front, held });
+  const ok = (more: object = {}) => ({ elements: rows, ms: 5, partial: false, passwords: search([]), ...more });
+
+  it.each(["local", "cloud", "freellm"])("blacks out every password field before the %s picture is resized and encoded", async (provider) => {
+    const { shot, log } = await shoot(provider, ok());
+    expect(shot.images).toHaveLength(1);
+    expect(shot.held).toBeUndefined();
+    for (const [x, y] of [[200, 120], [110, 105], [290, 135]]) expect(pixelAt(shot.images[0], x, y)).toEqual(BLACK);
+    for (const [x, y] of [[640, 615], [80, 120], [200, 160], [320, 120]]) expect(pixelAt(shot.images[0], x, y)).toEqual(WHITE);
+    // the model gets the field by a neutral name only
+    expect((shot.elements as Array<{ name: string }>).map((e) => e.name)).toEqual(["password field", "OK"]);
+    expect(JSON.stringify(shot)).not.toContain("hunter2");
+    expect(log).toContain("okfilow: password field(s) blacked out: 1");
+  });
+
+  it("blacks out a field deeper than the walk reaches (found by the password search only), also in the early picture", async () => {
+    // a login page in a browser: the walk names the button, the field sits too deep for it
+    const scan = ok({ elements: [["OK", "Button", 600, 600, 80, 30]], passwords: search([[800, 500, 300, 50]]) });
+    for (const preview of [false, true]) {
+      const { shot, reader } = await shoot("cloud", scan, preview);
+      expect(reader.scan).toHaveBeenCalledTimes(1);
+      expect(shot.held).toBeUndefined();
+      expect(pixelAt(shot.images[0], 950, 525)).toEqual(BLACK);
+      expect(pixelAt(shot.images[0], 950, 600)).toEqual(WHITE);
+    }
+  });
+
+  const held = (log: string[], why: string) => expect(log.filter((l) => l === `okfilow: picture held: password field (${why})`)).toHaveLength(1);
+  const expectHeld = (shot: Shot & { held?: string }) => {
+    expect(shot.images).toEqual([]);
+    expect(shot.held).toBe("password");
+    expect(shot.elements).toEqual([]);
+    expect(shot.screens).toEqual([{ index: 1, width: 1920, height: 1080, cursor: true }]);
+  };
+  const reader = (scan: (o: { onMiss?: (w: string) => void }) => Promise<unknown>) => ({ start: () => true, stop() {}, priority: async () => 0, scan: vi.fn((_r: unknown, o: { onMiss?: (w: string) => void }) => scan(o)) });
+
+  it.each([
+    ["timeout", ok({ passwords: search([[100, 100, 200, 40]], "timeout", "timeout") })],
+    ["failed", ok({ passwords: search([], "failed", "ok") })],
+    ["search unknown", { elements: rows, ms: 5, partial: false }],
+  ])("on the cloud route sends no picture when a window's password search did not end well (%s)", async (why, scan) => {
+    for (const provider of ["cloud", "freellm"]) {
+      const { shot, log } = await shoot(provider, scan);
+      expectHeld(shot);
+      held(log, why);
+    }
+  });
+
+  it.each([
+    ["timeout", reader(async (o) => { o.onMiss?.("timeout"); return null; })],
+    ["failed", reader(async () => { throw new Error("helper broke"); })],
+    ["missing", null],
+  ])("on the cloud route sends no picture when there is no scan (%s)", async (why, r) => {
+    const { shot, log } = await shoot("cloud", null, false, { reader: r });
+    expectHeld(shot);
+    held(log, why);
+  });
+
+  it("asks the helper to search the window that was in front first, and the panel taking the focus changes neither that nor the hold", async () => {
+    let front: unknown = { hwnd: 4242, own: false };
+    const scan = ok({ passwords: search([], "timeout", "timeout") });
+    // the panel opens (the user's window is still in front), then takes the focus before the picture
+    const { shot, log, reader } = await shoot("cloud", scan, false, { foreground: () => front, beforeCapture: () => { front = { hwnd: 999, own: true }; } });
+    expect(reader.scan.mock.calls[0][1]).toMatchObject({ front: "4242" });
+    expectHeld(shot);
+    held(log, "timeout");
+    // the search ended well: nothing held, whatever has the focus
+    const fine = await shoot("cloud", ok(), false, { foreground: () => ({ hwnd: 999, own: true }) });
+    expect(fine.shot.images).toHaveLength(1);
+    expect(fine.reader.scan.mock.calls[0][1]).toMatchObject({ front: "" });
+  });
+
+  it("on the local route keeps the picture, with what is known blacked out, and tells the panel why it may not leave", async () => {
+    const { shot, log } = await shoot("local", ok({ passwords: search([[100, 100, 200, 40]], "timeout", "ok") }));
+    expect(shot.held).toBeUndefined();
+    expect(shot.images).toHaveLength(1);
+    expect(pixelAt(shot.images[0], 200, 120)).toEqual(BLACK);
+    expect((shot as { holdIfLeaves?: string }).holdIfLeaves).toBe("timeout");
+    expect(log.filter((l) => /picture held/.test(l))).toEqual([]);
+    const timeout = await shoot("local", null, false, { reader: reader(async (o) => { o.onMiss?.("timeout"); return null; }) });
+    expect(timeout.shot.images).toHaveLength(1);
+    expect((timeout.shot as { holdIfLeaves?: string }).holdIfLeaves).toBe("timeout");
+    const safe = await shoot("local", ok());
+    expect((safe.shot as { holdIfLeaves?: string }).holdIfLeaves).toBeUndefined();
+  });
+
+  it.each(["local", "cloud"])("never keeps a picture whose pixels cannot be blacked out (%s)", async (provider) => {
+    const short = { ...white(), toBitmap: () => Buffer.alloc(16) };
+    for (const o of [{ thumbnail: short }, { bitmap: () => ({ isEmpty: () => true }) }, { bitmap: () => { throw new Error("no memory"); } }]) {
+      const { shot, log } = await shoot(provider, ok(), false, o);
+      expectHeld(shot);
+      held(log, "unreadable");
+    }
+    // the early picture too
+    const early = await shoot(provider, ok(), true, { thumbnail: short });
+    expect(early.shot.images).toEqual([]);
+  });
+
+  it("sends the picture when every password search ended well, even when the general walk ran out of time", async () => {
+    const { shot } = await shoot("cloud", { elements: [], ms: 0, partial: true, failed: true, passwords: search([[100, 100, 200, 40]]) });
+    expect(shot.images).toHaveLength(1);
+    expect(shot.held).toBeUndefined();
+    expect(pixelAt(shot.images[0], 200, 120)).toEqual(BLACK);
   });
 });

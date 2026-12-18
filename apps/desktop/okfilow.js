@@ -30,6 +30,7 @@ const { overlayRects, inkPlacement } = require("./okfilow-rects");
 const { modelBounds } = require("./okfilow-model-place");
 const { answerRoot, defaultAnswerDir, writeAnswer, deleteAnswers } = require("./okfilow-answers");
 const { createElementReader, scanForShot, windowHandle } = require("./okfilow-uia");
+const { holdReason, maskPicture } = require("./okfilow-mask");
 const { stillKey, isBlack } = require("./okfilow-still");
 const { trustedUiSender } = require("./ui-preferences");
 const { createPhoneInbox } = require("./okfilow-phone");
@@ -228,6 +229,21 @@ function createOkFilow(deps) {
   const cfg = () => ({ ...DEFAULTS, ...(getSettings().okFilow || {}) });
   // What Windows names on screen, read beside each screenshot so points land on the real thing (okfilow-uia.js).
   const uia = deps.elementReader === undefined ? createElementReader({ log: logLine }) : deps.elementReader;
+  /**
+   * The window that was in front when the question started, before OK Filow's panel took the focus: the
+   * helper searches it for password fields first (okfilow-uia.cs). Noted each time the panel is about to
+   * take the focus and when a picture is taken; OK Filow's own windows never replace it. The hold never
+   * depends on the focus: the helper searches every window in the picture.
+   */
+  const foreground = deps.foreground || (() => require("./dictation-target").loadTarget()?.info?.() ?? null);
+  let frontWindow = "";
+  function noteFront() {
+    try {
+      const i = foreground();
+      if (i && Number(i.hwnd) > 0 && i.own !== true) frontWindow = String(Math.round(Number(i.hwnd)));
+    } catch { /* not known: every window is still searched */ }
+    return frontWindow;
+  }
   /** A measured run's synthetic screen (QA_SCREEN), or null. */
   const qaScreen = QA_SCREEN ? createQaScreen(QA_SCREEN, { nativeImage }) : null;
   const setCfg = (patch) => {
@@ -268,6 +284,16 @@ function createOkFilow(deps) {
         inkWindow, windows: [...allWindows(), presenter], setCapturing, display,
       }, capture, stats)),
       onlyDisplay: () => screen.getAllDisplays().length === 1,
+      // password fields blacked out before the picture is saved (okfilow-mask.js)
+      secure: (d) => {
+        const named = scanForShot(uia, [d], { pictures: true, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: [...allWindows(), inkWindow].map(windowHandle).filter(Boolean), front: noteFront() });
+        return async (img) => {
+          const p = await named.privacy();
+          const masked = maskPicture(img, p.scan, p.rects[0] ?? null, nativeImage);
+          if (masked.count) logLine(`ink: password field(s) blacked out: ${masked.count}`);
+          return masked.img;
+        };
+      },
     }),
     hidden: () => Boolean(getSettings().overlayHidden), text: key => menuText("ink." + key),
   });
@@ -497,7 +523,7 @@ function createOkFilow(deps) {
     const p = buildPanel();
     if (!noticeOpen) noticeShowedPanel = !p.isVisible();
     noticeOpen = true;
-    if (p.isVisible()) { p.moveTop(); if (!INPUT_OFF) p.focus(); } else showPanelAtCursor();
+    if (p.isVisible()) { p.moveTop(); if (!INPUT_OFF) { noteFront(); p.focus(); } } else showPanelAtCursor();
     logLine("okfilow: first-send notice shown");
   });
   ipcMain.on("okfilow:notice:close", (e) => {
@@ -1038,6 +1064,7 @@ function createOkFilow(deps) {
     const [w, h] = p.getSize();
     const [x, y] = panelPosition(wa, at, w, h);
     p.setPosition(x, y);
+    noteFront();
     if (showWindow(p, "panel")) p.focus();
   }
 
@@ -1475,6 +1502,7 @@ function createOkFilow(deps) {
     // (a key no app uses) from our hook makes that us, so the box really gets the keyboard.
     // Test isolation: the panel shows without taking the keyboard from the window the person is using.
     if (INPUT_OFF) { if (showWindow(p, "panel", true)) p.moveTop(); return; }
+    noteFront(); // before the panel takes the focus
     try { if (hook) hook.keyTap(loadUiohook().UiohookKey.F24); } catch { /* focus may stay put */ }
     if (!showWindow(p, "panel")) return;
     p.moveTop();
@@ -1668,9 +1696,10 @@ function createOkFilow(deps) {
     const ordered = (cfg().allScreens ? [cursor, ...displays.filter((d) => d.id !== cursor.id)] : [cursor]).slice(0, 4);
     // The names on those screens, read while the picture is taken; no picture, no scan (okfilow-uia.js).
     // (OK Filow's own windows, kept out of the picture below, are left out of the names too; the main window is in both)
+    // The early picture is scanned too: its password fields are blacked out like the question's (okfilow-mask.js).
     if (preview) opts.questionWindow = { previous: previousQuestion, started: Date.now() };
     const pendingInk = wantImages ? ink.snapshot(opts.questionWindow ?? beginQuestion()) : [];
-    const named = preview ? () => [] : scanForShot(uia, ordered, { pictures: wantImages, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: allWindows().map(windowHandle).filter(Boolean) });
+    const named = scanForShot(uia, ordered, { pictures: wantImages, toRect: screen.dipToScreenRect && ((b) => screen.dipToScreenRect(null, b)), skip: allWindows().map(windowHandle).filter(Boolean), front: wantImages ? noteFront() : "" });
     // Starting native capture can block Electron from delivering a ready renderer reply.
     const inkStrokes = await pendingInk;
     const sources = await protectedSources({ width: Math.min(maxW, 2560), height: Math.min(maxH, 2560) }, wantImages);
@@ -1681,6 +1710,15 @@ function createOkFilow(deps) {
     const out = { images: [], screens: [], displays: [], marked: [], selected, elements: [] };
     /** Each display's place among the screenshots (0: none was taken of it). */
     if (inkStrokes.some(s => !ordered.some(d => d.id === s.displayId))) out.inkOffScreen = true;
+    // Password fields: blacked out of every picture before anything else is done with it. A picture that
+    // leaves the PC is held (words only) whenever it is not known to be safe; one whose pixels cannot be
+    // blacked out is never kept (okfilow-mask.js). The early picture is only ever read on this PC.
+    const privacy = wantImages ? await named.privacy() : null;
+    /** Why the picture must not leave the PC (""): the panel holds it too when "local" is a server on another host. */
+    let leaveWhy = wantImages ? holdReason(privacy, true) : "";
+    const cloud = !preview && (cfg().provider === "cloud" || cfg().provider === "freellm");
+    let heldWhy = cloud ? leaveWhy : "";
+    let blacked = 0;
     const crops = [];
     let anchorTime = -Infinity;
     const pictured = ordered.map(() => 0);
@@ -1691,9 +1729,18 @@ function createOkFilow(deps) {
         out.displays.push({ index, id: d.id, bounds: d.bounds });
         return;
       }
+      if (heldWhy) return;
       const src = sources.find((s) => String(s.display_id) === String(d.id)) || (displays.length === 1 ? sources[0] : null);
       if (!src || src.thumbnail.isEmpty()) return;
       let img = src.thumbnail;
+      const display = privacy?.rects[at] ?? null;
+      const masked = maskPicture(img, privacy?.scan, display, nativeImage);
+      // pixels that cannot be blacked out: never kept, on any route
+      if (!masked.img) { heldWhy = "unreadable"; return; }
+      img = masked.img;
+      blacked += masked.count;
+      // a screen whose place is unknown: nothing on it could be found to mask
+      if (privacy?.scan && !display) { leaveWhy ||= "failed"; if (cloud) { heldWhy = leaveWhy; return; } }
       const size = img.getSize();
       const plan = compositor?.picturePlan(inkStrokes, d, size, markedDisplays.size === 1 && !strokes.length);
       if (plan) {
@@ -1725,8 +1772,16 @@ function createOkFilow(deps) {
       }
     });
     if (!preview) strokes = [];
+    if (heldWhy) {
+      logLine(`okfilow: picture held: password field (${heldWhy})`);
+      return { images: [], marked: [], selected, elements: [], held: "password",
+        screens: ordered.map((d, i) => ({ index: i + 1, width: d.bounds.width, height: d.bounds.height, cursor: d.id === cursor.id })),
+        displays: ordered.map((d, i) => ({ index: i + 1, id: d.id, bounds: d.bounds })) };
+    }
+    if (blacked) logLine(`okfilow: password field(s) blacked out: ${blacked}`);
+    if (leaveWhy) out.holdIfLeaves = leaveWhy;
     if (wantImages && !out.images.length && !preview) throw new Error(menuText("okfNoCapture"));
-    out.elements = await named(pictured, crops);
+    out.elements = preview ? [] : await named(pictured, crops);
     return out;
   }
 
@@ -1817,6 +1872,11 @@ function createOkFilow(deps) {
   // A provider refused the account (lib/buddy/providerError.ts): the panel shows a plain sentence and a
   // button that opens the keys file (the same as the menu's "Edit API keys"); the details go to this log only.
   ipcMain.handle("okfilow:openKeys", guard(async () => (await shell.openPath(path.join(userData, ".env"))) === ""));
+  /** The panel held a picture for the user's own server on another host (shot.holdIfLeaves). */
+  ipcMain.on("okfilow:pictureHeld", (e, why) => {
+    if (!ourSender(e)) return;
+    logLine(`okfilow: picture held: password field (${String(why).replace(/[^a-z ]/gi, "").slice(0, 40)}, own server)`);
+  });
   ipcMain.on("okfilow:logProblem", (e, text) => {
     if (!ourSender(e) || typeof text !== "string") return;
     logLine(`okfilow: provider problem: ${redactSecrets(text).slice(0, 500)}`);
@@ -2083,7 +2143,7 @@ function createOkFilow(deps) {
         pendingCuConfirm = { nonce: req.nonce, resolve };
         const p = buildPanel();
         noticeOpen = true;
-        if (p.isVisible()) { p.moveTop(); if (!INPUT_OFF) p.focus(); } else showPanelAtCursor();
+        if (p.isVisible()) { p.moveTop(); if (!INPUT_OFF) { noteFront(); p.focus(); } } else showPanelAtCursor();
         sendPanel("okfilow:cu:confirm", req);
       }),
     });

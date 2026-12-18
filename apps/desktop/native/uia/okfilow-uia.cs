@@ -10,11 +10,19 @@
 // timeout); okfilow-uia.js then stops asking and ends this process after 10 s.
 //
 // Protocol (one line in, one line out):
-//   scan <x> <y> <width> <height> <budgetMs> <maxElements> <skip>   the screens' rectangle in physical pixels;
+//   scan <x> <y> <width> <height> <budgetMs> <maxElements> <skip> [<front>]   the screens' rectangle in physical pixels;
 //        skip: the window handles (decimal, comma separated, or "-") that are left out of the screenshot
 //        too (OK Filow's own panel and overlays): they hide nothing and name nothing. Every other
 //        window, the app's main window included, is in the picture and is read like any other.
-//   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost first
+//        front: the handle of the window that was in front when the question started (or "-"); its password
+//        search goes first. Focus is never read: OK Filow's own panel may have it by now.
+//   -> first {"passwords":{"rects":[[x,y,w,h],...],"front":"ok","held":""}}: every password field of every window
+//        in the picture, at any depth (its own search, its own time). held "timeout" or "failed": a window's search
+//        did not end well (okfilow-mask.js then holds a picture that would leave the PC). Then, after the walk:
+//   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost first;
+//        a password field and everything inside it is ["password field","Edit",x,y,w,h,1]: its own name and
+//        value are never written (okfilow.js blacks these out of the screenshot). It is never left out for the
+//        most elements asked for.
 //   low <name,name...>   lowers the running programs with these names (this user, this session) from normal
 //        or above-normal to below-normal priority, so speech recognition keeps its share of a small processor
 //   normal   puts back exactly those
@@ -94,6 +102,7 @@ public static class OkfScan {
   struct RECT { public int L, T, R, B; }
   delegate bool EnumProc(IntPtr hwnd, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc f, IntPtr l);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
@@ -102,6 +111,8 @@ public static class OkfScan {
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int size);
   [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT v, int size);
   [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr v);
+  /** Only ever EM_GETPASSWORDCHAR: it reads the password character of an edit window, and changes nothing. */
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
   [DllImport("oleacc.dll")] static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint id, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out object acc);
 
   const int MAX_ELEMENTS = 2400, MAX_NODES = 2500, MAX_DEPTH = 12, DESKTOP_EXTRA_MS = 300;
@@ -115,7 +126,131 @@ public static class OkfScan {
     cache = new CacheRequest();
     cache.Add(AutomationElement.NameProperty); cache.Add(AutomationElement.ControlTypeProperty);
     cache.Add(AutomationElement.BoundingRectangleProperty); cache.Add(AutomationElement.IsOffscreenProperty);
+    cache.Add(AutomationElement.IsPasswordProperty);
+    cache.Add(AutomationElement.NativeWindowHandleProperty); cache.Add(AutomationElement.ClassNameProperty);
+    if (LEGACY_STATE != null) cache.Add(LEGACY_STATE);
   }
+
+  /** What a password field is called in the list: never its own name. */
+  const string PASSWORD = "password field";
+  /** The MSAA state of the element as UI Automation gives it (LegacyIAccessible State, property 30096), when this Windows has it. */
+  static readonly AutomationProperty LEGACY_STATE = Legacy();
+  static AutomationProperty Legacy() { try { return AutomationProperty.LookupById(30096); } catch { return null; } }
+  const long STATE_SYSTEM_PROTECTED = 0x20000000;
+  const int GWL_STYLE = -16, ES_PASSWORD = 0x20;
+  const uint EM_GETPASSWORDCHAR = 0xD2, SMTO_BLOCK_ABORTIFHUNG = 0x3, PASSWORD_CHAR_MS = 200;
+
+  static bool IsPassword(object v) { return v is bool && (bool)v; }
+
+  /**
+   * A password field by any of three signals, as Windows has them for this element: UI Automation's
+   * IsPassword, the MSAA state "protected", or, for a native edit window, the ES_PASSWORD style or a
+   * password character (EM_GETPASSWORDCHAR only reads it). Never its value.
+   */
+  static bool Secret(AutomationElement e, bool cached, string type) {
+    Func<AutomationProperty, object> get = delegate(AutomationProperty p) { return cached ? e.GetCachedPropertyValue(p) : e.GetCurrentPropertyValue(p); };
+    if (IsPassword(get(AutomationElement.IsPasswordProperty))) return true;
+    if (LEGACY_STATE != null) {
+      try { object s = get(LEGACY_STATE); if ((s is int || s is uint || s is long) && (Convert.ToInt64(s) & STATE_SYSTEM_PROTECTED) != 0) return true; } catch { }
+    }
+    if (type != "Edit") return false;
+    object handle = get(AutomationElement.NativeWindowHandleProperty);
+    string cls = get(AutomationElement.ClassNameProperty) as string;
+    if (!(handle is int) || (int)handle == 0 || cls == null || cls.IndexOf("edit", StringComparison.OrdinalIgnoreCase) < 0) return false;
+    IntPtr h = new IntPtr((int)handle);
+    if ((GetWindowLong(h, GWL_STYLE) & ES_PASSWORD) != 0) return true;
+    IntPtr ch;
+    return SendMessageTimeout(h, EM_GETPASSWORDCHAR, IntPtr.Zero, IntPtr.Zero, SMTO_BLOCK_ABORTIFHUNG, PASSWORD_CHAR_MS, out ch) != IntPtr.Zero && ch != IntPtr.Zero;
+  }
+
+  /** The password search of all windows together gets this long, apart from the walk's own allowance. */
+  const int PASSWORD_MS = 1000;
+  const uint OBJID_CLIENT = 0xFFFFFFFC;
+  static readonly Condition IS_PASSWORD = new PropertyCondition(AutomationElement.IsPasswordProperty, true);
+  /** The search of an earlier scan that has not ended (an app that does not answer): no other starts until it ends. */
+  static Thread searcher;
+
+  class Search { public Win W; public readonly List<System.Windows.Rect> Found = new List<System.Windows.Rect>(); public volatile string State = "timeout"; }
+
+  /** A native edit window with the ES_PASSWORD style, a password character, or the MSAA state "protected". */
+  static bool SecretEdit(IntPtr h) {
+    var cls = new StringBuilder(128); GetClassName(h, cls, 128);
+    if (cls.ToString().IndexOf("edit", StringComparison.OrdinalIgnoreCase) < 0) return false;
+    if ((GetWindowLong(h, GWL_STYLE) & ES_PASSWORD) != 0) return true;
+    IntPtr ch;
+    if (SendMessageTimeout(h, EM_GETPASSWORDCHAR, IntPtr.Zero, IntPtr.Zero, SMTO_BLOCK_ABORTIFHUNG, PASSWORD_CHAR_MS, out ch) != IntPtr.Zero && ch != IntPtr.Zero) return true;
+    try {
+      Guid iid = new Guid("618736E0-3C3D-11CF-810C-00AA00389B71"); object o;
+      if (AccessibleObjectFromWindow(h, OBJID_CLIENT, ref iid, out o) != 0) return false;
+      object s = ((IAccessible)o).get_accState(0);
+      return (s is int || s is uint || s is long) && (Convert.ToInt64(s) & STATE_SYSTEM_PROTECTED) != 0;
+    } catch { return false; }
+  }
+
+  /**
+   * Every password field of one top-level window, at any depth: UI Automation's own search for IsPassword
+   * (done in the app, no depth limit), and every native edit child window by its Win32 and MSAA signals.
+   * Only rectangles, never a name or a value.
+   */
+  static void SearchWindow(Search s) {
+    try {
+      AutomationElement root = AutomationElement.FromHandle(s.W.H);
+      foreach (AutomationElement e in root.FindAll(TreeScope.Descendants, IS_PASSWORD)) {
+        try { if (!e.Current.IsOffscreen) s.Found.Add(e.Current.BoundingRectangle); } catch { } // gone meanwhile
+      }
+      var edits = new List<IntPtr>();
+      EnumChildWindows(s.W.H, delegate(IntPtr h, IntPtr l) { if (IsWindowVisible(h)) edits.Add(h); return true; }, IntPtr.Zero);
+      foreach (IntPtr h in edits) {
+        RECT r;
+        if (SecretEdit(h) && GetWindowRect(h, out r)) s.Found.Add(new System.Windows.Rect(r.L, r.T, r.R - r.L, r.B - r.T));
+      }
+      s.State = "ok";
+    } catch { s.State = "failed"; }
+  }
+
+  /**
+   * The password search, as JSON: the rectangles on these screens of every password field of every window
+   * in the picture, whatever its depth; `front` how the search of the window that was in front when the
+   * question started went ("ok", "timeout", "failed"; "gone": not on these screens; "none": not given);
+   * `held` "timeout" or "failed" when any window's search did not end well, else "". It has its own time.
+   */
+  static string Passwords(List<Win> wins, long front, int sx, int sy, int sw, int sh, HashSet<long> skip) {
+    var searches = new List<Search>();
+    // the window in front first: it is the most likely to hold the field
+    wins.Sort(delegate(Win a, Win b) { return (b.H.ToInt64() == front ? 1 : 0) - (a.H.ToInt64() == front ? 1 : 0); });
+    foreach (Win w in wins) {
+      long id = w.H.ToInt64();
+      if (skip.Contains(id) || w.Cls == "Progman" || w.Cls == "WorkerW") continue;
+      if (!(w.R.R > sx && w.R.L < sx + sw && w.R.B > sy && w.R.T < sy + sh)) continue;
+      searches.Add(new Search { W = w });
+    }
+    // One window after the other on a thread of its own (UI Automation fails when many windows are asked at
+    // once), stopped at the end of its time; a window not reached by then is a timeout.
+    if (searcher == null || !searcher.IsAlive) {
+      var over = new bool[1];
+      searcher = new Thread(delegate() { foreach (Search s in searches) { lock (over) if (over[0]) return; SearchWindow(s); } });
+      searcher.IsBackground = true;
+      searcher.Start();
+      if (!searcher.Join(PASSWORD_MS)) lock (over) over[0] = true;
+    }
+    var json = new StringBuilder("{\"rects\":[");
+    int n = 0; string held = "", frontState = front == 0 ? "none" : "gone";
+    foreach (Search s in searches) {
+      string state = s.State; // read once: a late thread may still change it
+      if (state != "ok") { if (held != "failed") held = state; if (s.W.H.ToInt64() == front) frontState = state; continue; }
+      if (s.W.H.ToInt64() == front) frontState = "ok";
+      foreach (System.Windows.Rect r in s.Found.ToArray()) {
+        if (r.IsEmpty || !(r.Width >= 1) || !(r.Height >= 1) || double.IsInfinity(r.Width) || double.IsInfinity(r.Height)) continue;
+        if (r.Right <= sx || r.X >= sx + sw || r.Bottom <= sy || r.Y >= sy + sh) continue; // off these screens
+        int x = (int)Math.Floor(r.X), y = (int)Math.Floor(r.Y);
+        if (n++ > 0) json.Append(',');
+        json.Append('[').Append(x).Append(',').Append(y).Append(',').Append((int)Math.Ceiling(r.Right) - x).Append(',').Append((int)Math.Ceiling(r.Bottom) - y).Append(']');
+      }
+    }
+    return json.Append("],\"front\":\"").Append(frontState).Append("\",\"held\":\"").Append(held).Append("\"}").ToString();
+  }
+
+  class Node { public AutomationElement E; public int Depth; public bool Secret; }
 
   class Win { public IntPtr H; public string Cls; public RECT R; }
   // Top-level windows a person can see, topmost first.
@@ -141,24 +276,38 @@ public static class OkfScan {
     return b.ToString();
   }
 
-  static string Scan(int sx, int sy, int sw, int sh, int budget, int max, HashSet<long> skip) {
+  static string Scan(int sx, int sy, int sw, int sh, int budget, int max, HashSet<long> skip, long front, Action<string> early) {
+    List<Win> wins = Windows();
+    // The password search first and on its own line, with its own time: it is known even when the walk below runs out of time.
+    early("{\"passwords\":" + Passwords(new List<Win>(wins), front, sx, sy, sw, sh, skip) + "}");
     var clock = Stopwatch.StartNew();
     var above = new List<RECT>(); // the windows already walked: they cover what comes after
     var json = new StringBuilder("\"elements\":[");
     int count = 0, windowCells = 0; bool partial = false;
-    Action<string, string, double, double, double, double> keep = delegate(string name, string type, double x, double y, double w, double h) {
-      if (count >= max || w < 6 || h < 6 || name == null) return;
+    Action<string, string, double, double, double, double, bool> keep = delegate(string name, string type, double x, double y, double w, double h, bool secret) {
+      // a password field is always kept, whatever the most asked for: it is blacked out of the picture
+      if (secret) { if (w < 1 || h < 1) return; }
+      else if (count >= max || w < 6 || h < 6 || name == null) return;
       double cx = x + w / 2, cy = y + h / 2;
-      if (cx < sx || cx >= sx + sw || cy < sy || cy >= sy + sh) return;
-      foreach (RECT a in above) if (cx >= a.L && cx < a.R && cy >= a.T && cy < a.B) return;
-      string n = SPACES.Replace(name.Trim(), " ");
+      if (secret) {
+        // Any part on these screens, under a window or not: a window above may be see-through (an overlay
+        // that covers the screen), and a field cut by a screen edge is masked on each screen.
+        if (x + w <= sx || x >= sx + sw || y + h <= sy || y >= sy + sh) return;
+      } else {
+        if (cx < sx || cx >= sx + sw || cy < sy || cy >= sy + sh) return;
+        foreach (RECT a in above) if (cx >= a.L && cx < a.R && cy >= a.T && cy < a.B) return;
+      }
+      string n = secret ? PASSWORD : SPACES.Replace(name.Trim(), " ");
       if (n.Length == 0) return;
       if (n.Length > 80) n = n.Substring(0, 80);
-      if (type == "DataItem" && windowCells++ >= 200) return;
+      if (!secret && type == "DataItem" && windowCells++ >= 200) return;
       if (count++ > 0) json.Append(',');
-      json.Append("[\"").Append(Json(n)).Append("\",\"").Append(type).Append("\",").Append((int)x).Append(',').Append((int)y).Append(',').Append((int)w).Append(',').Append((int)h).Append(']');
+      // a password field's rectangle is rounded outwards: no pixel of it is left out
+      int left = secret ? (int)Math.Floor(x) : (int)x, top = secret ? (int)Math.Floor(y) : (int)y;
+      int width = secret ? (int)Math.Ceiling(x + w) - left : (int)w, height = secret ? (int)Math.Ceiling(y + h) - top : (int)h;
+      json.Append("[\"").Append(Json(n)).Append("\",\"").Append(type).Append("\",").Append(left).Append(',').Append(top).Append(',').Append(width).Append(',').Append(height).Append(secret ? ",1]" : "]");
     };
-    foreach (Win win in Windows()) {
+    foreach (Win win in wins) {
       windowCells = 0;
       // OK Filow's panel and overlays are left out of the screenshot, so they hide nothing and name nothing here.
       if (skip.Contains(win.H.ToInt64())) continue;
@@ -180,27 +329,30 @@ public static class OkfScan {
                 IAccessible a = (IAccessible)o; int n = Math.Min(a.accChildCount, 1500);
                 for (int i = 1; i <= n; i++) {
                   if (clock.ElapsedMilliseconds >= allowance) { partial = true; break; }
-                  try { int x, y, w, h; a.accLocation(out x, out y, out w, out h, i); keep(a.get_accName(i), "ListItem", x, y, w, h); } catch { }
+                  try { int x, y, w, h; a.accLocation(out x, out y, out w, out h, i); keep(a.get_accName(i), "ListItem", x, y, w, h, false); } catch { }
                 }
               }
             }
           } else {
             // breadth first with one cached read per node; a browser's tree can hold thousands of nodes
-            var queue = new Queue<KeyValuePair<AutomationElement, int>>();
-            queue.Enqueue(new KeyValuePair<AutomationElement, int>(root, 0));
+            var queue = new Queue<Node>();
+            queue.Enqueue(new Node { E = root, Depth = 0, Secret = false });
             int seen = 0; bool stop = false;
             while (queue.Count > 0 && !stop) {
               var pair = queue.Dequeue();
               AutomationElement child = null;
-              try { child = TreeWalker.ControlViewWalker.GetFirstChild(pair.Key, cache); } catch { }
+              try { child = TreeWalker.ControlViewWalker.GetFirstChild(pair.E, cache); } catch { }
               while (child != null) {
                 seen++;
                 try {
                   var c = child.Cached; System.Windows.Rect r = c.BoundingRectangle;
                   if (!r.IsEmpty && !c.IsOffscreen) {
                     string type = c.ControlType.ProgrammaticName.Replace("ControlType.", "");
-                    if (TYPES.Contains(type)) keep(c.Name, type, r.X, r.Y, r.Width, r.Height);
-                    if (pair.Value < MAX_DEPTH) queue.Enqueue(new KeyValuePair<AutomationElement, int>(child, pair.Value + 1));
+                    // a password field, and every edit or other part inside it, by its rectangle only
+                    bool secret = pair.Secret || Secret(child, true, type);
+                    if (secret) keep(PASSWORD, type, r.X, r.Y, r.Width, r.Height, true);
+                    else if (TYPES.Contains(type)) keep(c.Name, type, r.X, r.Y, r.Width, r.Height, false);
+                    if (pair.Depth < MAX_DEPTH) queue.Enqueue(new Node { E = child, Depth = pair.Depth + 1, Secret = secret });
                   }
                 } catch { }
                 if (seen >= MAX_NODES || clock.ElapsedMilliseconds >= budget) { partial = true; stop = true; break; }
@@ -246,12 +398,14 @@ public static class OkfScan {
       string[] a = line.Trim().Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
       int[] n = new int[6];
       var skip = new HashSet<long>();
-      bool ok = a.Length >= 8 && a[0] == "scan";
+      bool ok = a.Length >= 8 && a.Length <= 9 && a[0] == "scan";
+      long front = 0;
+      if (ok && a.Length == 9 && a[8] != "-") ok = long.TryParse(a[8], NumberStyles.None, CultureInfo.InvariantCulture, out front);
       for (int i = 0; ok && i < 6; i++) ok = int.TryParse(a[i + 1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out n[i]);
       if (ok && a[7] != "-") foreach (string s in a[7].Split(',')) { long hw; if (long.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out hw)) skip.Add(hw); else ok = false; }
       if (!ok) { say("{\"error\":\"bad request\"}"); continue; }
       string reply = "{\"error\":\"scan failed\"}";
-      try { reply = Scan(n[0], n[1], n[2], n[3], n[4], Math.Max(1, Math.Min(MAX_ELEMENTS, n[5])), skip); } catch { }
+      try { reply = Scan(n[0], n[1], n[2], n[3], n[4], Math.Max(1, Math.Min(MAX_ELEMENTS, n[5])), skip, front, say); } catch { }
       say(reply);
     }
     return 0;

@@ -131,6 +131,13 @@ export type OkFilowCapture = {
    * boxes are put on the real thing (lib/buddy/ground.ts). Absent off Windows or when the read was too slow.
    */
   elements?: Array<{ name: string; type?: string; screen: number; x1: number; y1: number; x2: number; y2: number }>;
+  /**
+   * "password": no picture was taken for this question (apps/desktop/okfilow-mask.js): on the cloud route
+   * a password field had focus and could not be blacked out. The question goes with words only.
+   */
+  held?: "password";
+  /** Why the picture must not leave this PC (a reason, e.g. "timeout"): the panel holds it when the route does. */
+  holdIfLeaves?: string;
 };
 
 type Off = () => void;
@@ -273,6 +280,8 @@ export type OkFilowBridge = {
   /** A provider refused the account (lib/buddy/providerError.ts): open the keys file; log the details. Absent in an older desktop build. */
   openKeys?(): Promise<boolean>;
   logProblem?(text: string): void;
+  /** The panel held a picture that would leave this PC (shot.holdIfLeaves); the shell logs it. */
+  pictureHeld?(why: string): void;
   /** "Remember things about me" (apps/desktop/okfilow-memory.js). Absent in an older desktop build. */
   memory?: {
     list(): Promise<MemoryFact[]>;

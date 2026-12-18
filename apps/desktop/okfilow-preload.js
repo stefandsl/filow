@@ -81,6 +81,7 @@ contextBridge.exposeInMainWorld("okFilow", {
   /** A provider refused the account: open the keys file; write the details to the log file (never shown). */
   openKeys: () => ipcRenderer.invoke("okfilow:openKeys"),
   logProblem: (text) => ipcRenderer.send("okfilow:logProblem", String(text ?? "")),
+  pictureHeld: (why) => ipcRenderer.send("okfilow:pictureHeld", String(why ?? "")),
   /** "Remember things about me": the facts kept on this PC (okfilow-memory.js). */
   memory: {
     list: () => ipcRenderer.invoke("okfilow:memory:list"),

@@ -59,10 +59,141 @@ describe("the helper's rows become elements on the display's grid", () => {
   });
 });
 
+describe("password fields in the helper's answer", () => {
+  it("a row flagged 1 goes to the model as a neutral \"password field\", whatever name it has", () => {
+    const got = toGridElements([
+      ["hunter2", "Edit", 1930, 10, 100, 20, 1],
+      ["Password", "Edit", 1930, 40, 100, 20],
+      ["also not a flag", "Edit", 1930, 70, 100, 20, true],
+    ], RECT, 1);
+    expect(got.map((e) => e.name)).toEqual(["password field", "Password", "also not a flag"]);
+    expect(got[0]).toMatchObject({ type: "Edit", screen: 1, x1: 7.4, y1: 13, x2: 80.9, y2: 39.1 });
+    const { isPasswordRow } = require("./okfilow-uia.js") as { isPasswordRow(r: unknown): boolean };
+    expect([["a", "Edit", 1, 1, 9, 9, 1], ["a", "Edit", 1, 1, 9, 9], ["a", "Edit", 1, 1, 9, 9, "1"], "x"].map(isPasswordRow)).toEqual([true, false, false, false]);
+  });
+
+  it("the password search comes first and goes with the answer; without the list the scan is failed, with the search kept", async () => {
+    const h = fakeHelper();
+    const r = createElementReader({ spawn: h.spawn, exists: () => true, platform: "win32" });
+    r.start();
+    h.say('{"ready":true}\n');
+    // the search first (a field at any depth, found by its own search), then the rows: one answer
+    let p = r.scan(RECT, { front: "4242" } as never);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.sent.at(-1)).toBe("scan 1920 0 1360 768 600 600 - 4242\n");
+    h.say('{"passwords":{"rects":[[1930,10,100,20]],"front":"ok","held":""}}\n');
+    h.say('{"ms":20,"partial":false,"elements":[]}\n');
+    await expect(p).resolves.toEqual({ ms: 20, partial: false, elements: [], passwords: { rects: [{ x: 1930, y: 10, width: 100, height: 20 }], front: "ok", held: "" } });
+    // a search that timed out or failed in some window; an answer that is not one is held as failed
+    for (const [line, held] of [['{"rects":[],"front":"timeout","held":"timeout"}', "timeout"], ['{"rects":[],"front":"ok","held":"failed"}', "failed"], ["null", "failed"], ['{"rects":[[1,2,0,5]],"front":"ok","held":""}', "failed"], ['{"rects":[],"front":"ok","held":"odd"}', "failed"]] as const) {
+      p = r.scan(RECT);
+      await vi.advanceTimersByTimeAsync(0);
+      h.say(`{"passwords":${line}}\n`);
+      h.say('{"ms":20,"partial":false,"elements":[]}\n');
+      expect(((await p) as { passwords: { held: string } }).passwords.held).toBe(held);
+    }
+    // the walk failed after the search was told
+    p = r.scan(RECT);
+    await vi.advanceTimersByTimeAsync(0);
+    h.say('{"passwords":{"rects":[[5,6,7,8]],"front":"ok","held":""}}\n');
+    h.say('{"error":"scan failed"}\n');
+    await expect(p).resolves.toEqual({ elements: [], ms: 0, partial: true, failed: true, passwords: { rects: [{ x: 5, y: 6, width: 7, height: 8 }], front: "ok", held: "" } });
+    // the walk ran out of time after the search was told; its late answer is still not the next one's
+    p = r.scan(RECT, { budgetMs: 100, timeoutMs: 300 });
+    await vi.advanceTimersByTimeAsync(0);
+    h.say('{"passwords":{"rects":[],"front":"none","held":""}}\n');
+    await vi.advanceTimersByTimeAsync(300);
+    await expect(p).resolves.toEqual({ elements: [], ms: 0, partial: true, failed: true, passwords: { rects: [], front: "none", held: "" } });
+    h.say('{"ms":900,"partial":false,"elements":[["late","Button",1,1,9,9]]}\n');
+    p = r.scan(RECT);
+    await vi.advanceTimersByTimeAsync(0);
+    h.say('{"passwords":{"rects":[],"front":"none","held":""}}\n');
+    h.say('{"ms":20,"partial":false,"elements":[["mine","Button",2,2,9,9]]}\n');
+    await expect(p).resolves.toEqual({ ms: 20, partial: false, elements: [["mine", "Button", 2, 2, 9, 9]], passwords: { rects: [], front: "none", held: "" } });
+    // no search line and no list: nothing known, as before
+    p = r.scan(RECT);
+    await vi.advanceTimersByTimeAsync(0);
+    h.say('{"error":"scan failed"}\n');
+    await expect(p).resolves.toBeNull();
+  });
+
+  it("a scan that gives null says why: timeout (not ready, busy after a timeout, no answer), failed (error, helper ended), missing (not in this build)", async () => {
+    const h = fakeHelper();
+    const r = createElementReader({ spawn: h.spawn, exists: () => true, platform: "win32" });
+    const why: string[] = [];
+    const onMiss = (w: string) => why.push(w);
+    r.start();
+    await expect(r.scan(RECT, { onMiss } as never)).resolves.toBeNull(); // not ready yet
+    h.say('{"ready":true}\n');
+    let p = r.scan(RECT, { budgetMs: 100, timeoutMs: 300, onMiss } as never);
+    await vi.advanceTimersByTimeAsync(300);
+    await expect(p).resolves.toBeNull(); // no answer, not even the focus
+    // the next one resolves null at once: the helper is still busy with the one that timed out
+    await expect(r.scan(RECT, { onMiss } as never)).resolves.toBeNull();
+    h.say('{"ms":900,"partial":false,"elements":[]}\n');
+    p = r.scan(RECT, { onMiss } as never);
+    await vi.advanceTimersByTimeAsync(0);
+    h.say('{"error":"scan failed"}\n');
+    await expect(p).resolves.toBeNull();
+    p = r.scan(RECT, { onMiss } as never);
+    await vi.advanceTimersByTimeAsync(0);
+    h.procs[0].emit("exit", 1);
+    await expect(p).resolves.toBeNull();
+    expect(why).toEqual(["timeout", "timeout", "timeout", "failed", "failed"]);
+    const none = createElementReader({ spawn: h.spawn, exists: () => false, platform: "win32" });
+    const missing: string[] = [];
+    await expect(none.scan(RECT, { onMiss: (w: string) => missing.push(w) } as never)).resolves.toBeNull();
+    expect(missing).toEqual(["missing"]);
+  });
+
+  it("scanForShot tells why there is no scan, on Windows only", async () => {
+    const { scanForShot } = require("./okfilow-uia.js") as { scanForShot(r: unknown, d: unknown[], o: unknown): { privacy(): Promise<{ scan: unknown; miss: string | null; rects: unknown[] }> } };
+    const displays = [{ bounds: { x: 0, y: 0, width: 100, height: 100 } }];
+    const toRect = (b: object) => b;
+    const miss = async (reader: unknown, o: object = {}) => (await scanForShot(reader, displays, { pictures: true, toRect, platform: "win32", ...o }).privacy()).miss;
+    expect(await miss({ scan: (_r: unknown, o: { onMiss(w: string): void }) => { o.onMiss("timeout"); return Promise.resolve(null); } })).toBe("timeout");
+    expect(await miss({ scan: () => Promise.reject(new Error("x")) })).toBe("failed");
+    expect(await miss({ scan: () => { throw new Error("x"); } })).toBe("failed");
+    expect(await miss({ scan: async () => null })).toBe("failed");
+    expect(await miss(null)).toBe("missing");
+    expect(await miss({ scan: async () => null }, { toRect: undefined })).toBe("failed");
+    expect(await miss({ scan: async () => null }, { toRect: () => { throw new Error("no"); } })).toBe("failed");
+    expect(await miss({ scan: async () => ({ elements: [] }) })).toBeNull();
+    // nothing to ask: not Windows, or no picture
+    expect(await miss(null, { platform: "darwin" })).toBeNull();
+    expect(await miss(null, { pictures: false })).toBeNull();
+  });
+
+  it("the helper reads IsPassword, flags the field and what is inside it, never writes its name, and never reads a value", () => {
+    const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
+    expect(cs).toContain("cache.Add(AutomationElement.IsPasswordProperty);");
+    expect(cs).toContain("bool secret = pair.Secret || Secret(child, true, type);");
+    // three signals: IsPassword, the MSAA state protected, and for an edit window ES_PASSWORD or a password character
+    expect(cs).toContain("if (IsPassword(get(AutomationElement.IsPasswordProperty))) return true;");
+    expect(cs).toContain("(Convert.ToInt64(s) & STATE_SYSTEM_PROTECTED) != 0");
+    expect(cs).toContain("if ((GetWindowLong(h, GWL_STYLE) & ES_PASSWORD) != 0) return true;");
+    expect(cs).toContain("if (secret) keep(PASSWORD, type, r.X, r.Y, r.Width, r.Height, true);");
+    expect(cs).toContain('Append(secret ? ",1]" : "]")');
+    // its own search of every window for password fields, at any depth, before the walk and with its own time
+    expect(cs).toContain('early("{\\"passwords\\":" + Passwords(new List<Win>(wins), front, sx, sy, sw, sh, skip) + "}");');
+    expect(cs).toContain("root.FindAll(TreeScope.Descendants, IS_PASSWORD)");
+    expect(cs).toContain("new PropertyCondition(AutomationElement.IsPasswordProperty, true)");
+    expect(cs).toContain("if (SecretEdit(h) && GetWindowRect(h, out r))");
+    expect(cs).toContain("if (!searcher.Join(PASSWORD_MS)) lock (over) over[0] = true;");
+    expect(cs).toMatch(/const int PASSWORD_MS = (\d+);/);
+    // focus is never read: OK Filow's panel may have it by the time the picture is taken
+    expect(cs).not.toMatch(/FocusedElement|GetFocus|GetForegroundWindow/);
+    expect(cs).not.toMatch(/ValuePattern|ValueProperty|TextPattern|get_accValue/);
+  });
+});
+
 describe("the reader", () => {
   it("waits for the walk, the desktop icons' extra 0.3 s and a margin before it gives an answer up", () => {
     const { SCAN_BUDGET_MS, SCAN_TIMEOUT_MS } = require("./okfilow-uia.js") as { SCAN_BUDGET_MS: number; SCAN_TIMEOUT_MS: number };
-    expect(SCAN_TIMEOUT_MS).toBeGreaterThanOrEqual(SCAN_BUDGET_MS + 300 + 200);
+    expect(SCAN_TIMEOUT_MS).toBeGreaterThanOrEqual(1000 + SCAN_BUDGET_MS + 300 + 200);
+    // the helper's own password search time is what the reader waits for first
+    const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
+    expect(cs).toContain("const int PASSWORD_MS = 1000;");
   });
 
   it("does nothing off Windows: no process, scan gives null", async () => {
@@ -86,7 +217,7 @@ describe("the reader", () => {
     h.say('{"ready":true}\n');
     const p = r.scan(RECT, { budgetMs: 500, skip: ["4242", "not a handle", "77"] });
     await vi.advanceTimersByTimeAsync(0);
-    expect(h.sent).toEqual(["scan 1920 0 1360 768 500 600 4242,77\n"]);
+    expect(h.sent).toEqual(["scan 1920 0 1360 768 500 600 4242,77 -\n"]);
     // the answer may arrive in two chunks
     h.say('{"ms":210,"partial":false,"elements":[["Start","Button",');
     h.say('1920,720,43,48]]}\n');
@@ -94,7 +225,7 @@ describe("the reader", () => {
     // nothing to leave out is "-"; the most names asked for is bounded
     void r.scan({ x: -1360, y: -200, width: 1360, height: 768 }, { max: 99999 });
     await vi.advanceTimersByTimeAsync(0);
-    expect(h.sent[1]).toBe("scan -1360 -200 1360 768 600 2400 -\n");
+    expect(h.sent[1]).toBe("scan -1360 -200 1360 768 600 2400 - -\n");
   });
 
   it("gives up after the timeout, and the late answer is not taken for the next request's", async () => {
@@ -358,13 +489,18 @@ describe("packaging", () => {
   });
 
   it("the helper gives no input and changes no window: no input, focus, window or network calls in its source", () => {
-    const cs = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
+    const source = readFileSync(new URL("./native/uia/okfilow-uia.cs", import.meta.url), "utf8");
+    // one message only, and it only reads: the password character of an edit window
+    const sends = [...source.matchAll(/SendMessageTimeout\((?!IntPtr h)([^,]+), (\w+)/g)].map((m) => m[2]);
+    expect([...new Set(sends)]).toEqual(["EM_GETPASSWORDCHAR"]);
+    expect(source).toContain("EM_GETPASSWORDCHAR = 0xD2");
+    const cs = source.replace(/SendMessageTimeout/g, "");
     expect(cs).not.toMatch(/SendInput|SendKeys|keybd_event|mouse_event|SetCursorPos|SetForegroundWindow|SetFocus|PostMessage|SendMessage|ShowWindow|SetWindowPos|Process\.Start|System\.Net|WebClient|HttpClient|File\.Write|Registry/i);
     // UI Automation and MSAA only read: no control pattern (Invoke, Value, Toggle, ExpandCollapse, ScrollItem...), no default action or selection
     expect(cs).not.toMatch(/Pattern\b|GetCurrentPattern|accDoDefaultAction|accSelect|\.Invoke\(|SetValue|Toggle|Expand|ScrollIntoView|SetFocus/);
     // the only Windows functions it calls: these
-    const imports = [...cs.matchAll(/\[DllImport\("(\w+\.dll)"[^\]]*\]\s*static extern \w+ (\w+)\(/g)].map((m) => `${m[1]} ${m[2]}`);
-    expect([...new Set(imports)].sort()).toEqual(["advapi32.dll OpenProcessToken", "dwmapi.dll DwmGetWindowAttribute", "kernel32.dll CloseHandle", "oleacc.dll AccessibleObjectFromWindow", "user32.dll EnumWindows", "user32.dll GetClassName", "user32.dll GetWindowLong", "user32.dll GetWindowRect", "user32.dll IsIconic", "user32.dll IsWindowVisible", "user32.dll SetProcessDpiAwarenessContext"]);
+    const imports = [...source.matchAll(/\[DllImport\("(\w+\.dll)"[^\]]*\]\s*static extern \w+ (\w+)\(/g)].map((m) => `${m[1]} ${m[2]}`);
+    expect([...new Set(imports)].sort()).toEqual(["advapi32.dll OpenProcessToken", "dwmapi.dll DwmGetWindowAttribute", "kernel32.dll CloseHandle", "oleacc.dll AccessibleObjectFromWindow", "user32.dll EnumChildWindows", "user32.dll EnumWindows", "user32.dll GetClassName", "user32.dll GetWindowLong", "user32.dll GetWindowRect", "user32.dll IsIconic", "user32.dll IsWindowVisible", "user32.dll SendMessageTimeout", "user32.dll SetProcessDpiAwarenessContext"]);
   });
 
   it("is compiled by the .NET Framework's own csc.exe, for any CPU, against UI Automation and MSAA only", async () => {
@@ -404,8 +540,11 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
     expect(got).toMatchObject({ partial: false, elements: [] });
     r.stop();
     const { spawnSync } = require("node:child_process") as typeof import("node:child_process");
-    const run = spawnSync(exe, [], { input: "scan 1 2\nhello\nscan 0 0 10 10 300 600\nscan 0 0 10 10 300 600 12,abc\nscan -100000 -100000 10 10 300 600 1,2\nquit\n", encoding: "utf8", timeout: 10_000 });
-    expect(run.stdout.split("\n").filter(Boolean).map((l) => l.replace(/"ms":\d+/, '"ms":0'))).toEqual(['{"ready":true}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"ms":0,"partial":false,"elements":[]}']);
+    const run = spawnSync(exe, [], { input: "scan 1 2\nhello\nscan 0 0 10 10 300 600\nscan 0 0 10 10 300 600 12,abc\nscan -100000 -100000 10 10 300 600 1,2 77\nscan 0 0 10 10 300 600 - 7x\nquit\n", encoding: "utf8", timeout: 10_000 });
+    // the password search comes first, on its own line: no window on these screens, so nothing searched; a bad front is a bad request
+    const said = run.stdout.split("\n").filter(Boolean).map((l) => l.replace(/"ms":\d+/, '"ms":0'));
+    expect(said[5]).toBe('{"passwords":{"rects":[],"front":"gone","held":""}}');
+    expect(said.filter((_, i) => i !== 5)).toEqual(['{"ready":true}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"error":"bad request"}', '{"ms":0,"partial":false,"elements":[]}', '{"error":"bad request"}']);
     expect(run.status).toBe(0);
   }, 30_000);
 
@@ -503,7 +642,7 @@ describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)"
     const finish = scanForShot(r, displays, { pictures: true, toRect: at150, skip: ["77"], platform: "win32" });
     // started before the picture is taken: one request for both screens, room for a busy one
     expect(r.scan).toHaveBeenCalledTimes(1);
-    expect(r.scan.mock.calls[0]).toEqual([{ x: 0, y: 0, width: 3960, height: 1152 }, { max: 2400, skip: ["77"] }]);
+    expect(r.scan.mock.calls[0]).toEqual([{ x: 0, y: 0, width: 3960, height: 1152 }, { max: 2400, skip: ["77"], onMiss: expect.any(Function) }]);
     const got = await finish([1, 2]);
     expect(got.filter((e) => e.screen === 1).map((e) => e.name)).toEqual(["Save"]);
     // the busy screen keeps its share (300 of the 600), the other screen is not crowded out
@@ -512,7 +651,7 @@ describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)"
     // one screen: 600 asked for; a display with no picture (0) names nothing
     const one = { scan: vi.fn(async () => ({ elements: rows })) };
     expect((await scanForShot(one, [displays[1]], { pictures: true, toRect: at150, platform: "win32" })([1]))).toHaveLength(600);
-    expect(one.scan.mock.calls[0][1]).toEqual({ max: 600, skip: undefined });
+    expect(one.scan.mock.calls[0][1]).toEqual({ max: 600, skip: undefined, onMiss: expect.any(Function) });
     expect((await scanForShot(r, displays, { pictures: true, toRect: at150, platform: "win32" })([0, 1])).filter((e) => e.name === "Save")).toEqual([]);
     // a failed or missing scan, or no conversion of a display, is just no names
     const broken = { scan: vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValueOnce(null) };
@@ -534,12 +673,12 @@ describe("the screenshot's companion (scanForShot, wired in okfilow.js capture)"
   it("okfilow.js starts the helper with OK Filow, scans only when pictures are taken, sends the names with the shot, and stops it at quit", () => {
     const main = readFileSync(new URL("./okfilow.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
     const capture = main.slice(main.indexOf("async function capture("), main.indexOf("function status()"));
-    expect(capture).toMatch(/scanForShot\(uia, ordered, \{ pictures: wantImages, toRect: [^\n]*dipToScreenRect\(null, b\)\), skip: allWindows\(\)\.map\(windowHandle\)\.filter\(Boolean\) \}\)/);
+    expect(capture).toMatch(/scanForShot\(uia, ordered, \{ pictures: wantImages, toRect: [^\n]*dipToScreenRect\(null, b\)\), skip: allWindows\(\)\.map\(windowHandle\)\.filter\(Boolean\), front: wantImages \? noteFront\(\) : "" \}\)/);
     expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("await pendingInk"));
     // the scan starts before getSources, so the two run together
     expect(capture.indexOf("scanForShot(")).toBeLessThan(capture.indexOf("protectedSources("));
     expect(capture).toMatch(/pictured\[at\] = index;/);
-    expect(capture).toMatch(/out\.elements = await named\(pictured, crops\);\n\s*return out;/);
+    expect(capture).toMatch(/out\.elements = preview \? \[\] : await named\(pictured, crops\);\n\s*return out;/);
     const start = main.slice(main.indexOf("  function start() {"), main.indexOf("  function dispose() {"));
     expect(start).toMatch(/if \(cfg\(\)\.enabled && cfg\(\)\.seeScreen !== "off"\) uia\?\.start\(\);/);
     // turned on later: ready by the next question

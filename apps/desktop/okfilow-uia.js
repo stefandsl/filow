@@ -8,6 +8,8 @@
 // list goes to Filow's own local server with the question and is never sent to a model or a service.
 // Windows only; elsewhere, or when the helper is missing, slow or broken, scan() gives null and
 // pointing works as before, from the model's own coordinates.
+// Password fields come back by their rectangle only, from the helper's own search of every window at any
+// depth (focus is never read): okfilow-mask.js blacks them out of every picture before it is encoded.
 
 const fs = require("fs");
 const path = require("path");
@@ -18,8 +20,10 @@ const GRID = 1000;
 const MAX_ELEMENTS = 600;
 /** The helper walks the windows for this long (the screenshot itself takes 0.3 to 0.6 s); the desktop icons get 0.3 s more. */
 const SCAN_BUDGET_MS = 600;
-/** Its answer is given up on after the budget, the desktop's 0.3 s and a margin. */
-const SCAN_TIMEOUT_MS = 1200;
+/** The helper's password search of every window gets this long first, apart from the walk (its PASSWORD_MS). */
+const PASSWORD_SEARCH_MS = 1000;
+/** Its answer is given up on after the password search, the walk's budget, the desktop's 0.3 s and a margin. */
+const SCAN_TIMEOUT_MS = PASSWORD_SEARCH_MS + SCAN_BUDGET_MS + 300 + 300;
 /** After this many starts (crashes, or a helper ended because it hung) it is left alone for the session. */
 const MAX_STARTS = 4;
 /** A helper that has not answered a timed-out request after this long is ended. */
@@ -34,6 +38,31 @@ const LOW_MAX_MS = 60_000;
 const LOW_WAIT_MS = 500;
 /** A helper that holds priorities down is asked to end, which puts them back, and ended by force only after this. */
 const END_MS = 2000;
+
+/** The name a password field has in the list (the helper never writes its own). */
+const PASSWORD_NAME = "password field";
+
+/** A helper row of a password field, or of a part inside one: its 7th column is 1. */
+function isPasswordRow(row) {
+  return Array.isArray(row) && row[6] === 1;
+}
+
+/**
+ * The helper's password search: { rects, front, held }. rects in physical pixels; front how the search of
+ * the window in front went ("ok", "timeout", "failed", "gone", "none"); held "timeout" or "failed" when any
+ * window's search did not end well, else "". An answer that is not one is held as "failed".
+ */
+function toPasswords(p) {
+  if (!p || typeof p !== "object" || !Array.isArray(p.rects)) return { rects: [], front: "", held: "failed" };
+  const rects = [];
+  for (const r of p.rects) {
+    const [x, y, width, height] = Array.isArray(r) ? r.map(Number) : [];
+    if (![x, y, width, height].every(Number.isFinite) || !(width > 0) || !(height > 0)) return { rects: [], front: "", held: "failed" };
+    rects.push({ x, y, width, height });
+  }
+  const held = p.held === "" ? "" : p.held === "timeout" ? "timeout" : "failed";
+  return { rects, front: typeof p.front === "string" ? p.front.slice(0, 10) : "", held };
+}
 
 /**
  * The helper's rows ([name, type, x, y, width, height] in physical pixels) as elements on the 0-1000
@@ -53,7 +82,8 @@ function toGridElements(rows, rect, screen, max = MAX_ELEMENTS) {
     const cx = x + w / 2, cy = y + h / 2;
     if (cx < rect.x || cx >= rect.x + rect.width || cy < rect.y || cy >= rect.y + rect.height) continue;
     const e = {
-      name: row[0].trim().slice(0, 80),
+      // a password field goes to a model by this neutral name only, whatever the row says
+      name: isPasswordRow(row) ? PASSWORD_NAME : row[0].trim().slice(0, 80),
       type: typeof row[1] === "string" ? row[1].slice(0, 20) : "",
       screen,
       x1: clamp(((x - rect.x) / rect.width) * GRID),
@@ -92,6 +122,8 @@ function createElementReader(opts = {}) {
   let ready = false;
   let starts = 0;
   let stopped = false;
+  /** This build has no helper program. */
+  let absent = false;
   /** When the oldest unanswered request timed out (0: none is outstanding). */
   let staleSince = 0;
   const now = opts.now || Date.now;
@@ -182,12 +214,30 @@ function createElementReader(opts = {}) {
     if (msg && msg.ready) { ready = true; return; }
     if (msg && msg.normal) { restoring[0]?.done(); return; }
     if (msg && Number.isSafeInteger(msg.low)) { lowWaiting[0]?.(msg.low); return; }
+    // The password search comes first, on its own line, and belongs to the request waiting now (a request
+    // is sent only while no late answer is outstanding); it is not that request's answer.
+    if (msg && typeof msg === "object" && "passwords" in msg && !("elements" in msg) && !("error" in msg)) {
+      if (waiting && stale === 0) waiting.passwords = toPasswords(msg.passwords);
+      return;
+    }
     if (stale > 0) { stale--; if (!stale) staleSince = 0; return; }
     if (!waiting) return;
     const w = waiting;
     waiting = null;
     clearTimeout(w.timer);
-    w.resolve(msg && Array.isArray(msg.elements) ? { elements: msg.elements, ms: Number(msg.ms) || 0, partial: msg.partial === true } : null);
+    w.resolve(msg && Array.isArray(msg.elements)
+      ? { elements: msg.elements, ms: Number(msg.ms) || 0, partial: msg.partial === true, ...(w.passwords !== undefined ? { passwords: w.passwords } : {}) }
+      : failed(w, "failed"));
+  }
+
+  /**
+   * A scan without its list: null (and the caller's onMiss is told why: `timeout`, `missing` or `failed`),
+   * or, when the password search was told first, that search with `failed: true`.
+   */
+  function failed(w, why) {
+    if (w.passwords !== undefined) return { elements: [], ms: 0, partial: true, failed: true, passwords: w.passwords };
+    try { w.onMiss?.(why); } catch { /* the caller's own */ }
+    return null;
   }
 
   function start() {
@@ -195,6 +245,7 @@ function createElementReader(opts = {}) {
     if (!exists(exe)) {
       // a build without the helper: pointing goes on from the model's own coordinates, and this is said once
       starts = MAX_STARTS;
+      absent = true;
       log(`okfilow: screen names helper not in this build (${exe}); pointing uses the model's coordinates`);
       return false;
     }
@@ -229,7 +280,7 @@ function createElementReader(opts = {}) {
       staleSince = 0;
       lowOver();
       for (const r of restoring) r.done();
-      if (waiting) { clearTimeout(waiting.timer); waiting.resolve(null); waiting = null; }
+      if (waiting) { clearTimeout(waiting.timer); waiting.resolve(failed(waiting, "failed")); waiting = null; }
       if (!stopped) log(`okfilow: screen names helper ended (${why}); start ${starts} of ${MAX_STARTS}`);
     };
     mine.on("error", (e) => gone(String((e && e.message) || e)));
@@ -244,12 +295,18 @@ function createElementReader(opts = {}) {
    * panel and overlays). Resolves null, never rejects, when there is no answer in time. Requests run
    * one after the other.
    * @param {{x: number, y: number, width: number, height: number}} rect
-   * @param {{budgetMs?: number, timeoutMs?: number, max?: number, skip?: string[]}} [o]
+   * `onMiss(why)`: told why a scan gave null (`timeout`, `missing` or `failed`), so a picture that would leave
+   * the PC can be held (okfilow-mask.js). `front`: the handle of the window that was in front when the
+   * question started (before OK Filow's panel took the focus); its password search goes first.
+   * @param {{budgetMs?: number, timeoutMs?: number, max?: number, skip?: string[], front?: string, onMiss?: (why: string) => void}} [o]
    */
   function scan(rect, o = {}) {
     const run = () => new Promise((resolve) => {
+      const none = (why) => resolve(failed({ onMiss: o.onMiss }, why));
       if (!child) start(); // a helper that ended comes back for the next question
-      if (!child || !ready || !rect || !(rect.width > 0) || !(rect.height > 0)) return resolve(null);
+      if (!child) return none(absent ? "missing" : "failed");
+      if (!ready) return none("timeout");
+      if (!rect || !(rect.width > 0) || !(rect.height > 0)) return none("failed");
       if (stale > 0) {
         // The helper is still busy with a request that timed out (an app that does not answer Windows):
         // nothing more is queued behind it, and one stuck this long is ended; the next question starts a new one.
@@ -262,25 +319,27 @@ function createElementReader(opts = {}) {
           staleSince = 0;
           end(hung);
         }
-        return resolve(null);
+        return none("timeout");
       }
       const budget = Math.max(50, Math.round(o.budgetMs || SCAN_BUDGET_MS));
       const timer = setTimeout(() => {
         if (!waiting || waiting.resolve !== resolve) return;
+        const w = waiting;
         waiting = null;
         stale++; // its answer is still on its way: not the next request's
         if (!staleSince) staleSince = now();
-        resolve(null);
+        resolve(failed(w, "timeout"));
       }, Math.max(budget, Math.round(o.timeoutMs || SCAN_TIMEOUT_MS)));
-      waiting = { resolve, timer };
+      waiting = { resolve, timer, onMiss: o.onMiss };
       try {
         const skip = (o.skip || []).filter((h) => /^\d{1,20}$/.test(String(h)));
         const max = Math.max(1, Math.min(4 * MAX_ELEMENTS, Math.round(o.max || MAX_ELEMENTS)));
-        child.stdin.write(`scan ${Math.round(rect.x)} ${Math.round(rect.y)} ${Math.round(rect.width)} ${Math.round(rect.height)} ${budget} ${max} ${skip.length ? skip.join(",") : "-"}\n`);
+        const front = /^\d{1,20}$/.test(String(o.front || "")) ? String(o.front) : "-";
+        child.stdin.write(`scan ${Math.round(rect.x)} ${Math.round(rect.y)} ${Math.round(rect.width)} ${Math.round(rect.height)} ${budget} ${max} ${skip.length ? skip.join(",") : "-"} ${front}\n`);
       } catch {
         clearTimeout(timer);
         waiting = null;
-        resolve(null);
+        none("failed");
       }
     });
     const next = chain.then(run, run);
@@ -293,7 +352,7 @@ function createElementReader(opts = {}) {
     const c = child;
     child = null;
     ready = false;
-    if (waiting) { clearTimeout(waiting.timer); waiting.resolve(null); waiting = null; }
+    if (waiting) { clearTimeout(waiting.timer); waiting.resolve(failed(waiting, "failed")); waiting = null; }
     if (c) end(c);
   }
 
@@ -309,22 +368,33 @@ function createElementReader(opts = {}) {
  * screenshots (0: no picture of it) and gives the elements, each screen its share of the 600.
  * @param {{ scan(rect: object, o?: object): Promise<{elements: unknown[]} | null> } | null} reader
  * @param {Array<{ bounds: {x: number, y: number, width: number, height: number} }>} displays
- * @param {{ pictures: boolean, toRect?: (bounds: object) => {x: number, y: number, width: number, height: number}, skip?: string[], platform?: string }} o
+ * @param {{ pictures: boolean, toRect?: (bounds: object) => {x: number, y: number, width: number, height: number}, skip?: string[], front?: string, platform?: string }} o
  */
 function scanForShot(reader, displays, o) {
   const platform = o.platform || process.platform;
-  if (!o.pictures || !reader || platform !== "win32" || typeof o.toRect !== "function" || !displays.length) return async () => [];
+  /**
+   * Nothing scanned: no names, and nothing known about password fields. `miss`: why, on Windows, where
+   * the helper should have read them (`missing`, `failed`); null where there is none to ask (no picture,
+   * not Windows).
+   */
+  const none = (miss) => Object.assign(async () => [], { privacy: async () => ({ scan: null, rects: [], miss }) });
+  if (!o.pictures || platform !== "win32" || !displays.length) return none(null);
+  if (!reader) return none("missing");
+  if (typeof o.toRect !== "function") return none("failed");
   const rects = displays.map((d) => {
     try { return o.toRect(d.bounds); } catch { return null; }
   });
   const known = rects.filter(Boolean);
-  if (!known.length) return async () => [];
+  if (!known.length) return none("failed");
   const x = Math.min(...known.map((r) => r.x)), y = Math.min(...known.map((r) => r.y));
   const all = { x, y, width: Math.max(...known.map((r) => r.x + r.width)) - x, height: Math.max(...known.map((r) => r.y + r.height)) - y };
   const share = Math.floor(MAX_ELEMENTS / displays.length);
   // several screens: room for a busy one not to crowd the others out before each gets its share
-  const scanned = reader.scan(all, { max: displays.length > 1 ? 4 * MAX_ELEMENTS : MAX_ELEMENTS, skip: o.skip }).catch(() => null);
-  return async (indexes, crops = []) => {
+  let miss = "";
+  // asked at once (an async function runs to its first await), a throw included
+  const scanned = (async () => reader.scan(all, { max: displays.length > 1 ? 4 * MAX_ELEMENTS : MAX_ELEMENTS, skip: o.skip, front: o.front, onMiss: (why) => { miss = why; } }))()
+    .catch(() => { miss = "failed"; return null; });
+  const named = async (indexes, crops = []) => {
     const s = await scanned;
     if (!s) return [];
     return rects.flatMap((r, i) => {
@@ -336,6 +406,11 @@ function scanForShot(reader, displays, o) {
       return toGridElements(s.elements, rect, indexes[i], share);
     });
   };
+  /**
+   * For the password mask (okfilow-mask.js): the scan as the helper gave it, each display's rectangle in
+   * physical pixels (null: unknown), and why there is no scan (`timeout`, `missing`, `failed`).
+   */
+  return Object.assign(named, { privacy: async () => { const scan = await scanned; return { scan, rects, miss: scan ? null : miss || "failed" }; } });
 }
 
 /** A window's handle as the helper reads it (decimal), from BrowserWindow.getNativeWindowHandle(); "" when there is none. */
@@ -350,4 +425,4 @@ function windowHandle(win) {
   return "";
 }
 
-module.exports = { createElementReader, toGridElements, helperPath, scanForShot, windowHandle, SCAN_BUDGET_MS, SCAN_TIMEOUT_MS, MAX_ELEMENTS };
+module.exports = { createElementReader, toGridElements, toPasswords, isPasswordRow, helperPath, scanForShot, windowHandle, SCAN_BUDGET_MS, SCAN_TIMEOUT_MS, MAX_ELEMENTS, PASSWORD_NAME };

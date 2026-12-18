@@ -160,6 +160,7 @@
       "okfilow-mic.js",
       "okfilow-still.js",
       "okfilow-uia.js",
+      "okfilow-mask.js",
       "okfilow-model-place.js",
       "okfilow-rects.js",
       "okfilow-tray-menu.js",

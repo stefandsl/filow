@@ -26,7 +26,7 @@ import { dictationText, pasteKeys, type DictationKey } from "@/lib/dictation/tex
 import { playCue } from "@/lib/dictation/cue";
 import { createPhraseFlow, type PhraseFlow } from "@/lib/dictation/handsfree";
 import { burnStrokes, createVad, describeMarked } from "@/lib/buddy/listen";
-import { askRoute, askRouteRecipient, changesStored, consentKey, FREELLM_ID, joinNames, localAnswersLabel, localNames, localServer, MEMORY_CONSENT_HEADER, voiceRoute, whoPhrase, type BuddyRecipients, type NoticeRequest, type OutboundSnapshot, type Recipient } from "@/lib/buddy/outbound";
+import { askRoute, askRouteRecipient, changesStored, leavesThisPc, consentKey, FREELLM_ID, joinNames, localAnswersLabel, localNames, localServer, MEMORY_CONSENT_HEADER, voiceRoute, whoPhrase, type BuddyRecipients, type NoticeRequest, type OutboundSnapshot, type Recipient } from "@/lib/buddy/outbound";
 import { learnFacts } from "@/lib/buddy/memory";
 import { MemorySettings } from "./memory-settings";
 import { FREELLM_DOWNLOAD_URL, freellmCodeOf, localizeFreeLlmError } from "@/lib/freellm";
@@ -817,7 +817,11 @@ export default function OkFilowPanel() {
       if (run.current !== id) return sendTimings(tm, "superseded", b);
       // A phone's question: the route must be the one the presenter's yes named (it may have changed since).
       if (opts.phone && route === "local" && !viaServer && opts.phone.yesFor !== "local") throw new Error(t("noticeUnknown"));
-      if (route !== "local" || viaServer) {
+      const leaves = leavesThisPc(route, viaServer);
+      // No picture when a password field could not be shown to be blacked out: the shell held it (shot.held),
+      // or it would leave this PC while the shell could not tell (shot.holdIfLeaves).
+      const pictureHeld = Boolean(shot.held) || (leaves && Boolean(shot.holdIfLeaves));
+      if (leaves) {
         const rec = await out.recipients();
         // Stopped while this was looked up: no notice opens for an answer nobody waits for.
         if (run.current !== id) return sendTimings(tm, "superseded", b);
@@ -937,7 +941,8 @@ export default function OkFilowPanel() {
         // picture is dropped here, at the last moment before anything is sent, and the question goes
         // with the words only. Nothing of the screen leaves.
         if (source === "presenter") askedLanguage.current = { ui: langRef.current, said: requestLanguage(question, langRef.current) };
-        const withScreen = stillSees(seeing, statusRef.current?.seeScreen);
+        if (leaves && shot.holdIfLeaves && seeing) b.pictureHeld?.(shot.holdIfLeaves);
+        const withScreen = !pictureHeld && stillSees(seeing, statusRef.current?.seeScreen);
         if (seeing && !withScreen) { setAsksSee(false); setInkStatus(null); anchor = undefined; }
         markTime(tm, "fetchStart");
         if (tm.marks.fetchStart !== undefined) perfSignal("okfFetchAt", tm.marks.fetchStart);
@@ -1134,7 +1139,7 @@ export default function OkFilowPanel() {
       const answerText = okfText(requestLanguage(question, langRef.current) ?? langRef.current);
       let bubbleText = text;
       let speakMissing = false;
-      const grounding = plan.visuals && !mapped.length && !drawn.length && !cards.length && !model && !gallery.length && !slide && text && !seesText && stillSees(seeing, statusRef.current?.seeScreen)
+      const grounding = plan.visuals && !mapped.length && !drawn.length && !cards.length && !model && !gallery.length && !slide && text && !seesText && !pictureHeld && stillSees(seeing, statusRef.current?.seeScreen)
         ? groundAnswer(question, text, expectsPoint, images, shot, abort.signal, to, id).then((p) => {
             if (run.current !== id || abort.signal.aborted) return;
             if (p) {

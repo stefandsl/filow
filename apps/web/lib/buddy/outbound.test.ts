@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   askRecipient,
   askRoute,
+  leavesThisPc,
   CONSENT_HEADER,
   consentDenied,
   consentKey,
@@ -273,6 +274,15 @@ describe("takeOutbound: what a take sends, from the engines picked", () => {
     expect(takeOutbound({ backend: "sherpa", provider: "openrouter", models })).toEqual([
       { kind: "transcript", recipient: { id: "openrouter/google", names: ["OpenRouter", "Google"] } },
     ]);
+  });
+});
+
+describe("leavesThisPc: the one rule for what leaves this PC", () => {
+  it("the cloud and FreeLLMAPI leave; local stays, unless it is the user's own server", () => {
+    expect(leavesThisPc("cloud", null)).toBe(true);
+    expect(leavesThisPc("freellm", null)).toBe(true);
+    expect(leavesThisPc("local", null)).toBe(false);
+    expect(leavesThisPc("local", { id: "server:gpu-box", name: "gpu-box" })).toBe(true);
   });
 });
 

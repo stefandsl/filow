@@ -336,6 +336,13 @@ export function askRoute(status: { provider?: string; offline?: boolean } | null
   if (!status || status.offline) return "local";
   return status.provider === "cloud" || status.provider === "freellm" ? status.provider : "local";
 }
+/**
+ * A question on this route leaves this PC: the cloud, FreeLLMAPI, or "local" pointed at the user's own
+ * server (`viaServer`, Settings > Advanced). One rule for the notice, the signal and the screenshot.
+ */
+export function leavesThisPc(route: AskRoute, viaServer: unknown): boolean {
+  return route !== "local" || Boolean(viaServer);
+}
 /** Who the route sends a question to; null when it stays on this PC ("local" may go to the user's own server). */
 /** `draw`: the drawing task the question asks for (lib/buddy/drawModels.ts drawTaskFor); online it has its own model and maker. */
 export function askRouteRecipient(route: AskRoute, rec: Pick<BuddyRecipients, "ask" | "freellm" | "server" | "draw">, draw?: "draw2d" | "draw3d" | "illustration" | null): Recipient | null {

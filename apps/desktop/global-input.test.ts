@@ -228,7 +228,7 @@ describe("OK Filow's own wiring (okfilow.js)", () => {
     expect(src).toContain('if (held || (kind === "dictate" && INPUT_OFF && !QA_KEYS) || !(');
     expect(src).toContain('const QA_KEYS = QA_ALLOWED && process.env.FILOW_OKF_QA_KEYS === "1";');
     expect(src).toContain('selection = INPUT_OFF ? Promise.resolve("") : readSelection();');
-    expect(src).toMatch(/if \(INPUT_OFF\) \{ if \(showWindow\(p, "panel", true\)\) p\.moveTop\(\); return; \}\s*try \{ if \(hook\) hook\.keyTap/);
+    expect(src).toMatch(/if \(INPUT_OFF\) \{ if \(showWindow\(p, "panel", true\)\) p\.moveTop\(\); return; \}\s*noteFront\(\); \/\/ before the panel takes the focus\s*try \{ if \(hook\) hook\.keyTap/);
     // The only raw hook start is inside registerHook, which the switch reaches with the stand-in library.
     expect(src.match(/uIOhook\.start\(\)/g)?.length).toBe(1);
   });

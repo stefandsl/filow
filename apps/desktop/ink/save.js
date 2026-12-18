@@ -120,11 +120,16 @@ async function withoutPictureWindows({ inkWindow, windows, setCapturing, display
   }
 }
 
-async function savePicture({ display, snapshot, allowed, sources, onlyDisplay, withWindows, nativeImage, pictures, logLine }) {
+/**
+ * `secure(display)`: starts reading the screen's password fields at once and gives a function that returns
+ * the picture with them blacked out, or null when that cannot be done (okfilow-mask.js); nothing is saved then.
+ */
+async function savePicture({ display, snapshot, allowed, sources, onlyDisplay, withWindows, nativeImage, pictures, logLine, secure }) {
   const stats = { tries: 0, absent: false };
   const started = Date.now();
   try {
     if (!allowed()) return "saveOff";
+    const mask = secure ? secure(display) : null;
     const size = { width: Math.round(display.bounds.width * display.scaleFactor),
       height: Math.round(display.bounds.height * display.scaleFactor) };
     const overlay = nativeImage.createFromDataURL(await bounded(snapshot(), 1500));
@@ -138,8 +143,10 @@ async function savePicture({ display, snapshot, allowed, sources, onlyDisplay, w
       return source.thumbnail;
     }, stats);
     if (!allowed()) return "saveOff";
+    const shown = mask ? await mask(screen) : screen;
+    if (!shown) throw Error("Password field not blacked out");
     const { composeInk } = await import("./picture.mjs");
-    const { image, black } = composeInk(screen, overlay, size, nativeImage);
+    const { image, black } = composeInk(shown, overlay, size, nativeImage);
     const png = image.toPNG();
     if (!png.length) throw Error("PNG unavailable");
     await savePng(pictures(), png);
