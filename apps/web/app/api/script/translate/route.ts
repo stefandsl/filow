@@ -6,6 +6,7 @@ import { GENERATE_TEXT_MODEL, scriptRecipient } from "@/lib/generate/providers";
 import { consentDenied } from "@/lib/buddy/outbound";
 import { freellmChat, scriptCloud } from "@/lib/freellm";
 import { anonymizeRequest, placeholderLeaks, restore } from "@/lib/pii/guard";
+import { isOfflineError } from "@/lib/offlineError";
 import { keepTimeTargets, TRANSLATE_LANGS } from "@/lib/translateScript";
 import { LocalTranslateError, localTranslateState, ollamaElsewhere, translateScriptLocal, type LocalTranslateState } from "@/lib/translateLocal";
 import type { Place } from "@/lib/modelRoles/resolve";
@@ -81,6 +82,7 @@ export async function POST(req: Request) {
         untranslatedSections: r.untranslatedSections,
       });
     } catch (err) {
+      if (isOfflineError(err)) return NextResponse.json({ unavailable: "disabled", model: "offline", cost: 0 });
       const reason = err instanceof LocalTranslateError ? err.reason : "failed";
       return NextResponse.json({ unavailable: reason, error: (err as Error).message }, { status: 503 });
     }
@@ -141,6 +143,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ text: serializeScript(keepTimeTargets(source, out)), model, where: cloud, cost, structureKept, expected: counts, got, untranslated, untranslatedSections });
   } catch (err) {
+    if (isOfflineError(err)) return NextResponse.json({ unavailable: "disabled", model: "offline", cost: 0 });
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });
   }
 }

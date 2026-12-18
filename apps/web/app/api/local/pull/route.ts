@@ -2,6 +2,7 @@ import { requireEngine } from "@/lib/engineAuth";
 import { OLLAMA_URL } from "@/lib/decide/clef";
 import { LOCAL_MODELS } from "@/lib/localModels";
 import { canonical, localOwnership, modelInventory } from "@/lib/localOwnership";
+import { isOfflineError } from "@/lib/offlineError";
 
 export const dynamic = "force-dynamic";
 const active = new Set<string>();
@@ -24,13 +25,19 @@ export async function POST(req: Request) {
   const record = localOwnership();
   try { record.beginModel(base, name, await modelInventory(base, req.signal)); }
   catch { active.delete(key); return Response.json({ error: "ownership_unverified" }, { status: 503 }); }
-  const upstream = await fetch(`${OLLAMA_URL()}/api/pull`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model: name, stream: true }),
-    // The page's Cancel button aborts its request; passing the signal on makes Ollama stop too.
-    signal: req.signal,
-  }).catch(() => null);
+  let upstream: Response | null;
+  try {
+    upstream = await fetch(`${OLLAMA_URL()}/api/pull`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: name, stream: true }),
+      // The page's Cancel button aborts its request; passing the signal on makes Ollama stop too.
+      signal: req.signal,
+    });
+  } catch (err) {
+    if (isOfflineError(err)) { active.delete(key); return Response.json({ error: "offline" }, { status: 409 }); }
+    upstream = null;
+  }
   if (!upstream) { active.delete(key); return new Response(JSON.stringify({ error: `Ollama not reachable at ${OLLAMA_URL()}` }), { status: 502 }); }
   if (!upstream.ok || !upstream.body) {
     active.delete(key);

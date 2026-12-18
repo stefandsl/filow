@@ -85,12 +85,14 @@ export function forgetLists() {
   shows.clear();
 }
 
-export const localPlace = (): Place => ({ base: OLLAMA_URL(), headers: {}, server: null });
-
-export function placeOf(server: ModelServer): Place {
-  const { base, headers } = requestParts(serverAddress(server));
-  return { base, headers, server: { id: server.id, name: server.name } };
+/** Offline can change while the desktop key store is answering. */
+export async function remoteAddress(server: ModelServer): Promise<string | null> {
+  if (process.env.FILOW_OFFLINE === "1") return null;
+  const url = await serverAddress(server);
+  return process.env.FILOW_OFFLINE === "1" ? null : url;
 }
+
+export const localPlace = (): Place => ({ base: OLLAMA_URL(), headers: {}, server: null });
 
 /** Whether a pin can be used now, and where it runs; or why not. */
 export async function checkPin(task: OllamaTaskId, pin: Pin, roles: RolesFile): Promise<{ ok: true; place: Place } | { ok: false; reason: Fallback }> {
@@ -105,9 +107,10 @@ export async function checkPin(task: OllamaTaskId, pin: Pin, roles: RolesFile): 
     // the second lock: nothing goes to a server without the yes given when it was chosen
     if (!pin.agreed) return { ok: false, reason: "unagreed" };
     // offline means nothing leaves this PC, the user's own computers included
-    if (process.env.FILOW_OFFLINE === "1") return { ok: false, reason: "offline" };
-    place = placeOf(server);
-    url = serverAddress(server);
+    const address = await remoteAddress(server);
+    if (!address) return { ok: false, reason: "offline" };
+    url = address;
+    place = { ...requestParts(url), server: { id: server.id, name: server.name } };
   }
   const list = await listSource(url);
   if (!list.reachable) return { ok: false, reason: "unreachable" };
@@ -118,7 +121,8 @@ export async function checkPin(task: OllamaTaskId, pin: Pin, roles: RolesFile): 
 }
 
 /** Where a task runs now: the pin when it can be used, else the automatic pick on this PC. */
-export async function taskTarget(task: OllamaTaskId, auto: string | null, roles: RolesFile = readRoles()): Promise<TaskTarget> {
+export async function taskTarget(task: OllamaTaskId, auto: string | null, roles?: RolesFile): Promise<TaskTarget> {
+  roles ??= await readRoles();
   const pin = roles.pins[task];
   const fallbackTo = (fallback: Fallback | null): TaskTarget => ({ ...localPlace(), model: auto, pinned: false, fallback });
   if (!pin) return fallbackTo(null);

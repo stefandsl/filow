@@ -68,7 +68,7 @@ const { showWindow, dialogFor } = qaHeadless;
 const dialog = dialogFor(electronDialog);
 // The other test switches of the speed baseline (OK Filow's synthetic screen, the pretended laptop) never
 // reach a released build's code: gone from the environment before anything reads it.
-if (!require("./qa.js").isQaBuild(app)) for (const k of ["FILOW_OKF_QA_SCREEN", "FILOW_QA_HARDWARE"]) delete process.env[k];
+if (!require("./qa.js").isQaBuild(app)) for (const k of ["FILOW_OKF_QA_SCREEN", "FILOW_QA_HARDWARE", "FILOW_QA_SOCKET_LOG", "FILOW_QA_PROBE_SERVER_OUTBOUND"]) delete process.env[k];
 /** Shows a window at start; with test isolation on, without taking the keyboard from the window the person is using. */
 const showAtStart = (w, name = "main window") => showWindow(w, name, INPUT_OFF);
 if (INPUT_OFF) app.commandLine.appendSwitch("use-fake-device-for-media-stream");
@@ -81,10 +81,7 @@ if (process.env.FILOW_OKF_FAKE_MIC && require("./qa.js").isQaBuild(app)) {
   app.commandLine.appendSwitch("use-fake-device-for-media-stream");
   app.commandLine.appendSwitch("use-file-for-fake-audio-capture", process.env.FILOW_OKF_FAKE_MIC);
 }
-// QA builds only: FILOW_QA_SOCKET_LOG=<file> writes one line per TCP connection this process opens
-// (the in-process Next server and session relay included) for the take probe's offline audit (PR-01):
-// netstat samples miss connections shorter than its interval. FILOW_QA_PROBE_SERVER_OUTBOUND=<host:port>
-// opens one short connection from this process once the servers run, to show the log catches it.
+// The QA take audit collects socket opens from the relay here and from the web child there.
 if (process.env.FILOW_QA_SOCKET_LOG && require("./qa.js").isQaBuild(app)) {
   const socketLog = process.env.FILOW_QA_SOCKET_LOG;
   require("./qa.js").installSocketLog((line) => require("node:fs").appendFileSync(socketLog, line));
@@ -789,6 +786,7 @@ const freeLlm = () => (freeLlmSettings ||= require("./freellm.js").createFreeLlm
   getSettings: () => settings,
   saveSettings,
   env: process.env,
+  change: changeWebEnv,
   logLine: (line) => logLine(line),
   storeKey: (value) => {
     const { safeStorage } = require("electron");
@@ -1118,9 +1116,8 @@ function stopTunnels({ wait = false } = {}) {
   tunnels.procs = [];
   tunnels.web = tunnels.session = "";
   tunnels.state = "off";
-  delete process.env.FILOW_PUBLIC_WEB;
-  delete process.env.FILOW_PUBLIC_SESSION;
-  delete process.env.TRUST_PROXY;
+  if (quitting) return;
+  return changeWebEnv({ FILOW_PUBLIC_WEB: null, FILOW_PUBLIC_SESSION: null, TRUST_PROXY: null });
 }
 
 /** Opening the panel reads the current link. Only its separate switch or the menu can change it. */
@@ -1129,8 +1126,8 @@ function linkForPairing() {
 }
 
 async function setRemoteShare(win, on) {
-  const finish = (state, message = "") => {
-    stopTunnels();
+  const finish = async (state, message = "") => {
+    await stopTunnels();
     remoteStatus(state, message);
     buildMenu(win);
   };
@@ -1138,11 +1135,11 @@ async function setRemoteShare(win, on) {
   if (publicLinkAttempt) return;
   publicLinkAttempt = new AbortController();
   const { signal } = publicLinkAttempt;
-  const failed = err => {
+  const failed = async err => {
     if (signal.aborted) return;
     if (modelFiles.isCancelled(err)) return finish("off");
     const message = String(err.message || err);
-    finish("error", message);
+    await finish("error", message);
     return errorWithReport(win, mt("tunnelFailed"), message);
   };
   try {
@@ -1165,11 +1162,12 @@ async function setRemoteShare(win, on) {
     if (signal.aborted) return;
     if (!bin) return finish("off");
     if (tunnels.state !== "connecting") remoteStatus("connecting");
-    const [web, sess] = await Promise.all([startTunnel(bin, PORT, signal, failed), startTunnel(bin, SESSION_PORT, signal, failed)]);
+    const [publicWeb, sess] = await Promise.all([startTunnel(bin, PORT, signal, failed), startTunnel(bin, SESSION_PORT, signal, failed)]);
     if (signal.aborted) return;
-    tunnels.web = process.env.FILOW_PUBLIC_WEB = web;
-    tunnels.session = process.env.FILOW_PUBLIC_SESSION = sess;
-    process.env.TRUST_PROXY = "1";
+    await changeWebEnv({ FILOW_PUBLIC_WEB: publicWeb, FILOW_PUBLIC_SESSION: sess, TRUST_PROXY: "1" });
+    if (signal.aborted) return;
+    tunnels.web = publicWeb;
+    tunnels.session = sess;
     remoteStatus("on");
     buildMenu(win);
   } catch (err) {
@@ -1590,7 +1588,16 @@ const SPLASH_MIN_MS = Number(process.env.FILOW_SPLASH_MIN_MS || 1800);
 // A crashed renderer leaves a dead window mid-talk. Reload it; the take's state lives in the main
 // process and the session server, so the page picks it up again. At most 3 reloads a minute per
 // window, so a page that crashes on load does not spin forever.
+function watchLoadFailure(win, name) {
+  require("./web-server").reloadOnLoadFailure(win, name, {
+    appUrl: APP_URL,
+    waitFor: () => waitFor(APP_URL + "/api/stt/status"),
+    isQuitting: () => quitting || startupFailureShown,
+    log: logLine,
+  });
+}
 function reloadOnCrash(win, name) {
+  watchLoadFailure(win, name);
   const recent = [];
   win.webContents.on("render-process-gone", (_e, d) => {
     if (quitting || d.reason === "clean-exit" || win.isDestroyed()) return;
@@ -1799,6 +1806,7 @@ function startOkFilow() {
       firstWindowShown: firstWindowShown.promise,
       withoutPresenterOverlay,
       appUrl: APP_URL,
+      watchLoadFailure,
       getSettings: () => settings,
       saveSettings,
       iconPath: path.join(__dirname, "build", "icon.png"),
@@ -2403,11 +2411,11 @@ async function savePowerPointManifest(win) {
   dialog.showMessageBox(win, { type: "info", title: "PowerPoint", message: mt("pptSaved", { origin }) });
 }
 
-function applyMirrorHost(win, host) {
+async function applyMirrorHost(win, host) {
   settings.mirrorHost = host;
   saveSettings();
-  process.env.FILOW_LAN_IP = host || lanIp();
-  process.env.PUBLIC_ORIGIN = `http://${process.env.FILOW_LAN_IP}:${PORT}`;
+  const ip = host || lanIp();
+  await changeWebEnv({ FILOW_LAN_IP: ip, PUBLIC_ORIGIN: `http://${ip}:${PORT}` });
   buildMenu(win);
   win.reload();
 }
@@ -2429,6 +2437,11 @@ function secretBox() {
 /** Where Filow's own servers listen: every interface for the phone on the Wi-Fi, this computer only in hosted mode. */
 const serverHost = () => (process.env.FILOW_SESSION_URL ||
   (app.isPackaged && require("./qa.js").isQaBuild(app) && process.env.FILOW_PRIVATE_LAN !== "1") ? "127.0.0.1" : "0.0.0.0");
+let web;
+function changeWebEnv(changes) {
+  if (web) return web.change(changes);
+  require("./web-server").applyChanges(process.env, changes);
+}
 function startServers() {
   const hosted = Boolean(process.env.FILOW_SESSION_URL);
   const bind = serverHost();
@@ -2448,24 +2461,19 @@ function startServers() {
   process.env.NODE_ENV = "production";
   process.env.FILOW_SCRIPT = scriptFile;
   process.env.PUBLIC_ORIGIN = `http://${process.env.FILOW_LAN_IP || "127.0.0.1"}:${PORT}`;
-  // For the in-process web server only (globalThis, not the environment children inherit): the token
-  // that proves a request comes from this app's own window (apps/web/lib/modelRoles/desktopAuth.ts,
-  // given to the window over "desktop:token"), and the OS key store for the passwords of the user's
-  // model servers (apps/web/lib/modelRoles/store.ts), the same store as the API keys (loadSecrets).
-  globalThis.__filowDesktopToken = desktopToken();
-  // The in-process server's timing lines (apps/web/lib/buddy/timing.ts): numbers and fixed names only, into startup.log.
-  globalThis.__filowPerfLog = (line) => logLine(String(line).slice(0, 600));
-  globalThis.__filowSecretBox = secretBox();
-  const title = process.title;
-  require(webServer); // Next's standalone server starts listening when required
-  process.title = title; // Next renames the process "next-server"; on Linux and macOS ps, pkill and System Monitor would not find Filow
-  if (!hosted) require(sessionServer); // relay in-process; hosted mode uses the remote one
-  const probe = /^([^:]+):(\d+)$/.exec(process.env.FILOW_QA_PROBE_SERVER_OUTBOUND || "");
-  if (probe && require("./qa.js").isQaBuild(app)) {
-    require("node:net").connect({ host: probe[1], port: Number(probe[2]) })
-      .on("connect", function () { this.destroy(); })
-      .on("error", () => {});
-  }
+  const { createWebServer, serverLog } = require("./web-server");
+  const qa = require("./qa.js").isQaBuild(app);
+  const qaSocketLog = qa ? process.env.FILOW_QA_SOCKET_LOG || "" : "";
+  const qaProbeOutbound = qa ? process.env.FILOW_QA_PROBE_SERVER_OUTBOUND || "" : "";
+  web = createWebServer({
+    fork: env => require("electron").utilityProcess.fork(path.join(__dirname, "web-server-child.js"), [], { env, stdio: "pipe" }),
+    env: process.env, entry: webServer, token: desktopToken(), box: secretBox(),
+    qa, qaSocketLog, qaProbeOutbound,
+    blockModel: Boolean(process.env.FILOW_USER_DATA_DIR || INPUT_OFF || (packaged && qa)),
+    output: serverLog(userData), log: logLine, fatal: failStartup,
+  });
+  if (!hosted) require(sessionServer);
+  return web.start();
 }
 
 function waitFor(url, tries = 100) {
@@ -2499,11 +2507,12 @@ const STARTUP_WATCHDOG_MS = 90000;
  * provider resolution reads the same flag through process.env.
  */
 let offline = process.env.FILOW_OFFLINE === "1";
-function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
+let changingOffline = false;
+async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
+  await changeWebEnv({ FILOW_OFFLINE: value ? "1" : "" });
   offline = value;
-  process.env.FILOW_OFFLINE = value ? "1" : "";
   if (offline) {
-    stopTunnels();
+    await stopTunnels();
     remoteStatus("off");
     if (win) buildMenu(win);
   }
@@ -2642,7 +2651,19 @@ function buildMenu(win) {
         { label: mt("configFolder"), click: () => shell.openPath(userData) },
         { label: mt("editEnv"), click: () => shell.openPath(envFile) },
         { label: mt("settings"), click: () => win.loadURL(APP_URL + "/settings") },
-        { label: mt("offline"), type: "checkbox", checked: offline, click: (item) => applyOffline(win, item.checked) },
+        { label: mt("offline"), type: "checkbox", checked: offline, enabled: !changingOffline, click: async (item) => {
+          const value = item.checked;
+          item.checked = offline;
+          if (changingOffline) return;
+          changingOffline = true;
+          item.enabled = false;
+          try {
+            await applyOffline(win, value);
+          } finally {
+            changingOffline = false;
+            if (!quitting) buildMenu(win);
+          }
+        } },
         { type: "separator" },
         {
           label: tunnels.web ? mt("shareOn", { url: tunnels.web.replace("https://", "") }) : mt("share"),
@@ -2762,7 +2783,7 @@ async function main() {
     loadSecrets();
     aliasLegacyEnv();
     loadSettings();
-    freeLlm().apply(); // FreeLLMAPI: the address and model saved in Settings win over .env
+    await freeLlm().apply(); // FreeLLMAPI: the address and model saved in Settings win over .env
     if (migrated) settings.profileMigrated = true;
     dropInstallerChoices();
     dailyRetention = require("./day-by-day-store").startDailyRetention(userData, () => logLine("daily: expiry unavailable"));
@@ -2773,8 +2794,7 @@ async function main() {
       await showWelcome();
       if (quitting) return;
     }
-    // startServers() loads the Next server on this thread and blocks it for over a second; the splash
-    // could not be shown until then (PERF-01: 1.3 s to splash). Show it first, waiting at most 1.5 s.
+    // Show the splash while the servers start.
     await Promise.race([showSplash(), new Promise((r) => setTimeout(r, 1500))]);
     startupTransition = false;
     splashStatus(st("servers"));
@@ -2789,8 +2809,9 @@ async function main() {
       failStartup(sharedText("shell.start.portTaken", menuLang(), { port: taken[0] })); // one port, one program: the sentence is singular
       return;
     }
-    startServers();
+    await startServers();
   } catch (err) {
+    if (quitting) return;
     failStartup(err);
     return;
   }
@@ -2843,7 +2864,7 @@ async function main() {
   // capture is opt-in (menu) because it also blanks the user's own screenshots.
   win.setContentProtection(Boolean(settings.contentProtection));
   appHandle("offline:get", () => offline);
-  applyOffline(win);
+  await applyOffline(win);
   buildMenu(win);
   wireScreenSense();
   startSlideShowWatch();
@@ -3032,6 +3053,7 @@ async function loadFirstPage(win) {
       }
     }
   } catch (err) {
+    if (quitting) return;
     failStartup(err);
   }
 }
@@ -3041,7 +3063,11 @@ async function loadFirstPage(win) {
  * process until someone clicks it, so a test run, or a user who closes it, would otherwise have no
  * trace (a package built without the session server bundle sat on the splash for minutes this way).
  */
+let startupFailureShown = false;
 function failStartup(err) {
+  if (quitting || startupFailureShown) return;
+  startupFailureShown = true;
+  web?.stop();
   const text = String(err && err.stack ? err.stack : err);
   logLine(`startup failed at "${startupStage}": ${text}`);
   // The box below blocks this thread and a window only closes once the thread is free: hide the splash
@@ -3080,6 +3106,7 @@ app.on("window-all-closed", () => { if (!startupTransition) app.quit(); });
 app.on("before-quit", (event) => {
   if (updaterGuard && updaterGuard.handleBeforeQuit(event)) return;
   quitting = true;
+  web?.stop();
   uiPreferences?.dispose();
   okFilow?.dispose();
 });

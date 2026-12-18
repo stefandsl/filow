@@ -64,7 +64,7 @@ describe("main.js asks before it starts the servers", () => {
 
   it("checks the app port and the relay port where the servers bind and on 127.0.0.1, then stops with the reason", () => {
     const ask = body.indexOf('require("./ports").takenPorts(process.env.FILOW_SESSION_URL ? [PORT] : [PORT, SESSION_PORT], [...new Set([serverHost(), "127.0.0.1"])])');
-    const start = body.indexOf("    startServers();");
+    const start = body.indexOf("    await startServers();");
     expect(ask).toBeGreaterThan(0);
     expect(start).toBeGreaterThan(ask);
     const between = body.slice(ask, start);

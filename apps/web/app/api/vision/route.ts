@@ -4,6 +4,7 @@ import { requireEngine } from "@/lib/engineAuth";
 import { dataUrlBytes, describeFrame, MAX_IMAGE_BYTES, VISION_MODEL } from "@/lib/vision/openrouter";
 import { askRecipient, consentDenied } from "@/lib/buddy/outbound";
 import { anonymizeRequest, piiMode, restore } from "@/lib/pii/guard";
+import { isOfflineError } from "@/lib/offlineError";
 
 /**
  * Screen Sense: one frame in, one ScreenSummary out (ARCHITECTURE.md §6).
@@ -68,6 +69,14 @@ export async function POST(req: Request) {
     };
     return NextResponse.json<VisionResponse>({ ...out, summary });
   } catch (err) {
+    if (isOfflineError(err)) {
+      return NextResponse.json<VisionResponse>({
+        summary: { at, source, shows: "", pointsToMake: [], facts: [], unavailable: "disabled" },
+        latencyMs: 0,
+        cost: 0,
+        model: "offline",
+      });
+    }
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });
   }
 }

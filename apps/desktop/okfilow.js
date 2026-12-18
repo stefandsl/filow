@@ -370,6 +370,7 @@ function createOkFilow(deps) {
   }
   /** OK Filow windows never leave their page; links open in the system browser. */
   function lockDown(w) {
+    deps.watchLoadFailure?.(w, "okfilow");
     w.webContents.on("will-navigate", (e, url) => { if (!url.startsWith(`${appUrl}/okfilow/`)) { e.preventDefault(); openWeb(url); } });
     w.webContents.setWindowOpenHandler(({ url }) => {
       openWeb(url);

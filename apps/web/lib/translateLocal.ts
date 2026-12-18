@@ -9,6 +9,7 @@ import { splitSectionMinutes } from "@filow/core";
 import { OLLAMA_URL } from "./decide/clef";
 import { localPlace, placeOnly, placeText, taskTarget, type Place } from "./modelRoles/resolve";
 import { readRoles } from "./modelRoles/store";
+import { isOfflineError } from "./offlineError";
 
 /** Lines per request: small enough that a 1.5 GB model keeps them apart (docs/TRANSLATE-LOCAL.md). */
 export const LOCAL_TRANSLATE_CHUNK = 6;
@@ -60,7 +61,7 @@ export type LocalTranslateState = { ok: true; model: string; place?: Place } | {
  * The translation model the user chose in Settings comes first, wherever it runs.
  */
 export async function localTranslateState(): Promise<LocalTranslateState> {
-  const roles = readRoles();
+  const roles = await readRoles();
   if (roles.pins.translate) {
     const pinned = await taskTarget("translate", null, roles);
     if (pinned.pinned && pinned.model) return { ok: true, model: pinned.model, ...(pinned.server ? { place: placeOnly(pinned) } : {}) };
@@ -190,6 +191,7 @@ async function translateChunk(lines: string[], language: string, model: string, 
       }),
     });
   } catch (e) {
+    if (isOfflineError(e)) throw e;
     if (e instanceof Error && e.name === "TimeoutError") throw new LocalTranslateError("too_slow", `The local model ${model} did not answer within three minutes.`, model);
     throw new LocalTranslateError("ollama_down", `Ollama is not running at ${placeText(place)}.`, model);
   }

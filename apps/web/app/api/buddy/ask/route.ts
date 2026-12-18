@@ -19,6 +19,7 @@ import { ASKED_SYSTEM, askedElement, askedNames, asksWhere, canPick, namedInQues
 import { okfText } from "@/lib/buddy/text";
 import { placeholderLeaks } from "@/lib/pii/guard";
 import { FreeLlmError, freellmRecipient, requireFreeLlm } from "@/lib/freellm";
+import { isOfflineError } from "@/lib/offlineError";
 import { createServerTiming, logServerTiming, mark as markTiming } from "@/lib/buddy/timing";
 import { OLLAMA_URL } from "@/lib/decide/clef";
 import { isLoopback } from "@/lib/buddy/media";
@@ -248,7 +249,12 @@ async function answer(req: Request, timing: ReturnType<typeof createServerTiming
         // before the model saw it. The answer is already on screen, so the reason follows it.
         if (placeholderLeaks(said, question).length) controller.enqueue(encoder.encode(`\n\n${okfText(lang)("outRedacted")}`));
       } catch (e) {
-        if (!abort.signal.aborted) controller.enqueue(encoder.encode(`\n[ERROR] ${e instanceof Error ? e.message : String(e)}`));
+        if (!abort.signal.aborted) {
+          const message = e instanceof FreeLlmError ? e.message
+            : isOfflineError(e) ? okfText(lang)("offlineNote")
+            : e instanceof Error ? e.message : String(e);
+          controller.enqueue(encoder.encode(`\n[ERROR] ${message}`));
+        }
       } finally {
         try { controller.close(); } finally { finishTiming(); }
       }

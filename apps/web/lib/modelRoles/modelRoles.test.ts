@@ -74,16 +74,16 @@ describe("the choices survive a restart", () => {
     // only the folder this test made
     if (DIR.includes(`model-roles-test-${process.pid}`)) fs.rmSync(DIR, { recursive: true, force: true });
   });
-  it("what is written is read back, from the file", () => {
+  it("what is written is read back, from the file", async () => {
     const value: RolesFile = { version: 1, servers: [{ id: "rig1", name: "Rig", url: "http://192.168.1.20:11434" }], pins: { translate: { source: "rig1", model: "llama3.1:8b", agreed: true }, tracking: { source: "local", model: "parakeet-v3" } } };
     writeRoles(value, FILE);
     expect(JSON.parse(fs.readFileSync(FILE, "utf8"))).toEqual(value);
-    expect(readRoles(FILE)).toEqual(value);
+    expect(await readRoles(FILE)).toEqual(value);
   });
-  it("a missing or broken file means nothing was chosen", () => {
-    expect(readRoles(path.join(DIR, "none.json"))).toEqual({ version: 1, pins: {}, servers: [] });
+  it("a missing or broken file means nothing was chosen", async () => {
+    expect(await readRoles(path.join(DIR, "none.json"))).toEqual({ version: 1, pins: {}, servers: [] });
     fs.writeFileSync(path.join(DIR, "broken.json"), "{not json");
-    expect(readRoles(path.join(DIR, "broken.json"))).toEqual({ version: 1, pins: {}, servers: [] });
+    expect(await readRoles(path.join(DIR, "broken.json"))).toEqual({ version: 1, pins: {}, servers: [] });
   });
   it("a pin to a server that is gone goes with it; a bad entry is dropped, not fatal", () => {
     const cleaned = cleanRoles({

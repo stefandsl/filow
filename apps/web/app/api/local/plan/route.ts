@@ -97,6 +97,7 @@ export async function POST(req: Request) {
     } else if (plan.generate.provider === "openrouter") {
       process.env.GENERATE_PROVIDER = "openrouter";
     }
+    (globalThis as { __filowGenerationPlan?: (provider?: string, model?: string) => void }).__filowGenerationPlan?.(process.env.GENERATE_PROVIDER, process.env.GENERATE_LOCAL_MODEL);
   }
   return NextResponse.json({ ...plan, setup, machine: { gpu: gpu.name, gpuKind: gpu.kind, vramTotalGb: gpu.vramTotalGb, ramGb: machineRamGb() }, installed, ollamaOk, keys, offline });
 }

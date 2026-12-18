@@ -27,7 +27,7 @@ const at = (place: Place): Pick<LocalHelper, "at"> => ({ at: placeOnly(place) })
  * `auto` is the setup's helper, or the error that says why there is none.
  */
 export async function pinHelper(auto: LocalHelper | Error, o: PinOptions): Promise<LocalHelper> {
-  const roles = o.roles ?? readRoles();
+  const roles = o.roles ?? await readRoles();
   const base: LocalHelper | null = auto instanceof Error ? null : auto;
   if (o.task === "whiteboard") {
     if (!roles.pins.whiteboard) return orThrow(base, auto);

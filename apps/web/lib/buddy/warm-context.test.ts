@@ -205,7 +205,7 @@ it("keeps a user-configured server out of prefix reads even when its address is 
 
 it("warms a pinned answer server while the local pointer's Ollama is unavailable", async () => {
   const at = { base: "http://remote.invalid", server: { id: "own", name: "own" }, headers: {} };
-  const roles = vi.spyOn(roleStore, "readRoles").mockReturnValue({
+  const roles = vi.spyOn(roleStore, "readRoles").mockResolvedValue({
     version: 1, pins: { okfilowAnswers: { source: "own", model: "answer", agreed: true } }, servers: [],
   });
   helper.at = at;

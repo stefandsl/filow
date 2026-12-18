@@ -22,21 +22,21 @@ export function rolesPath(): string {
 
 /**
  * The OS key store, the one the desktop app keeps its API keys in (apps/desktop/secrets.js: Electron
- * safeStorage, DPAPI on Windows). main.js hands it to this in-process server; absent in a browser-only
- * run, where a server password cannot be kept at all.
+ * safeStorage, DPAPI on Windows). The web child requests each operation from the main process.
+ * A browser-only run has no key store.
  */
-export type SecretBox = { available(): boolean; encrypt(text: string): string; decrypt(base64: string): string };
-export const secretBox = (): SecretBox | null => {
+export type SecretBox = { available(): Promise<boolean>; encrypt(text: string): Promise<string>; decrypt(base64: string): Promise<string> };
+export const secretBox = async (): Promise<SecretBox | null> => {
   const box = (globalThis as { __filowSecretBox?: SecretBox }).__filowSecretBox;
   try {
-    return box && box.available() ? box : null;
+    return box && await box.available() ? box : null;
   } catch {
     return null;
   }
 };
 
 /** A user and password typed into an address: what the key store keeps, never the file. */
-function credentialsOf(url: unknown): string | null {
+export function credentialsOf(url: unknown): string | null {
   try {
     const u = new URL(String(url));
     return u.username || u.password ? `${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}` : null;
@@ -47,10 +47,9 @@ function credentialsOf(url: unknown): string | null {
 
 /**
  * Anything that is not a valid entry is dropped: an old or hand-edited file never breaks a feature.
- * A password still written in an address (an older file, a hand edit) is moved into `secret`,
- * encrypted with the key store; without a key store it is dropped, never kept in clear text.
+ * Only encrypted secrets survive cleaning. readRoles migrates older addresses before this step.
  */
-export function cleanRoles(raw: unknown, box: SecretBox | null = secretBox()): RolesFile {
+export function cleanRoles(raw: unknown): RolesFile {
   const r = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const servers: ModelServer[] = [];
   for (const s of Array.isArray(r.servers) ? r.servers : []) {
@@ -58,8 +57,7 @@ export function cleanRoles(raw: unknown, box: SecretBox | null = secretBox()): R
     const { id, name, url, secret } = s as Record<string, unknown>;
     const ok = normaliseServerUrl(url);
     if (typeof id !== "string" || !/^[a-z0-9-]{1,40}$/i.test(id) || id === "local" || !ok.ok || servers.some((x) => x.id === id)) continue;
-    const plain = credentialsOf(ok.url);
-    const sealed = plain && box ? box.encrypt(plain) : typeof secret === "string" && /^[A-Za-z0-9+/=]{1,4096}$/.test(secret) ? secret : undefined;
+    const sealed = typeof secret === "string" && /^[A-Za-z0-9+/=]{1,4096}$/.test(secret) ? secret : undefined;
     servers.push({ id, name: serverName(name, ok.url), url: redactUrl(ok.url), ...(sealed ? { secret: sealed } : {}) });
     if (servers.length >= MAX_SERVERS) break;
   }
@@ -76,9 +74,16 @@ export function cleanRoles(raw: unknown, box: SecretBox | null = secretBox()): R
   return { version: 1, pins, servers };
 }
 
+export class KeyStoreError extends Error {
+  constructor(message = "Key store unavailable") {
+    super(message);
+    this.name = "KeyStoreError";
+  }
+}
+
 let cache: { file: string; mtime: number; value: RolesFile } | null = null;
 
-export function readRoles(file = rolesPath()): RolesFile {
+export async function readRoles(file = rolesPath(), opts: { strictMigration?: boolean } = {}): Promise<RolesFile> {
   let mtime: number;
   try {
     mtime = fs.statSync(file).mtimeMs;
@@ -87,23 +92,51 @@ export function readRoles(file = rolesPath()): RolesFile {
   }
   if (cache && cache.file === file && cache.mtime === mtime) return cache.value;
   let value = EMPTY;
+  let migrationFailed = false;
   try {
-    const raw = JSON.parse(fs.readFileSync(file, "utf8")) as { servers?: Array<{ url?: unknown }> };
+    const contents = fs.readFileSync(file, "utf8");
+    const raw = JSON.parse(contents) as { servers?: Array<{ url?: unknown; secret?: string }> };
+    if (Array.isArray(raw?.servers) && raw.servers.some((s) => credentialsOf(s?.url))) {
+      const box = (globalThis as { __filowSecretBox?: SecretBox }).__filowSecretBox;
+      if (box) {
+        try {
+          if (await box.available()) {
+            const encrypted = new Map<number, string>();
+            for (let i = 0; i < raw.servers.length; i++) {
+              const plain = credentialsOf(raw.servers[i]?.url);
+              if (plain) encrypted.set(i, await box.encrypt(plain));
+            }
+            for (const [i, sealed] of encrypted) raw.servers[i].secret = sealed;
+            // Another request may have changed the file while the key store was answering.
+            if (fs.readFileSync(file, "utf8") !== contents) return readRoles(file, opts);
+            return writeRoles(cleanRoles(raw), file);
+          }
+        } catch {
+          // A timeout or failure leaves the stored clear-text entry untouched so a later read can migrate it.
+          migrationFailed = true;
+        }
+      }
+    }
     value = cleanRoles(raw);
-    // a password found in clear text is rewritten encrypted at once (only when the key store can keep it)
-    if (secretBox() && (raw.servers ?? []).some((s) => credentialsOf(s?.url))) return writeRoles(value, file);
   } catch {
     /* unreadable: as if nothing was chosen */
+  }
+  if (migrationFailed) {
+    if (cache?.file === file) cache = null;
+    if (opts.strictMigration) throw new KeyStoreError();
+    return value;
   }
   cache = { file, mtime, value };
   return value;
 }
 
 /** The address with its password, decrypted for the one request that needs it; never stored or shown. */
-export function serverAddress(server: ModelServer, box: SecretBox | null = secretBox()): string {
-  if (!server.secret || !box) return server.url;
+export async function serverAddress(server: ModelServer): Promise<string> {
+  if (!server.secret) return server.url;
+  const box = await secretBox();
+  if (!box) return server.url;
   try {
-    const plain = box.decrypt(server.secret);
+    const plain = await box.decrypt(server.secret);
     const i = plain.indexOf(":");
     const u = new URL(server.url);
     u.username = encodeURIComponent(i < 0 ? plain : plain.slice(0, i));

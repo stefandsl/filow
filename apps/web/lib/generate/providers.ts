@@ -5,6 +5,7 @@ import { placeText, taskTarget } from "@/lib/modelRoles/resolve";
 import { openRouterChat } from "@/lib/openrouter";
 import { freellmRecipient, routerRecipient } from "@/lib/buddy/outbound";
 import { freellmChat, scriptCloud } from "@/lib/freellm";
+import { isOfflineError } from "@/lib/offlineError";
 
 export type SlideResult = { generated: GeneratedSlide; cost: number | null; model: string };
 
@@ -67,8 +68,9 @@ export async function generateSlideOllama(slide: SlideInput, opts: { language?: 
         messages: [{ role: "system", content: GENERATE_SYSTEM_PROMPT }, message],
       }),
     });
-  } catch {
-    throw new Error(`Ollama not reachable at ${placeText(target)}. Start Ollama and pull ${model} in Settings > Local models.`);
+  } catch (err) {
+    if (isOfflineError(err)) throw err;
+    throw new Error(`Ollama not reachable at ${placeText(target)}. Start Ollama and pull ${model} in Settings > Local models.`, { cause: err });
   }
   if (res.status === 404) throw new Error(`Model ${model} not found in Ollama. Pull it in Settings > Local models.`);
   if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 300)}`);

@@ -8,8 +8,8 @@ import { spawnTestApp } from "./test-launch.cjs";
 // what the model answered, how fast), the take log, the TCP connections of the app's process tree and of
 // every local process it talks to (netstat -ano, from launch to exit), and Chromium's own net log.
 //
-// The main process (which runs the Next server and the session relay in-process) logs every TCP
-// connection it opens (QA builds, FILOW_QA_SOCKET_LOG): the server side is audited per connection, not
+// The main process and the web child log every TCP
+// connection they open (QA builds, FILOW_QA_SOCKET_LOG): the server side is audited per connection, not
 // only per netstat sample.
 //
 // Usage: node tools/autoloop/e2e/take.mjs [--offline] [--minutes N] [--exe <win-unpacked>] [--profile <dir>]
@@ -604,7 +604,7 @@ const result = {
     peers: [...net.peers.keys()], peerOutbound: net.peerOutbound.size, peerOutboundSeen: [...net.peerOutbound.keys()],
     udpBound: [...net.udp.keys()],
     netLog: netLogAudit(),
-    // Every TCP connection the main process (Next server, session relay, shell) opened, from its QA socket log.
+    // Every TCP connection the web child and main process opened, from their shared QA socket log.
     serverSockets: (() => { try { return { file: socketLog, ...socketLogAudit(fs.readFileSync(socketLog, "utf8"), OWN) }; } catch (e) { return { file: socketLog, error: e.message }; } })(),
     connections: [...net.rows.entries()].map(([k, n]) => `${k} x${n}`).slice(0, 150),
   },

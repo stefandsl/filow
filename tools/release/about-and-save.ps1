@@ -162,9 +162,9 @@ try {
         if ($startup -match 'startup failed') { throw 'Startup failure in packaged log' }
     } until ($startup -match 'main window shown' -or [DateTime]::UtcNow -gt $deadline)
     if ($startup -notmatch 'main window shown') { throw 'Packaged main window timed out' }
-    foreach ($port in @($ports[0], $ports[1], $ports[3])) {
-        $owners = @(Get-NetTCPConnection -State Listen -LocalPort $port | Select-Object -ExpandProperty OwningProcess -Unique)
-        if ($owners.Count -ne 1 -or $owners[0] -ne $app.Id) { throw "Unexpected listener on $port" }
+    $listeners = & (Join-Path $PSScriptRoot '../autoloop/e2e/listener-owners.ps1') $ports[0] $ports[1] $ports[3] | ConvertFrom-Json
+    if (@($listeners.port | Sort-Object -Unique).Count -ne 3 -or @($listeners | Where-Object { $_.owner -ne $app.Id }).Count) {
+        throw 'Missing or unexpected listener'
     }
     $env:FILOW_ACCEPTANCE_NODE = $node
     $env:FILOW_ACCEPTANCE_UI = $helper

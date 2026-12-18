@@ -7,6 +7,7 @@
 //   --out ../run/evidence/s1-fresh --app-port 5101 --relay-port 5102 --debug-port 9601
 //   --peer-port 9602 --lan-ip 192.168.1.20
 // The UI result supplements the operator's launch, egress, fixture, profile and restart receipts.
+import { listenerOwners } from "./listener-owners.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -62,18 +63,16 @@ async function click(page, selector) {
 }
 
 function windowOwner(ports, destination) {
+  const rows = ports.length === 1 ? listenerOwners(0, 0, ports[0]) : listenerOwners(...ports);
+  assert.equal(new Set(rows.map(r => r.port)).size, ports.length, "Missing listener");
+  const owners = new Set(rows.map(r => r.owner));
+  assert.equal(owners.size, 1, "Unexpected listener");
   const query = [
-    "$ErrorActionPreference='Stop'",
-    "$ports=$env:N02_PORTS.Split(',') | ForEach-Object { [int]$_ }",
-    "$listeners=@(Get-NetTCPConnection -State Listen -LocalPort $ports)",
-    "if (@($listeners.LocalPort | Sort-Object -Unique).Count -ne $ports.Count) { throw 'missing port' }",
-    "$owners=@($listeners.OwningProcess | Sort-Object -Unique)",
-    "if ($owners.Count -ne 1) { throw 'unexpected port owner' }",
-    "$app=Get-Process -Id $owners[0]",
+    "$app=Get-Process -Id " + Number(rows[0].owner),
     "[pscustomobject]@{ pid=$app.Id; exe=$app.Path; hwnd=$app.MainWindowHandle.ToInt64() } | ConvertTo-Json -Compress",
   ].join("\n");
   const owner = JSON.parse(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", query],
-    { encoding: "utf8", timeout: 30_000, windowsHide: true, env: { ...process.env, N02_PORTS: ports.join(",") } }));
+    { encoding: "utf8", timeout: 30_000, windowsHide: true }));
   const exe = path.join(destination, "win-unpacked", "Filow.exe");
   assert.equal(fs.realpathSync.native(owner.exe).toLowerCase(), fs.realpathSync.native(exe).toLowerCase());
   assert(owner.hwnd > 0, "Private package needs a visible main window");

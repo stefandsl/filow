@@ -10,6 +10,8 @@
 // "auto:*" strategy, or one model id), SCRIPT_CLOUD=freellm (scripts are written and translated
 // through it instead of OpenRouter).
 
+import { isOfflineError } from "@/lib/offlineError";
+
 export const FREELLM_DEFAULT_URL = "http://localhost:3001/v1";
 export const FREELLM_DEFAULT_MODEL = "auto";
 export const FREELLM_DOWNLOAD_URL = "https://github.com/tashfeenahmed/freellmapi/releases/latest";
@@ -196,6 +198,7 @@ async function routerFetch(url: string, init: RequestInit, baseUrl: string, ms: 
     // that was never checked (`normalizeBaseUrl`), on the internet.
     res = await fetch(url, { ...init, signal, redirect: "manual" });
   } catch (e) {
+    if (isOfflineError(e)) throw new FreeLlmError("offline");
     if (init.signal?.aborted) throw e;
     if (timeout.aborted && !slowIsDown) throw new FreeLlmError("failed", { detail: `no answer within ${Math.round(ms / 1000)} s` });
     throw new FreeLlmError("not_running", { url: baseUrl.replace(/\/v1$/, "") });
@@ -263,6 +266,7 @@ export async function* freellmStream(payload: Record<string, unknown>, signal?: 
     try {
       chunk = await reader.read();
     } catch (e) {
+      if (isOfflineError(e)) throw new FreeLlmError("offline");
       if (signal?.aborted) throw e;
       throw new FreeLlmError("failed", { detail: "the answer stopped halfway" });
     }

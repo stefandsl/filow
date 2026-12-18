@@ -52,25 +52,30 @@ describe("PUT /api/local/roles", () => {
 
   it("adds a server; a bad, repeated or this-PC address is refused", async () => {
     expect((await put({ action: "addServer", name: "Rig", url: "192.168.1.20:11434" })).status).toBe(200);
-    expect(readRoles(FILE).servers).toEqual([{ id: expect.any(String), name: "Rig", url: RIG }]);
+    expect((await readRoles(FILE)).servers).toEqual([{ id: expect.any(String), name: "Rig", url: RIG }]);
     expect(await (await put({ action: "addServer", url: "http://192.168.1.20:11434/" })).json()).toMatchObject({ code: "duplicate" });
     expect(await (await put({ action: "addServer", url: HERE })).json()).toMatchObject({ code: "duplicate" });
     expect(await (await put({ action: "addServer", url: "ftp://x" })).json()).toMatchObject({ code: "url_scheme" });
     expect(await (await put({ action: "addServer", url: " " })).json()).toMatchObject({ code: "url_empty" });
   });
+  it("keeps both servers added at the same time", async () => {
+    const results = await Promise.all(["10.0.0.2", "10.0.0.3"].map(url => put({ action: "addServer", url })));
+    expect(results.map(r => r.status)).toEqual([200, 200]);
+    expect((await readRoles(FILE)).servers).toHaveLength(2);
+  });
   it("a task goes to a server only with the yes, and only to a model that can do it", async () => {
     await put({ action: "addServer", name: "Rig", url: RIG });
-    const id = readRoles(FILE).servers[0].id;
+    const id = (await readRoles(FILE)).servers[0].id;
     expect(await (await put({ action: "pin", task: "okfilowPointing", pin: { source: id, model: "qwen3-vl:8b" } })).json()).toMatchObject({ code: "agree_first" });
-    expect(readRoles(FILE).pins).toEqual({});
+    expect((await readRoles(FILE)).pins).toEqual({});
     expect(await (await put({ action: "pin", task: "okfilowPointing", pin: { source: "local", model: "llama3.2:3b" } })).json()).toMatchObject({ code: "unfit_vision" });
     expect(await (await put({ action: "pin", task: "decision", pin: { source: "local", model: "qwen3-vl:2b" } })).json()).toMatchObject({ code: "unfit_clef" });
     expect(await (await put({ action: "pin", task: "translate", pin: { source: "local", model: "gone:1b" } })).json()).toMatchObject({ code: "missing" });
     expect((await put({ action: "pin", task: "okfilowPointing", pin: { source: id, model: "qwen3-vl:8b", agreed: true } })).status).toBe(200);
-    expect(readRoles(FILE).pins.okfilowPointing).toEqual({ source: id, model: "qwen3-vl:8b", agreed: true });
+    expect((await readRoles(FILE)).pins.okfilowPointing).toEqual({ source: id, model: "qwen3-vl:8b", agreed: true });
     // back to Automatic
     await put({ action: "pin", task: "okfilowPointing", pin: null });
-    expect(readRoles(FILE).pins).toEqual({});
+    expect((await readRoles(FILE)).pins).toEqual({});
   });
   it("speech is chosen on this PC only; one-model tasks are not pinnable", async () => {
     expect((await put({ action: "pin", task: "dictation", pin: { source: "local", model: "parakeet-v3" } })).status).toBe(200);
@@ -79,16 +84,16 @@ describe("PUT /api/local/roles", () => {
   });
   it("removing a server puts its tasks back on Automatic", async () => {
     await put({ action: "addServer", name: "Rig", url: RIG });
-    const id = readRoles(FILE).servers[0].id;
+    const id = (await readRoles(FILE)).servers[0].id;
     await put({ action: "pin", task: "translate", pin: { source: id, model: "qwen3-vl:8b", agreed: true } });
     await put({ action: "removeServer", id });
-    expect(readRoles(FILE)).toEqual({ version: 1, servers: [], pins: {} });
+    expect(await readRoles(FILE)).toEqual({ version: 1, servers: [], pins: {} });
   });
   it("translation runs where the user chose, and says which of his computers", async () => {
     const { localTranslateState } = await import("@/lib/translateLocal");
     expect(await localTranslateState()).toEqual({ ok: false, reason: "no_model" });
     await put({ action: "addServer", name: "Rig", url: RIG });
-    const id = readRoles(FILE).servers[0].id;
+    const id = (await readRoles(FILE)).servers[0].id;
     await put({ action: "pin", task: "translate", pin: { source: id, model: "qwen3-vl:8b", agreed: true } });
     expect(await localTranslateState()).toMatchObject({ ok: true, model: "qwen3-vl:8b", place: { base: RIG, server: { id, name: "Rig" } } });
   });
@@ -98,7 +103,7 @@ describe("PUT /api/local/roles", () => {
     expect((await from()).status).toBe(403);
     expect((await from({ [DESKTOP_HEADER]: "launch-token-12" })).status).toBe(403);
     expect((await from({ [DESKTOP_HEADER]: "launch-token-124" })).status).toBe(403);
-    expect(readRoles(FILE).servers).toEqual([]);
+    expect((await readRoles(FILE)).servers).toEqual([]);
     expect((await from({ [DESKTOP_HEADER]: "launch-token-123" })).status).toBe(200);
     // and reading stays open to the page
     expect((await GET(new Request("http://127.0.0.1:4747/api/local/roles"))).status).toBe(200);
@@ -110,14 +115,14 @@ describe("PUT /api/local/roles", () => {
     const engine = { authorization: `Bearer ${Buffer.from("phone").toString("base64url")}.${exp}.${mac}` };
     const res = await PUT(new Request("http://127.0.0.1:4747/api/local/roles", { method: "PUT", headers: engine, body: JSON.stringify({ action: "addServer", url: "10.0.0.9" }) }));
     expect(res.status).toBe(403);
-    expect(readRoles(FILE).servers).toEqual([]);
+    expect((await readRoles(FILE)).servers).toEqual([]);
   });
   it("this PC under another spelling is not a server", async () => {
     expect(await (await put({ action: "addServer", url: "http://localhost:11434/" })).json()).toMatchObject({ code: "duplicate" });
   });
   it("offline: no server is asked, chosen or used", async () => {
     await put({ action: "addServer", name: "Rig", url: RIG });
-    const id = readRoles(FILE).servers[0].id;
+    const id = (await readRoles(FILE)).servers[0].id;
     await put({ action: "pin", task: "translate", pin: { source: id, model: "qwen3-vl:8b", agreed: true } });
     vi.stubEnv("FILOW_OFFLINE", "1");
     forgetLists();
@@ -130,15 +135,15 @@ describe("PUT /api/local/roles", () => {
   });
   it("a choice saved while a server was removed does not bring the server back", async () => {
     await put({ action: "addServer", name: "Rig", url: RIG });
-    const id = readRoles(FILE).servers[0].id;
+    const id = (await readRoles(FILE)).servers[0].id;
     const saving = put({ action: "pin", task: "translate", pin: { source: "local", model: "llama3.2:3b" } });
     await put({ action: "removeServer", id });
     expect((await saving).status).toBe(200);
-    expect(readRoles(FILE)).toEqual({ version: 1, servers: [], pins: { translate: { source: "local", model: "llama3.2:3b" } } });
+    expect(await readRoles(FILE)).toEqual({ version: 1, servers: [], pins: { translate: { source: "local", model: "llama3.2:3b" } } });
   });
   describe("a server's password", () => {
     /** Stands in for Electron safeStorage: reversible, and never the plain text. */
-    const box = { available: () => true, encrypt: (s: string) => Buffer.from(`sealed|${s}`).toString("base64"), decrypt: (b: string) => Buffer.from(b, "base64").toString().replace(/^sealed\|/, "") };
+    const box = { available: async () => true, encrypt: async (s: string) => Buffer.from(`sealed|${s}`).toString("base64"), decrypt: async (b: string) => Buffer.from(b, "base64").toString().replace(/^sealed\|/, "") };
     afterEach(() => { delete (globalThis as { __filowSecretBox?: unknown }).__filowSecretBox; });
 
     it("is kept only encrypted by the key store, used for that server's requests, never shown", async () => {
@@ -146,26 +151,84 @@ describe("PUT /api/local/roles", () => {
       expect((await put({ action: "addServer", name: "Proxy", url: "http://me:s3cret@192.168.1.20:11434" })).status).toBe(200);
       const file = fs.readFileSync(FILE, "utf8");
       expect(file).not.toContain("s3cret");
-      const server = readRoles(FILE).servers[0];
-      expect(server).toMatchObject({ url: RIG, secret: box.encrypt("me:s3cret") });
-      expect(serverAddress(server)).toBe("http://me:s3cret@192.168.1.20:11434");
+      const server = (await readRoles(FILE)).servers[0];
+      expect(server).toMatchObject({ url: RIG, secret: await box.encrypt("me:s3cret") });
+      expect(await serverAddress(server)).toBe("http://me:s3cret@192.168.1.20:11434");
       const view = JSON.stringify(await get());
       expect(view).not.toContain("s3cret");
       expect(view).not.toContain(server.secret!);
       expect(view).toContain(`"url":"${RIG}"`);
     });
-    it("an older file with a password in clear text is rewritten encrypted on first read", () => {
+    it("honours Offline enabled while the key store answers", async () => {
+      vi.stubGlobal("__filowSecretBox", {
+        ...box,
+        decrypt: async () => {
+          vi.stubEnv("FILOW_OFFLINE", "1");
+          return "user:pass";
+        },
+      });
+      const calls = fakeOllamas({});
+      await put({ action: "addServer", url: "http://user:pass@192.168.1.20" });
+      await get();
+      expect(calls.some(url => url.includes("192.168.1.20"))).toBe(false);
+    });
+    it("an older file with a password in clear text is rewritten encrypted on first read", async () => {
       (globalThis as { __filowSecretBox?: unknown }).__filowSecretBox = box;
       fs.writeFileSync(FILE, JSON.stringify({ version: 1, servers: [{ id: "rig1", name: "Rig", url: "http://me:s3cret@192.168.1.20:11434" }], pins: {} }));
-      expect(readRoles(FILE).servers[0]).toEqual({ id: "rig1", name: "Rig", url: RIG, secret: box.encrypt("me:s3cret") });
+      expect((await readRoles(FILE)).servers[0]).toEqual({ id: "rig1", name: "Rig", url: RIG, secret: await box.encrypt("me:s3cret") });
       expect(fs.readFileSync(FILE, "utf8")).not.toContain("s3cret");
+    });
+    it("keeps an older clear-text password intact when the key store times out and migrates it once it answers", async () => {
+      const legacy = JSON.stringify({ version: 1, servers: [{ id: "rig1", name: "Rig", url: "http://me:s3cret@192.168.1.20:11434" }], pins: {} });
+      fs.writeFileSync(FILE, legacy);
+      let failAvailable = true;
+      (globalThis as { __filowSecretBox?: unknown }).__filowSecretBox = {
+        available: async () => {
+          if (failAvailable) throw new Error("Key store timed out");
+          return true;
+        },
+        encrypt: box.encrypt,
+        decrypt: box.decrypt,
+      };
+      // First read sees a timeout: file stays untouched and is not cached as passwordless.
+      expect((await readRoles(FILE)).servers[0]).toEqual({ id: "rig1", name: "Rig", url: RIG });
+      expect(fs.readFileSync(FILE, "utf8")).toBe(legacy);
+      // An edit attempted while the key store is still timing out refuses to overwrite the legacy password.
+      expect((await put({ action: "addServer", name: "Other", url: "http://10.0.0.4:11434" })).status).toBe(409);
+      expect(fs.readFileSync(FILE, "utf8")).toBe(legacy);
+
+      // Once the key store answers again, the next edit migrates the password and preserves it.
+      failAvailable = false;
+      expect((await put({ action: "addServer", name: "Other", url: "http://10.0.0.4:11434" })).status).toBe(200);
+      const roles = await readRoles(FILE);
+      const rig = roles.servers.find((s) => s.id === "rig1")!;
+      expect(rig).toEqual({ id: "rig1", name: "Rig", url: RIG, secret: await box.encrypt("me:s3cret") });
+      expect(await serverAddress(rig)).toBe("http://me:s3cret@192.168.1.20:11434");
+      expect(fs.readFileSync(FILE, "utf8")).not.toContain("s3cret");
+
+      // Same when available() answers but encrypt() times out once.
+      fs.writeFileSync(FILE, legacy);
+      let failEncrypt = true;
+      (globalThis as { __filowSecretBox?: unknown }).__filowSecretBox = {
+        available: async () => true,
+        encrypt: async (s: string) => {
+          if (failEncrypt) { failEncrypt = false; throw new Error("Key store timed out"); }
+          return box.encrypt(s);
+        },
+        decrypt: box.decrypt,
+      };
+      expect((await readRoles(FILE)).servers[0]).toEqual({ id: "rig1", name: "Rig", url: RIG });
+      expect(fs.readFileSync(FILE, "utf8")).toBe(legacy);
+      const migrated = (await readRoles(FILE)).servers[0];
+      expect(migrated).toEqual({ id: "rig1", name: "Rig", url: RIG, secret: await box.encrypt("me:s3cret") });
+      expect(await serverAddress(migrated)).toBe("http://me:s3cret@192.168.1.20:11434");
     });
     it("without a key store it is refused, never written", async () => {
       expect(await (await put({ action: "addServer", url: "http://me:s3cret@192.168.1.20:11434" })).json()).toMatchObject({ code: "no_secret_store" });
       expect(fs.existsSync(FILE) ? fs.readFileSync(FILE, "utf8") : "").not.toContain("s3cret");
       // and one already in an old file is not used, nor kept on the next write
       fs.writeFileSync(FILE, JSON.stringify({ version: 1, servers: [{ id: "rig1", name: "Rig", url: "http://me:s3cret@192.168.1.20:11434" }], pins: {} }));
-      expect(readRoles(FILE).servers[0]).toEqual({ id: "rig1", name: "Rig", url: RIG });
+      expect((await readRoles(FILE)).servers[0]).toEqual({ id: "rig1", name: "Rig", url: RIG });
     });
   });
 });

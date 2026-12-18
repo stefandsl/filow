@@ -67,6 +67,13 @@ function sweepDiagnostics(profile, { clear = false } = {}) {
       }
     }
   });
+  for (const name of ["web-server.log", "web-server.log.old"]) {
+    const file = path.join(profile, name);
+    attempt(() => {
+      const stat = fs.lstatSync(file);
+      if (stat.isFile() && (clear || stat.mtimeMs < cutoff)) fs.unlinkSync(file);
+    });
+  }
   const crashDir = path.join(profile, "Crashpad");
   function visit(dir) {
     if (!fs.lstatSync(dir).isDirectory()) return;

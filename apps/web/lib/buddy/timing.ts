@@ -1,7 +1,7 @@
 // The speed baseline's server marks (docs/perf/LATENCY-2026-11.md, tools/eval/latency.mjs): the wall
-// times of one /api/buddy/ask request and what Ollama reports for it. The desktop shell runs this server
-// in its own process and hands it a log function (globalThis.__filowPerfLog, apps/desktop/main.js); the
-// line it gets holds fixed names and numbers only, never a word of the question, the answer or the screen.
+// times of one /api/buddy/ask request and what Ollama reports for it. The desktop web child forwards
+// these lines to the main process. They hold fixed names and numbers only, never a word of the question,
+// the answer or the screen.
 // Without that function (the web app alone, tests) nothing is written and the marks cost nothing.
 
 import type { LocalChatTurn } from "./local-runner";

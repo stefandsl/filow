@@ -51,6 +51,6 @@ describe("FILOW_QA_HEADLESS wiring in main.js and okfilow.js", () => {
 
   it("main.js keeps the test switches of the speed baseline out of a released build", () => {
     const c = code(source("main.js"));
-    expect(c).toMatch(/if \(!require\("\.\/qa\.js"\)\.isQaBuild\(app\)\) for \(const k of \["FILOW_OKF_QA_SCREEN", "FILOW_QA_HARDWARE"\]\) delete process\.env\[k\];/);
+    expect(c).toMatch(/if \(!require\("\.\/qa\.js"\)\.isQaBuild\(app\)\) for \(const k of \["FILOW_OKF_QA_SCREEN", "FILOW_QA_HARDWARE", "FILOW_QA_SOCKET_LOG", "FILOW_QA_PROBE_SERVER_OUTBOUND"\]\) delete process\.env\[k\];/);
   });
 });

@@ -1,5 +1,6 @@
 import { buildClefRequest, parseClefAnswers, type ClefResponse, type DecideRequest, type DecideResponse } from "@filow/core";
 import { placeText, taskTarget } from "@/lib/modelRoles/resolve";
+import { isOfflineError } from "@/lib/offlineError";
 
 export const OLLAMA_URL = () => (process.env.OLLAMA_URL || "http://127.0.0.1:11434").replace(/\/$/, "");
 export const CLEF_LOCAL_MODEL = () => process.env.CLEF_MODEL || "clef-flash";
@@ -22,7 +23,7 @@ export async function decideClefLocal(body: DecideRequest, signal?: AbortSignal)
       signal,
     });
   } catch (err) {
-    if ((err as Error).name === "AbortError") throw err;
+    if (isOfflineError(err) || (err as Error).name === "AbortError") throw err;
     throw new Error(`Ollama not reachable at ${placeText(target)}. Start Ollama (0.35.1+) and pull ${model} in Settings > Local models.`, { cause: err });
   }
   const latencyMs = Date.now() - started;

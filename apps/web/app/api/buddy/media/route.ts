@@ -3,6 +3,7 @@ import { requireEngine } from "@/lib/engineAuth";
 import { consentDenied } from "@/lib/buddy/outbound";
 import { linkRecipient, ownHost, wikimediaRecipient } from "@/lib/buddy/media";
 import { fromCommons, fromOwn } from "@/lib/buddy/mediaFetch";
+import { isOfflineError } from "@/lib/offlineError";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,8 @@ export async function GET(req: Request) {
     const refused = consentDenied(req, "photo", wikimediaRecipient());
     if (refused) return refused;
     return NextResponse.json({ item: await fromCommons(kind, q) });
-  } catch {
+  } catch (err) {
+    if (isOfflineError(err)) return NextResponse.json({ item: null, reason: "offline" });
     return NextResponse.json({ item: null });
   }
 }

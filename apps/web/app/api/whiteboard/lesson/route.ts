@@ -7,6 +7,8 @@ import { FreeLlmError, freellmRecipient, requireFreeLlm } from "@/lib/freellm";
 import { BusyError, RETRY, StallError, TIMEOUTS, generateCloud, generateLocal, maxStepsFor, texOk, type Ask, type LessonEvent, type Spelling } from "@/lib/whiteboard/generate";
 import { LIMITS, cleanText, validateLesson } from "@/lib/whiteboard/lesson";
 import { serverAllowed } from "@/lib/modelRoles/helper";
+import { wbText } from "@/lib/whiteboard/text";
+import { isOfflineError } from "@/lib/offlineError";
 
 import { teachingChoice } from "@/lib/whiteboard/edits";
 
@@ -122,7 +124,14 @@ export async function POST(req: Request) {
         else await generateLocal(ask, request, emit);
       } catch (e) {
         if (timedOut) emit({ type: "error", code: "stalled", message: "The lesson took too long." });
-        else if (!abort.signal.aborted) emit({ type: "error", code: e instanceof StallError ? "stalled" : e instanceof BusyError ? "busy" : "model", message: e instanceof Error ? e.message : String(e) });
+        else if (!abort.signal.aborted) {
+          const offlineErr = !(e instanceof FreeLlmError) && isOfflineError(e);
+          emit({
+            type: "error",
+            code: e instanceof StallError ? "stalled" : e instanceof BusyError ? "busy" : "model",
+            message: offlineErr ? wbText(lang, "cloudOffline") : e instanceof Error ? e.message : String(e),
+          });
+        }
       } finally {
         clearTimeout(deadline);
         controller.close();

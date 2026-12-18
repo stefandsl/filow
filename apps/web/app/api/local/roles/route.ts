@@ -9,8 +9,8 @@ import { ollamaElsewhere } from "@/lib/translateLocal";
 import { gpuInfo, machineInfo } from "@/lib/sysinfo";
 import { automatic } from "@/lib/modelRoles/auto";
 import { fromDesktop } from "@/lib/modelRoles/desktopAuth";
-import { listSource, taskTarget, type SourceList } from "@/lib/modelRoles/resolve";
-import { newServerId, readRoles, secretBox, serverAddress, writeRoles, type Pin } from "@/lib/modelRoles/store";
+import { listSource, remoteAddress, taskTarget, type SourceList } from "@/lib/modelRoles/resolve";
+import { credentialsOf, KeyStoreError, newServerId, readRoles, secretBox, writeRoles, type Pin, type RolesFile } from "@/lib/modelRoles/store";
 import { MAX_SERVERS, normaliseServerUrl, redactUrl, serverName, serverWarnings, whereIs } from "@/lib/modelRoles/servers";
 import { OLLAMA_TASKS, canChat, canSee, isClef, isOllamaTask, isSpeechTask, isTaskId, sameModel, taskDef, unfitFor } from "@/lib/modelRoles/tasks";
 
@@ -27,10 +27,12 @@ export async function GET(req: Request) {
   const denied = requireEngine(req);
   if (denied) return denied;
   const fresh = new URL(req.url).searchParams.get("fresh") === "1";
-  const roles = readRoles();
+  const roles = await readRoles();
   // offline: not even the list of models is asked of another computer
-  const offline = process.env.FILOW_OFFLINE === "1";
-  const [here, ...lists] = await Promise.all([listSource(OLLAMA_URL(), fresh), ...roles.servers.map((s) => (offline ? Promise.resolve({ reachable: false, models: [] }) : listSource(serverAddress(s), fresh)))]);
+  const [here, ...lists] = await Promise.all([listSource(OLLAMA_URL(), fresh), ...roles.servers.map(async server => {
+    const url = await remoteAddress(server);
+    return url ? listSource(url, fresh) : { reachable: false, models: [] };
+  })]);
   const names = here.models.map((m) => m.name);
   const pref = new URL(req.url).searchParams.get("setup");
   const key = `${pref}|${names.join(",")}`;
@@ -67,6 +69,21 @@ const sameAddress = (a: string, b: string) => {
   }
 };
 
+// Key store reads can yield. Keep the final read and write of each edit together.
+let editing = Promise.resolve();
+function editRoles(change: (roles: RolesFile) => Response) {
+  const result = editing.then(async () => {
+    try {
+      return change(await readRoles(undefined, { strictMigration: true }));
+    } catch (err) {
+      if (err instanceof KeyStoreError) return bad("no_secret_store", 409);
+      throw err;
+    }
+  });
+  editing = result.then(() => {}, () => {});
+  return result;
+}
+
 export async function PUT(req: Request) {
   const denied = requireEngine(req);
   if (denied) return denied;
@@ -81,66 +98,77 @@ export async function PUT(req: Request) {
   } catch {
     body = {};
   }
-  const roles = readRoles();
   if (body.action === "addServer") {
     if (typeof body.url === "string" && body.url.length > 500) return bad("url_invalid");
     const ok = normaliseServerUrl(body.url);
     if (!ok.ok) return bad(`url_${ok.reason}`);
     // a password is kept only encrypted by the OS key store; without one it is refused, never written
-    if (new URL(ok.url).username || new URL(ok.url).password) {
-      if (!secretBox()) return bad("no_secret_store", 409);
+    const plain = credentialsOf(ok.url);
+    let secret: string | undefined;
+    if (plain) {
+      const box = await secretBox();
+      if (!box) return bad("no_secret_store", 409);
+      try { secret = await box.encrypt(plain); } catch { return bad("no_secret_store", 409); }
     }
-    if (roles.servers.length >= MAX_SERVERS) return bad("too_many");
-    // this PC's own Ollama is already "This PC"
-    if (roles.servers.some((s) => sameAddress(s.url, ok.url)) || sameAddress(ok.url, OLLAMA_URL())) return bad("duplicate", 409);
-    const server = { id: newServerId(), name: serverName(body.name, ok.url), url: ok.url };
-    writeRoles({ ...roles, servers: [...roles.servers, server] });
-    return NextResponse.json({ ok: true, id: server.id });
+    return editRoles(roles => {
+      if (roles.servers.length >= MAX_SERVERS) return bad("too_many");
+      // this PC's own Ollama is already "This PC"
+      if (roles.servers.some((s) => sameAddress(s.url, ok.url)) || sameAddress(ok.url, OLLAMA_URL())) return bad("duplicate", 409);
+      const server = { id: newServerId(), name: serverName(body.name, ok.url), url: redactUrl(ok.url), secret };
+      writeRoles({ ...roles, servers: [...roles.servers, server] });
+      return NextResponse.json({ ok: true, id: server.id });
+    });
   }
   if (body.action === "removeServer") {
-    if (!roles.servers.some((s) => s.id === body.id)) return bad("unknown_server", 404);
-    // its pins go with it (store.cleanRoles): the tasks are automatic again
-    writeRoles({ ...roles, servers: roles.servers.filter((s) => s.id !== body.id) });
-    return NextResponse.json({ ok: true });
+    return editRoles(roles => {
+      if (!roles.servers.some(s => s.id === body.id)) return bad("unknown_server", 404);
+      writeRoles({ ...roles, servers: roles.servers.filter(s => s.id !== body.id) });
+      return NextResponse.json({ ok: true });
+    });
   }
   if (body.action === "pin") {
     if (!isTaskId(body.task)) return bad("unknown_task");
     const task = body.task;
-    const pins = { ...roles.pins };
     if (body.pin === null) {
-      delete pins[task];
-      writeRoles({ ...roles, pins });
-      return NextResponse.json({ ok: true });
+      return editRoles(roles => {
+        const pins = { ...roles.pins };
+        delete pins[task];
+        writeRoles({ ...roles, pins });
+        return NextResponse.json({ ok: true });
+      });
     }
+    let choice: Pin;
     const p = (body.pin && typeof body.pin === "object" ? body.pin : {}) as Record<string, unknown>;
     if (typeof p.source !== "string" || typeof p.model !== "string" || !p.model.trim()) return bad("bad_pin");
     if (isSpeechTask(task)) {
       // speech runs in the desktop app on this PC; which models can listen is checked there (apps/desktop/model-roles.js)
       if (p.source !== "local" || !/^[a-z0-9-]{1,60}$/.test(p.model)) return bad("bad_pin");
-      pins[task] = { source: "local", model: p.model };
+      choice = { source: "local", model: p.model };
     } else if (isOllamaTask(task)) {
+      const roles = await readRoles();
       const server = p.source === "local" ? null : roles.servers.find((s) => s.id === p.source);
       if (p.source !== "local" && !server) return bad("unknown_server", 404);
       // sending to a server needs the yes the page asked for when the user chose it
       if (server && p.agreed !== true) return bad("agree_first", 409);
-      if (server && process.env.FILOW_OFFLINE === "1") return bad("offline", 409);
-      const list = await listSource(server ? serverAddress(server) : OLLAMA_URL(), true);
+      const url = server ? await remoteAddress(server) : OLLAMA_URL();
+      if (!url) return bad("offline", 409);
+      const list = await listSource(url, true);
       if (!list.reachable) return bad("unreachable", 409);
       const found = list.models.find((m) => sameModel(m.name, p.model as string));
       if (!found) return bad("missing", 409);
       const unfit = unfitFor(taskDef(task).need!, found);
       if (unfit) return bad(`unfit_${unfit}`, 409);
-      const pin: Pin = { source: p.source, model: found.name, ...(server ? { agreed: true as const } : {}) };
-      pins[task] = pin;
+      choice = { source: p.source, model: found.name, ...(server ? { agreed: true as const } : {}) };
     } else {
       return bad("not_pinnable");
     }
     // The server was asked above (up to a few seconds): what changed meanwhile (a server removed, another
     // task chosen) is kept, and only this task's choice is written on top of it.
-    const latest = readRoles();
-    if (pins[task]!.source !== "local" && !latest.servers.some((s) => s.id === pins[task]!.source)) return bad("unknown_server", 404);
-    writeRoles({ ...latest, pins: { ...latest.pins, [task]: pins[task] } });
-    return NextResponse.json({ ok: true });
+    return editRoles(latest => {
+      if (choice.source !== "local" && !latest.servers.some(s => s.id === choice.source)) return bad("unknown_server", 404);
+      writeRoles({ ...latest, pins: { ...latest.pins, [task]: choice } });
+      return NextResponse.json({ ok: true });
+    });
   }
   return bad("unknown_action");
 }

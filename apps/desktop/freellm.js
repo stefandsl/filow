@@ -1,8 +1,8 @@
 // FreeLLMAPI settings in the desktop app (apps/web/lib/freellm.ts explains what FreeLLMAPI is).
 // The address, the model and the "scripts through FreeLLMAPI" switch live in settings.json; the
 // unified key is encrypted in secrets.json like the OpenRouter key (secrets.js) and is never logged,
-// never sent back to a page and never written in clear text. The Next server runs in this process
-// and reads process.env on every request, so a change applies at once.
+// never sent back to a page and never written in clear text. The web server confirms each change
+// before the settings page reports success.
 // Filow does not install, start or bundle FreeLLMAPI.
 
 const KEY_NAME = "FREELLMAPI_API_KEY";
@@ -53,7 +53,7 @@ function cleanKey(raw) {
  * deps: getSettings() / saveSettings(next) (settings.json), env (process.env),
  * storeKey(value | null) -> boolean (false when the OS key store is unavailable), logLine.
  */
-function createFreeLlm({ getSettings, saveSettings, env, storeKey, logLine = () => {} }) {
+function createFreeLlm({ getSettings, saveSettings, env, change = patch => require("./web-server").applyChanges(env, patch), storeKey, logLine = () => {} }) {
   const saved = () => {
     const s = getSettings().freellm;
     return s && typeof s === "object" ? s : {};
@@ -72,19 +72,20 @@ function createFreeLlm({ getSettings, saveSettings, env, storeKey, logLine = () 
     };
   }
   /** At startup, after .env and the secrets: what the user saved in Settings wins over .env. */
-  function apply() {
+  function apply(patch = {}) {
     const s = saved();
     const url = normalizeBaseUrl(s.baseUrl || "");
-    if (url) env.FREELLMAPI_BASE_URL = url;
+    if (url) patch.FREELLMAPI_BASE_URL = url;
     const model = s.model ? normalizeModel(s.model) : null;
-    if (model) env.FREELLMAPI_MODEL = model;
-    if (typeof s.scripts === "boolean") env.SCRIPT_CLOUD = s.scripts ? "freellm" : "";
+    if (model) patch.FREELLMAPI_MODEL = model;
+    if (typeof s.scripts === "boolean") patch.SCRIPT_CLOUD = s.scripts ? "freellm" : "";
+    return change(patch);
   }
   /**
    * One change from the settings page: { baseUrl?, model?, scripts?, key? } (key "" removes it).
    * Nothing is saved when any part is refused. Returns { ok, error?, status }.
    */
-  function configure(patch) {
+  async function configure(patch) {
     if (!patch || typeof patch !== "object") return { ok: false, error: "invalid", status: status() };
     const next = { ...saved() };
     if ("baseUrl" in patch) {
@@ -103,12 +104,10 @@ function createFreeLlm({ getSettings, saveSettings, env, storeKey, logLine = () 
       key = patch.key === "" || patch.key === null ? "" : cleanKey(patch.key);
       if (key === null) return { ok: false, error: "badKey", status: status() };
       if (!storeKey(key || null)) return { ok: false, error: "noKeyStore", status: status() };
-      if (key) env[KEY_NAME] = key;
-      else delete env[KEY_NAME];
       logLine(key ? "freellm: unified key saved (encrypted)" : "freellm: unified key removed");
     }
     saveSettings({ ...getSettings(), freellm: next });
-    apply();
+    await apply(key === undefined ? {} : { [KEY_NAME]: key || null });
     return { ok: true, status: status() };
   }
   return { status, apply, configure };

@@ -5,6 +5,7 @@ import { isLoopback } from "./media";
 import { readRoles } from "@/lib/modelRoles/store";
 import { startImageTiming } from "./ollama-image-timing";
 import { withLocalDate } from "../../../desktop/prompt-date";
+import { isOfflineError } from "@/lib/offlineError";
 // OK Filow answer providers. Local: the screen helper the setup for this computer chose
 // (packages/core/src/profile.ts), in Ollama; nothing leaves the PC. Cloud: OpenRouter multimodal,
 // only when the user picked it. An explicit choice never falls back to the other provider; errors
@@ -220,7 +221,7 @@ export async function warmLocalModel(preference?: unknown, expected: { language?
   try {
     if (!installed && isLoopback(new URL(OLLAMA_URL()).hostname)) {
       // A reachable pinned answer server can warm even while this PC's Ollama is down.
-      const source = readRoles().pins.okfilowAnswers?.source;
+      const source = (await readRoles()).pins.okfilowAnswers?.source;
       if (source && source !== "local") helper = await resolve().catch(() => undefined);
       if (!helper?.at?.server) {
         helper = undefined;
@@ -362,7 +363,7 @@ class EmptyLocalStream extends Error {}
 
 export async function pictureHelper(setup: unknown, sees?: boolean, chosen?: LocalHelper) {
   if (sees === false || !isLoopback(new URL(OLLAMA_URL()).hostname)) return;
-  const roles = chosen ? undefined : readRoles();
+  const roles = chosen ? undefined : await readRoles();
   if (roles?.pins.okfilowAnswers && roles.pins.okfilowAnswers.source !== "local") return;
   // A speculative answer does not need to contact the model that places points.
   const answerRoles = roles && { ...roles, pins: { okfilowAnswers: roles.pins.okfilowAnswers } };
@@ -547,6 +548,7 @@ async function* askOllamaOnce(req: BuddyAskRequest, signal?: AbortSignal, helper
       }),
     });
   } catch (e) {
+    if (isOfflineError(e)) throw e;
     if (signal?.aborted) return;
     // the 3-minute limit: Ollama is there but busy (on a small graphics card the larger AI may hold it)
     if (e instanceof Error && e.name === "TimeoutError") throw new Error(OLLAMA_TOO_SLOW, { cause: e });
@@ -635,7 +637,7 @@ async function* askOpenRouter(req: BuddyAskRequest, signal?: AbortSignal, shape?
       ...withProvider([shape?.model || BUDDY_CLOUD_MODEL()]),
     }),
   }).catch(error => {
-    if (signal?.aborted) throw error;
+    if (isOfflineError(error) || signal?.aborted) throw error;
     throw new Error("OpenRouter unavailable");
   });
   if (!res.ok || !res.body) throw new Error(`OpenRouter ${res.status}`);

@@ -48,6 +48,11 @@
     },
     "files": [
       "main.js",
+      "web-server.js",
+      "web-server-child.js",
+      "offline-guard.js",
+      "offline-error.js",
+      "connect-target.js",
       "updater-policy.js",
       "account.js",
       "tour.js",

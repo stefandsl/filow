@@ -3,6 +3,7 @@ import { requireEngine } from "@/lib/engineAuth";
 import { consentDenied, photoRecipient } from "@/lib/buddy/outbound";
 import { parsePhotoLookup } from "@/lib/buddy/photo";
 import { wikimediaRecipient } from "@/lib/buddy/media";
+import { isOfflineError } from "@/lib/offlineError";
 
 export const dynamic = "force-dynamic";
 
@@ -59,7 +60,8 @@ export async function GET(req: Request) {
     const buf = Buffer.from(await img.arrayBuffer());
     if (buf.length > MAX_BYTES) return NextResponse.json({ dataUrl: null });
     return NextResponse.json({ dataUrl: `data:${type};base64,${buf.toString("base64")}`, source: wiki === "en" ? "Wikipedia" : `Wikipedia (${wiki})` });
-  } catch {
+  } catch (err) {
+    if (isOfflineError(err)) return NextResponse.json({ dataUrl: null, reason: "offline" });
     return NextResponse.json({ dataUrl: null });
   }
 }

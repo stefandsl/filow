@@ -94,7 +94,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     "./points-window": { createFloatingWindow() {}, createPointsWindow: () => ({ isOpen: () => false, owns: () => false, webContents: () => null, reload() {}, set() {}, hide() {}, show() {} }) },
   };
   // Real downloader orchestration, absent installation/model, fake disk and network.
-  for (const name of ["global-input", "qa-headless", "model-files", "download", "model-roles", "stt", "localai", "diag", "s1-runtime", "welcome-setup", "single-instance", "about", "proxy-guard"]) {
+  for (const name of ["web-server", "global-input", "qa-headless", "model-files", "download", "model-roles", "stt", "localai", "diag", "s1-runtime", "welcome-setup", "single-instance", "about", "proxy-guard"]) {
     const module = { exports: {} };
     runInNewContext(readFileSync(new URL(`./${name}.js`, import.meta.url), "utf8"), {
       require: (id: string) => { if (!(id in modules)) throw new Error(`unexpected dependency: ${id}`); return modules[id]; },
@@ -152,7 +152,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
 describe("Step 4 desktop offline seams", () => {
   it("process-level offline blocks new renderer cloud requests and update checks", async () => {
     // with an update feed, or the check stops at "not an installed app" before it looks at offline
-    const f = fixture({ FILOW_OFFLINE: "1" }, { updateFeed: true }); f.api.startupOffline();
+    const f = fixture({ FILOW_OFFLINE: "1" }, { updateFeed: true }); await f.api.startupOffline();
     expect(f.blocked("https://cloud.invalid/upload")).toBe(true);
     expect(f.blocked("http://127.0.0.1:4747/api/decide")).toBe(false);
     await f.api.checkForUpdates({ manual: true }); expect(f.checkForUpdates).not.toHaveBeenCalled();
@@ -162,26 +162,26 @@ describe("Step 4 desktop offline seams", () => {
     await f.api.checkForUpdates({ manual: true }); expect(f.checkForUpdates).toHaveBeenCalledOnce();
   });
   // Contract: ARCHITECTURE.md §6.10 FILOW_OFFLINE; main.js loads profile .env for app configuration.
-  it("profile env offline must survive desktop startup", () => {
+  it("profile env offline must survive desktop startup", async () => {
     const f = fixture(); f.api.loadEnv("G:/fake/.env");
     expect(f.env.FILOW_OFFLINE).toBe("1");
     // Startup reads the loaded/aliased env; explicit menu toggles still pass a boolean.
-    f.api.startupOffline();
+    await f.api.startupOffline();
     expect(f.env.FILOW_OFFLINE, "startup must retain FILOW_OFFLINE=1 loaded from profile").toBe("1");
     expect(f.blocked("https://cloud.invalid/upload")).toBe(true);
   });
-  it("legacy offline env survives startup and explicit toggles can disable it", () => {
-    const f = fixture({ INTELLIPROMPTER_OFFLINE: "1" }); f.api.aliasLegacyEnv(); f.api.startupOffline();
+  it("legacy offline env survives startup and explicit toggles can disable it", async () => {
+    const f = fixture({ INTELLIPROMPTER_OFFLINE: "1" }); f.api.aliasLegacyEnv(); await f.api.startupOffline();
     expect(f.env.FILOW_OFFLINE).toBe("1");
-    f.api.applyOffline(null, false);
+    await f.api.applyOffline(null, false);
     expect(f.env.FILOW_OFFLINE).toBe("");
     expect(f.blocked("https://cloud.invalid/upload")).toBe(false);
   });
   // Contract: main.js offline menu: "no outbound requests"; ARCHITECTURE.md §6.10.
-  it("enabling offline must stop an already running public tunnel", () => {
+  it("enabling offline must stop an already running public tunnel", async () => {
     const f = fixture(); const kill = vi.fn();
     f.api.tunnels.procs.push({ kill }); f.api.tunnels.web = "https://fake.trycloudflare.com";
-    f.api.applyOffline(null, true);
+    await f.api.applyOffline(null, true);
     expect(kill, "offline transition must stop existing cloudflared transport").toHaveBeenCalledOnce();
     expect(f.api.tunnels.procs).toHaveLength(0);
     expect(f.api.tunnels.web).toBe("");
@@ -752,7 +752,7 @@ describe("first-run dialogs after the welcome", () => {
     await f.api.resumeSetup();
     expect(f.ipcHandlers["setup:status"](event)).toEqual(failure);
     expect(await f.ipcHandlers["setup:start"](event, names)).toBe(false);
-    f.api.applyOffline(null, true);
+    await f.api.applyOffline(null, true);
     await f.ipcHandlers["setup:retry"](event);
     await vi.waitFor(() => expect(f.ipcHandlers["setup:status"](event)).toMatchObject({
       name: names[0], failed: true, errorKey: "offline.downloadDisabled",

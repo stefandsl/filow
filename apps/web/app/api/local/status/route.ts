@@ -55,7 +55,7 @@ export async function GET(req: Request) {
   const helpers = new Set<string>();
   // The models the user chose per task in Settings (lib/modelRoles) come first. Only a model that runs
   // on this PC is "in use" here; one on the user's own server is shown with that server.
-  const roles = readRoles();
+  const roles = await readRoles();
   const here = (t: { model: string | null; server: unknown }) => (t.server ? null : t.model);
   const setupPointer = resolved.choices.screenHelper.pointer ?? null;
   // an everyday question, a "where is it" question and one that asks for a drawing: on "Best quality"

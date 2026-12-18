@@ -34,9 +34,11 @@ it("expires dated records with continuations and removes old dumps by modificati
 });
 
 it("removes current diagnostics on request and preserves other profile files", () => {
-  for (const name of ["startup.log", "Crashpad/reports/current.dmp", "script.md", "settings.json"]) fs.writeFileSync(file(name), "keep");
+  for (const name of ["startup.log", "web-server.log", "web-server.log.old", "Crashpad/reports/current.dmp", "script.md", "settings.json"]) fs.writeFileSync(file(name), "keep");
   sweepDiagnostics(profile, { clear: true });
   expect(fs.existsSync(file("startup.log"))).toBe(false);
+  expect(fs.existsSync(file("web-server.log"))).toBe(false);
+  expect(fs.existsSync(file("web-server.log.old"))).toBe(false);
   expect(fs.readdirSync(file("Crashpad/reports"))).toEqual([]);
   expect(fs.readFileSync(file("script.md"), "utf8")).toBe("keep");
   expect(fs.readFileSync(file("settings.json"), "utf8")).toBe("keep");

@@ -1,5 +1,5 @@
 // Only the Filow desktop window may change where tasks run. main.js makes a token at each launch and
-// hands it to this in-process server (globalThis) and, through the preload bridge over a guarded IPC
+// sends it privately to the web child and, through the preload bridge over a guarded IPC
 // channel, to its own window only. A paired phone, the PowerPoint pane, the browser extension or a
 // tunnel visitor never has it, whatever address they use.
 import { timingSafeEqual } from "node:crypto";

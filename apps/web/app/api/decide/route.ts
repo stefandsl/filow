@@ -7,6 +7,7 @@ import { consentDenied, decisionRecipient, serverRecipient } from "@/lib/buddy/o
 import { decideFreeLlm } from "@/lib/decide/freellm";
 import { anonymizeRequest, piiMode, restore } from "@/lib/pii/guard";
 import { resolveDecisionProvider } from "@/lib/decide/resolve";
+import { isOfflineError } from "@/lib/offlineError";
 
 /**
  * One call per engine tick. The provider comes from the request (chosen in
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
       model: map.size ? `${out.model} · pii ${layers.join("+")} (${map.size})` : out.model,
     });
   } catch (err) {
+    if (isOfflineError(err)) return NextResponse.json({ error: (err as Error).message }, { status: 409 });
     return NextResponse.json({ error: (err as Error).message }, { status: 502 });
   }
 }

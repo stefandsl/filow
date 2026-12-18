@@ -8,7 +8,7 @@ import { taskTarget } from "./resolve";
 export type ServerRecipients = { okfilow: Recipient | null; whiteboard: Recipient | null; decision: Recipient | null };
 
 export async function serverRecipients(): Promise<ServerRecipients> {
-  const roles = readRoles();
+  const roles = await readRoles();
   const where = async (task: "okfilowAnswers" | "okfilowPointing" | "whiteboard" | "decision") => (roles.pins[task] ? (await taskTarget(task, null, roles)).server : null);
   const [answers, pointing, whiteboard, decision] = await Promise.all([where("okfilowAnswers"), where("okfilowPointing"), where("whiteboard"), where("decision")]);
   const okfilow = answers ?? pointing;

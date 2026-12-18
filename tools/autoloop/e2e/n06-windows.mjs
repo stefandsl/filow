@@ -1,10 +1,11 @@
 /* global window, document, innerHeight, innerWidth, requestAnimationFrame, AudioContext */
+import { listenerOwners } from "./listener-owners.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
 import os from "node:os";
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -201,11 +202,9 @@ export async function capture(spec, output) {
     child=spawnTestApp(exe,["--remote-debugging-port="+debug,"--remote-debugging-address=127.0.0.1"],{env,stdio:"ignore"});
     await new Promise((ok,bad)=>child.once("spawn",ok).once("error",bad));
     await until(()=> {
-      const ids=execFileSync("powershell.exe",["-NoProfile","-Command","@(Get-NetTCPConnection -State Listen -LocalPort "+[web,relay,debug].join(",")+" -ErrorAction SilentlyContinue | Select-Object LocalPort,OwningProcess) | ConvertTo-Json -Compress"],{encoding:"utf8",windowsHide:true}).trim();
-      if (!ids) return false;
-      const listeners=[JSON.parse(ids)].flat();
-      assert.ok(listeners.every(l=>l.OwningProcess===child.pid),"Foreign listener");
-      return new Set(listeners.map(l=>l.LocalPort)).size===3;
+      const listeners = listenerOwners(web, relay, debug);
+      assert.ok(listeners.every(l => l.owner === child.pid), "Foreign listener");
+      return new Set(listeners.map(l => l.port)).size === 3;
     },90000);
     desktop=await endpoint(debug,u=>u.origin==="http://127.0.0.1:"+web && u.pathname==="/");
     const invoke=(fn,...args)=>"("+fn.toString()+")("+args.map(a=>JSON.stringify(a)).join(",")+")";

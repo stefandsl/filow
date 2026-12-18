@@ -1,4 +1,5 @@
 import { spawnTestApp } from "./test-launch.cjs";
+import { listenerOwners } from "./listener-owners.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -110,11 +111,9 @@ async function attach(debug, web, relay, pid) {
     catch { return null; }
     return found.find(t => t.type === "page" && ["/", "/tour"].some(p => t.url.split("?")[0] === origin + p));
   }, "installed main page", 90000);
-  const owners = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-    "$ports=@(" + [debug,web,relay].join(",") + "); $rows=@(Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction Stop); " +
-    "if (@($rows.LocalPort | Sort-Object -Unique).Count -ne 3) {throw 'Missing listener'}; $rows.OwningProcess | Sort-Object -Unique"],
-    { encoding:"utf8", windowsHide:true }).trim();
-  assert.equal(owners, String(pid), "Each listener must belong to the isolated launch");
+  const rows = listenerOwners(web, relay, debug);
+  assert.equal(new Set(rows.map(r => r.port)).size, 3, "Missing listener");
+  assert.ok(rows.every(r => r.owner === pid), "Each listener must belong to the isolated launch");
   assert.equal(new URL(target.webSocketDebuggerUrl).origin, "ws://127.0.0.1:" + debug);
   const { connect } = await import("../../whiteboard/qa-dev.mjs");
   const page = await connect(target);
