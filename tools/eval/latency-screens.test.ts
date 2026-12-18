@@ -8,12 +8,14 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { notDrawn, type Box, type Picture } from "./latency-screen-pixels";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../..");
-const out = path.join(root, "tmp", "latency-screens-test");
+// A folder of its own per run: one file still locked by an earlier run must not stop this one.
+const parent = path.join(root, "tmp", "test");
+let out = "";
 const COUNT = 40;
 // Electron needs a display on Linux; everywhere else it renders offscreen.
 // shortcut: the hosted CI runner cannot draw the screens with Electron; the local merge gate runs this check, set FILOW_RENDER_TESTS=1 to force it on CI.
@@ -23,7 +25,8 @@ const screens: Array<{ id: string; picture: Picture; elements: Box[]; viewport: 
 
 describe.skipIf(!canRender)("the 40 synthetic pointing screens", () => {
   beforeAll(async () => {
-    fs.rmSync(out, { recursive: true, force: true });
+    fs.mkdirSync(parent, { recursive: true });
+    out = fs.mkdtempSync(path.join(parent, "latency-screens-"));
     const electron = createRequire(import.meta.url)("electron") as unknown as string;
     await new Promise<void>((resolve, reject) => {
       execFile(electron, [path.join(here, "latency-screens.cjs"), out, String(COUNT)], { windowsHide: true, timeout: 150_000, env: { ...process.env, TEMP: out, TMP: out } }, (e, _o, err) => (e ? reject(new Error(`${e.message}\n${err}`)) : resolve()));
@@ -35,6 +38,15 @@ describe.skipIf(!canRender)("the 40 synthetic pointing screens", () => {
       screens.push({ id, picture: { data, width: info.width, height: info.height }, ...stored });
     }
   }, 180_000);
+
+  afterAll(() => {
+    if (!out) return;
+    try {
+      fs.rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (e) {
+      console.warn(`latency screens: could not remove ${out}: ${(e as Error).message}`); // the pictures were read; a locked leftover is no test failure
+    }
+  });
 
   it("are 1920x1080 pictures, each with the size of the viewport its grid is on", () => {
     expect(screens).toHaveLength(COUNT);
