@@ -16,7 +16,7 @@ const { hookKeys, createShakeInput, createGestures, chordHeld, ARM_MS } = requir
 const { createReleaseTail, RELEASE_TAIL_MS } = require("./dictation-release");
 const { createHookRetry, describeHookError, QUICK_MS } = require("./okfilow-hook-retry");
 const { loadUiohook } = require("./uiohook");
-const { createAgents, agentTask, safeToOpen, pickCli } = require("./okfilow-agents");
+const { createAgents, agentTask, safeToOpen, pickCli, resolveCli } = require("./okfilow-agents");
 const { createOutboundState, sanitizeConsent, applyConsentChanges, agentRecipient, agentGranted, computerUseRecipient, computerUseGranted } = require("./okfilow-outbound");
 const { readSelection } = require("./okfilow-selection");
 const { createBubble, createMarks, bubbleText, escapePlan, overlayLive, keepsOverlays, pointsShowMs, answering, overlayMouse, seeChoice, wordsOnlyList, pillState, mayCapture, screenSources, pillAction, pauseKeyAction, EYE_KEYS, PAUSE_KEYS, INK_KEYS, keyChoice, bindKey } = require("./okfilow-stop");
@@ -2162,11 +2162,15 @@ function createOkFilow(deps) {
 
   // ---- agents (okfilow-agents.js): "agent, <task>" runs a background job ----
   // Only hits are cached: a CLI installed while Filow runs is found on the next try.
-  const found = new Set();
-  const which = (name) => {
-    if (!found.has(name) && require("node:child_process").spawnSync(process.platform === "win32" ? "where" : "which", [name], { windowsHide: true }).status === 0) found.add(name);
-    return found.has(name);
+  const found = new Map();
+  const resolve = (name) => {
+    if (!found.has(name)) {
+      const p = resolveCli(name);
+      if (p) found.set(name, p);
+    }
+    return found.get(name) || null;
   };
+  const which = (name) => Boolean(resolve(name));
   const agentsDir = process.env.FILOW_AGENTS_DIR || path.join(userData, "okfilow-agents");
   /** Ids of the running jobs the going-outside signal is on for. */
   const agentsOut = new Set();
@@ -2176,6 +2180,7 @@ function createOkFilow(deps) {
     onChange: (jobs) => { sendPanel("okfilow:jobs", jobs); trackAgents(jobs); },
     cli: () => cfg().agentCli,
     which,
+    resolve,
     openPath: (p) => { void shell.openPath(p); },
     showItem: (p) => shell.showItemInFolder(p),
     announce: (job) => sendPanel("okfilow:jobDone", job),
