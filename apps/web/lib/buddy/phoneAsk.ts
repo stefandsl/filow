@@ -13,6 +13,8 @@
 //    drawing, a 3D model, cards or pictures, wrapped as a quote from someone else, without the
 //    presenter's conversation; the turn is kept in the history marked as the phone's and left out of
 //    what later questions send.
+// An assistant on this PC (Claude Code, Codex; apps/desktop/assistants.js) asks through the same inbox, the same
+// notice and the same rules; its answer goes back to it, and the notice says so.
 import { cleanPhoneQuestion, cleanDeviceName, phoneQuestionForModel, PHONE_ASK, REMOTE, type Command, type CommandFrom, type CommandResult, type I18nKey } from "@filow/core";
 import { requestLanguage } from "./lang";
 import type { BuddyTurn } from "./prompt";
@@ -82,7 +84,7 @@ export function askTextQuestion(payload: unknown): string | null {
 }
 
 /** A phone's question as the panel shows it: `key` names it in the desktop app's inbox, `fp` is its pairing's short code. */
-export type PhonePrompt = { key: string; question: string; device: string; peer: "lan" | "remote"; fp: string };
+export type PhonePrompt = { key: string; question: string; device: string; peer: "lan" | "remote" | "assistant"; fp: string };
 
 /** The panel's side: what the desktop app's inbox handed it when the presenter opened the badge, or null when it is not a phone question. */
 export function phonePrompt(payload: unknown): PhonePrompt | null {
@@ -91,7 +93,7 @@ export function phonePrompt(payload: unknown): PhonePrompt | null {
   const question = cleanPhoneQuestion(p.text, true);
   if (!question || typeof p.key !== "string" || !p.key) return null;
   const fp = typeof p.fp === "string" && /^[A-Za-z0-9_-]{1,8}$/.test(p.fp) ? p.fp : "";
-  return { key: p.key.slice(0, 32), question, device: cleanDeviceName(p.device) || "phone", peer: p.peer === "lan" ? "lan" : "remote", fp };
+  return { key: p.key.slice(0, 32), question, device: cleanDeviceName(p.device) || "phone", peer: p.peer === "lan" || p.peer === "assistant" ? p.peer : "remote", fp };
 }
 
 /** The count on the panel's badge: a whole number from 0 to 99, whatever the shell sent. */
@@ -103,8 +105,8 @@ export function phoneCount(raw: unknown): number {
  * Who a question is from, as the notice says it: the name the device gave when it paired (it cannot
  * change it after), how it is connected, and its pairing's short code (the devices list shows the same).
  */
-export function phoneLabel(p: Pick<PhonePrompt, "device" | "peer" | "fp">, text: { lan: string; remote: string }): string {
-  return `${p.device} (${[p.peer === "lan" ? text.lan : text.remote, p.fp].filter(Boolean).join(", ")})`;
+export function phoneLabel(p: Pick<PhonePrompt, "device" | "peer" | "fp">, text: { lan: string; remote: string; assistant: string }): string {
+  return `${p.device} (${[text[p.peer], p.fp].filter(Boolean).join(", ")})`;
 }
 
 /**

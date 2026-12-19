@@ -114,6 +114,7 @@ sì nelle impostazioni di OK Filow. Le funzioni cloud usano il tuo account press
 | OK Filow, voce cloud | il testo di ogni risposta | ElevenLabs |
 | OK Filow, immagini nelle schede | il nome del soggetto della scheda | Wikipedia |
 | OK Filow, assistente di programmazione | il compito e l'ultima risposta | OpenAI (Codex) o Anthropic (Claude Code), tramite i loro strumenti a riga di comando |
+| Assistenti su questo PC (spento all'inizio) | i punti del discorso, solo con quell'opzione accesa; la risposta a una domanda dell'assistente a cui hai detto sì | l'assistente che hai collegato, su questo PC; può inviarli a chi lo produce (Anthropic per Claude Code, OpenAI per Codex) |
 | Sessione, riconoscimento vocale cloud | l'audio del microfono dal vivo | ElevenLabs o OpenAI |
 | Sessione, riconoscimento vocale "browser" | l'audio del microfono dal vivo | il produttore del browser (Google per Chrome e per la finestra di Filow, Microsoft per Edge, Apple per Safari); lo invia il browser, quindi Filow può avvisarti ma non bloccarlo |
 | Sessione, tracciamento cloud | le parole che hai detto, con nomi, numeri e indirizzi prima mascherati | OpenRouter e poi il produttore del modello, oppure Cloudflare |
@@ -167,6 +168,20 @@ Approva il telefono remoto sul PC per mostrargli la sessione. La pagina della se
 
 Per interrompere la condivisione, annulla durante la connessione o disattiva il link nel pannello di abbinamento o nel menu
 Filow. Entrambe le connessioni si chiudono e la sessione LAN resta aperta. Un telefono sulla stessa rete Wi-Fi può abbinarsi con il codice locale.
+
+## Assistenti su questo PC
+
+Puoi permettere a un assistente di programmazione su questo PC, come Claude Code o Codex, di lavorare con Filow. È spento finché non lo accendi in
+**Impostazioni > Impostazioni avanzate > Assistenti su questo PC**. Filow risponde allora su `127.0.0.1`, porta 4750: lo raggiungono solo i programmi su questo PC,
+con la chiave che Filow ti mostra una sola volta. Filow conserva un hash della chiave, non la chiave. Le pagine web vengono rifiutate.
+
+Due opzioni decidono che cosa può fare un assistente. Una gli permette di leggere i punti del discorso. L'altra gli permette di fare una domanda a OK Filow: la
+domanda aspetta finché non la apri, dici sì o no a ognuna, e torna indietro solo la risposta. L'assistente non riceve mai lo
+schermo, il microfono o la tua conversazione, e non può rispondere al posto tuo alle domande di Filow. Può sempre vedere
+se Filow è Offline e se stai presentando.
+
+Ciò che un assistente riceve può arrivare a chi lo produce, secondo il tuo accordo con loro. Filow mostra "Esce dal PC" ogni volta e, quando è
+Offline, non dà a un assistente altro che quello stato. **Crea una nuova chiave** annulla subito la vecchia, e spegnere l'opzione chiude l'indirizzo.
 
 ## Il mirror sul telefono nella tua rete
 

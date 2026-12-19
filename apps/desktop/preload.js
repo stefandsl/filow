@@ -91,6 +91,12 @@ contextBridge.exposeInMainWorld("filow", {
     status: () => ipcRenderer.invoke("freellm:status"),
     configure: (patch) => ipcRenderer.invoke("freellm:configure", patch),
   },
+  /** Assistants on this PC in Filow Settings (assistants.js): a new key comes back once, never again. */
+  assistants: {
+    status: () => ipcRenderer.invoke("assistants:status"),
+    configure: (patch) => ipcRenderer.invoke("assistants:configure", patch),
+    copy: (text) => ipcRenderer.invoke("assistants:copy", String(text)),
+  },
   /** Dictation's section in Filow Settings (dictation.js). */
   dictation: {
     status: () => ipcRenderer.invoke("dictation:settings:status"),

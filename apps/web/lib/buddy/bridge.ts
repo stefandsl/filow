@@ -371,6 +371,8 @@ export type OkFilowBridge = {
   onPhoneWithdraw?(fn: (key: unknown) => void): Off;
   /** The presenter answered the notice for a phone's question: yes, no (Ignore or timed out), or dropped unseen. */
   phoneAskDone?(key: string, outcome: "yes" | "no" | "dropped"): void;
+  /** The answer to a question an assistant on this PC asked; null: it failed or was stopped. */
+  assistantAnswer?(key: string, text: string | null): void;
   /** Main -> overlays: wipe the user's highlighter strokes (cancelled ask). */
   onStrokes(fn: (s: unknown[]) => void): Off;
   onHandsFree(fn: (on: boolean) => void): Off;

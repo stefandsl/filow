@@ -151,6 +151,8 @@ contextBridge.exposeInMainWorld("okFilow", {
   onPhoneWithdraw: on("okfilow:phoneWithdraw"),
   /** The presenter answered the notice: "yes", "no" (Ignore, or it timed out) or "dropped" (closed unseen). */
   phoneAskDone: (key, outcome) => ipcRenderer.send("okfilow:phoneAskDone", { key: String(key ?? ""), outcome: outcome === "yes" || outcome === "no" ? outcome : "dropped" }),
+  /** The answer to a question an assistant on this PC asked (assistants.js); null: it failed or was stopped. */
+  assistantAnswer: (key, text) => ipcRenderer.send("okfilow:assistantAnswer", String(key ?? ""), typeof text === "string" ? text : null),
   onWhiteboard: on("okfilow:whiteboard"),
   onStrokes: on("okfilow:strokes"),
   onHandsFree: on("okfilow:handsfree"),

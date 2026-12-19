@@ -25,6 +25,7 @@ import { OkFilowSettings } from "@/components/OkFilowSettings";
 import { DictationSettings, dictationBridge } from "@/components/DictationSettings";
 import { useSetupDownloadStatus } from "@/components/SetupDownloadBar";
 import { SetupPicker } from "./SetupPicker";
+import { AssistantSettings } from "./AssistantSettings";
 import { FreeLlmSettings } from "./FreeLlmSettings";
 import { WhiteboardModelSetting } from "@/components/whiteboard/ModelPicker";
 import { AboutPrivacyLink } from "@/components/AboutPrivacyLink";
@@ -954,6 +955,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
 
           <OkFilowSettings lang={lang} />
           <DictationSettings lang={lang} />
+          <AssistantSettings />
 
           <section className="strip">
             <div className="label">{t("settings.privacy")}</div>

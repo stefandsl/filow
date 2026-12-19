@@ -8,7 +8,7 @@ import { cleanDeviceName as coreDevice, cleanPhoneQuestion as coreClean } from "
 import { pairingFingerprint } from "../web/lib/buddy/phoneAsk";
 
 const require = createRequire(import.meta.url);
-const { createPhoneInbox, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF } = require("./okfilow-phone.js");
+const { createPhoneInbox, ASSISTANT_ID, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF } = require("./okfilow-phone.js");
 const dir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const read = (name: string) => fs.readFileSync(path.join(dir, name), "utf8").replace(/\r\n/g, "\n");
 const on = { enabled: true };
@@ -152,7 +152,8 @@ describe("a phone's question in the desktop app", () => {
     expect(done).toContain('if (!ourSender(e) || e.sender !== panel?.webContents || !p || typeof p !== "object") return;');
     expect(done).toContain("if (r.askOff) {");
     expect(done).toContain("deps.phoneAskOff?.(r.askOff);");
-    const askers = block(okf, "  function phoneAskers(ids) {");
+    const askers = block(okf, "  function keepAskers() {");
+    expect(block(okf, "  function phoneAskers(ids) {")).toContain("keepAskers();");
     expect(askers).toContain('if (r.withdrawn) sendPanel("okfilow:phoneWithdraw", r.withdrawn);');
     const main = read("main.js");
     const h = main.slice(main.indexOf('ipcMain.handle("okfilow:settings:askFromPhone"'));
@@ -165,5 +166,36 @@ describe("a phone's question in the desktop app", () => {
     expect(preload).toContain('onPhoneCount: on("okfilow:phoneCount"),');
     expect(preload).toContain('onPhoneWithdraw: on("okfilow:phoneWithdraw"),');
     expect(preload).not.toContain("onPhoneAsk:");
+  });
+});
+
+describe("an assistant's question in the same inbox", () => {
+  const A = ASSISTANT_ID, PHONE = "AbCdEfGh12345678";
+  it("is marked as an assistant's, whatever it says it is, and has one place however many assistants there are", () => {
+    const box = createPhoneInbox();
+    expect(box.add({ enabled: true }, { text: "One?", device: "Claude Code", id: A, peer: "lan" }).answer).toBe("asked");
+    expect(box.add({ enabled: true }, { text: "Two?", device: "Codex", id: A }).answer).toBe("busy");
+    expect(box.add({ enabled: true }, { text: "Mine?", device: "Pixel", id: PHONE, peer: "assistant" }).answer).toBe("asked");
+    expect(box.open()).toMatchObject({ device: "Claude Code", peer: "assistant", fp: "" });
+    box.drop("q1");
+    expect(box.open()).toMatchObject({ device: "Pixel", peer: "remote", fp: "AbCd" });
+  });
+
+  it("can be taken back, waiting or open, without counting as ignored", () => {
+    const box = createPhoneInbox();
+    for (let i = 0; i < 5; i++) {
+      const { key } = box.add({ enabled: true }, { text: "One?", id: A });
+      if (i % 2) box.open();
+      box.drop(key);
+      expect(box.count()).toBe(0);
+      expect(box.done(key, "no")).toEqual({});
+    }
+  });
+
+  it("never comes from a phone, and a phone's list of devices does not push it out", () => {
+    const okf = read("okfilow.js");
+    expect(block(okf, "  function askFromPhone(payload) {")).toContain('if (payload?.id === ASSISTANT_ID) return "bad";');
+    expect(block(okf, "  function keepAskers() {")).toContain("[...phoneIds, ...(assistantMayAsk ? [ASSISTANT_ID] : [])]");
+    expect(okf).toMatch(/ipcMain\.on\("okfilow:assistantAnswer", \(e, key, text\) => \{\n\s+if \(!ourSender\(e\) \|\| e\.sender !== panel\?\.webContents\) return;/);
   });
 });

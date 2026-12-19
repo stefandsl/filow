@@ -66,6 +66,6 @@ describe("whiteboard window in the desktop app", () => {
     const read = (name: string) => fs.readFileSync(path.join(dir, name), "utf8");
     expect(read("preload.js")).toContain('showWhiteboard: () => ipcRenderer.invoke("okfilow:settings:showWhiteboard"),');
     expect(read("main.js")).toContain('ipcMain.handle("okfilow:settings:showWhiteboard", event => { if (!uiSender(event)) throw new Error("Denied"); if (!okFilow) return false; okFilow.showWhiteboard(""); return true; });');
-    expect(main).toMatch(/return \{ start, dispose, togglePanel, showWhiteboard, status,/);
+    expect(main).toMatch(/return \{ .*start, dispose, togglePanel, showWhiteboard, status,/);
   });
 });

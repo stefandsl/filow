@@ -510,7 +510,9 @@ export default function OkFilowPanel() {
   // A paired phone's question waiting for the presenter's yes (lib/buddy/phoneAsk.ts): `yesFor` is the
   // recipient the notice names ("local": it stays on this PC), `who` that recipient in words.
   // `key` names it in the desktop app's inbox; `label` is the device, how it is connected and its short code.
-  const [phoneNotice, setPhoneNotice] = useState<{ key: string; question: string; device: string; label: string; yesFor: string; who: string | null } | null>(null);
+  const [phoneNotice, setPhoneNotice] = useState<{ key: string; question: string; device: string; label: string; yesFor: string; who: string | null; assistant: boolean } | null>(null);
+  /** The assistant's question being answered now: its key in the desktop app's inbox. */
+  const assistantKey = useRef<string | null>(null);
   const phoneNoticeRef = useRef(phoneNotice);
   phoneNoticeRef.current = phoneNotice;
   // How many phone questions wait in the desktop app's inbox: a count on a badge, their text only when the presenter opens it.
@@ -650,7 +652,7 @@ export default function OkFilowPanel() {
    * is the conversation's last answer (Resume after Stop, lib/buddy/turn.ts resumePlan); `said`: the
    * start of it the user already heard, which the voice does not say again.
    */
-  const ask = useCallback(async (question: string, opts: { preview?: SpokenPicture | null; speaking?: SpokenPicture | null; typed?: boolean; retry?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string } } = {}) => {
+  const ask = useCallback(async (question: string, opts: { preview?: SpokenPicture | null; speaking?: SpokenPicture | null; typed?: boolean; retry?: boolean; resume?: { shown: string; said?: string }; phone?: { device: string; yesFor: string; assistant?: boolean; answered?: (text: string) => void } } = {}) => {
     if (lessonTurn.current) return;
     setRecovery(null);
     const b = okFilowBridge();
@@ -820,7 +822,7 @@ export default function OkFilowPanel() {
     setNote(answerWithoutScreen ? coreText("screenRoute.off", langRef.current) : "");
     const seeing = !answerWithoutScreen && plan.capture && seesScreen(statusRef.current?.seeScreen, askRoute(statusRef.current), local);
     setAsksSee(seeing);
-    setHeard(opts.phone ? t("phoneHeard").replace("{device}", opts.phone.device).replace("{q}", question) : question);
+    setHeard(opts.phone ? t(opts.phone.assistant ? "assistantHeard" : "phoneHeard").replace("{device}", opts.phone.device).replace("{q}", question) : question);
     setAnswer(resume?.shown ?? "");
     setError("");
     setMode("thinking", { sees: seeing });
@@ -1051,6 +1053,7 @@ export default function OkFilowPanel() {
         ? [...history.current.slice(0, -1), { role: "assistant" as const, text: body.trim() }]
         : [...history.current, ...(opts.phone ? phoneTurns(question, opts.phone.device, body.trim()) : [{ role: "user" as const, text: question }, { role: "assistant" as const, text: body.trim() }])].slice(-12);
       saveHistory(history.current);
+      opts.phone?.answered?.(text);
       // Learn after the answer, by the same route, only with the yes for it (memoryYes); never waits on it.
       let learning: Promise<unknown> | undefined;
       if (remembers && memoryYes) {
@@ -1732,7 +1735,7 @@ export default function OkFilowPanel() {
       return;
     }
     if (!phoneFree()) { b.phoneAskDone?.(p.key, "dropped"); return; }
-    setPhoneNotice({ key: p.key, question: p.question, device: p.device, label: phoneLabel(p, { lan: t("phonePeerLan"), remote: t("phonePeerRemote") }), yesFor, who });
+    setPhoneNotice({ key: p.key, question: p.question, device: p.device, label: phoneLabel(p, { lan: t("phonePeerLan"), remote: t("phonePeerRemote"), assistant: t("assistantPeer") }), yesFor, who, assistant: p.peer === "assistant" });
   };
   // Unanswered for a minute: counted as ignored (nothing is asked), like the Ignore button.
   useEffect(() => {
@@ -1746,7 +1749,12 @@ export default function OkFilowPanel() {
     if (!n) return;
     setPhoneNotice(null);
     okFilowBridge()?.phoneAskDone?.(n.key, yes ? "yes" : "no");
-    if (yes && modeRef.current === "idle") void ask(n.question, { typed: true, phone: { device: n.device, yesFor: n.yesFor } });
+    const b = okFilowBridge();
+    const done = (text: string | null) => { if (n.assistant && assistantKey.current === n.key) { assistantKey.current = null; b?.assistantAnswer?.(n.key, text); } };
+    if (yes && n.assistant) assistantKey.current = n.key;
+    // The answer goes back once it is whole; an ask that ends without one failed or was stopped.
+    if (yes && modeRef.current === "idle") void ask(n.question, { typed: true, phone: { device: n.device, yesFor: n.yesFor, ...(n.assistant ? { assistant: true, answered: done } : {}) } }).finally(() => done(null));
+    else if (yes) done(null);
   };
   // Another notice opened (a recipient's, a card picture's): the phone's steps aside, so two never stack.
   useEffect(() => {
@@ -1766,7 +1774,12 @@ export default function OkFilowPanel() {
     ];
     return () => offs.forEach((o) => o());
   }, []);
-
+  // The assistant took back the question being answered: its answer stops.
+  useEffect(() => okFilowBridge()?.onPhoneWithdraw?.((key) => {
+    if (typeof key !== "string" || assistantKey.current !== key) return;
+    assistantKey.current = null;
+    stopAnswer();
+  }), [stopAnswer]);
 
   /** Hands-free dictation: one phrase into the focused field, after the phrases before it; the mic stays open. */
   const typePhrase = useCallback((text: string) => {
@@ -1995,9 +2008,9 @@ export default function OkFilowPanel() {
       {phoneNotice && (
         <div className="okf-notice okf-phone-notice" role="alertdialog" aria-labelledby="okf-phone-title" aria-describedby="okf-phone-body" tabIndex={-1} data-testid="phone-notice"
           ref={phoneBox} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); decidePhone(false); } }}>
-          <h2 id="okf-phone-title">{t("phoneTitle").replace("{device}", phoneNotice.label)}</h2>
+          <h2 id="okf-phone-title">{t(phoneNotice.assistant ? "assistantTitle" : "phoneTitle").replace("{device}", phoneNotice.label)}</h2>
           <p className="okf-phone-question">{"«"}{phoneNotice.question}{"»"}</p>
-          <p id="okf-phone-body">{phoneNotice.who ? t("phoneOut").replace("{who}", phoneNotice.who) : t("phoneLocal")}</p>
+          <p id="okf-phone-body">{phoneNotice.who ? t("phoneOut").replace("{who}", phoneNotice.who) : t("phoneLocal")}{phoneNotice.assistant ? ` ${t("assistantBack")}` : ""}</p>
           <div className="okf-notice-actions">
             <button type="button" className="okf-notice-keep" onClick={() => decidePhone(false)}>{t("phoneIgnore")}</button>
             <button type="button" className="okf-notice-send" onClick={() => decidePhone(true)}>{t("phoneAnswer")}</button>

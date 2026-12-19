@@ -28,7 +28,7 @@ function redact(text, { home = "", user = "" } = {}) {
 }
 
 /** The kinds of startup.log line a report may hold: how Filow's own line starts. */
-const KINDS = ["about", "asked the Ollama app", "cloudflared", "CRASH", "daily", "dictation", "firewall rule", "freellm", "ink", "LOAD", "local AI", "main window shown",
+const KINDS = ["about", "asked the Ollama app", "assistant", "cloudflared", "CRASH", "daily", "dictation", "firewall rule", "freellm", "ink", "LOAD", "local AI", "main window shown",
   "migration", "models", "offline", "okfilow", "okfilow agents", "okfilow failed to start", "okfilow overlay", "okfilow panel", "okfilow tray",
   "Ollama", "PowerPoint registration", "public link", "report", "s1", "second launch", "secrets", "self-test", "setup download stopped",
   "splash failed", "splash shown", "started", "startup", "startup failed", "startup watchdog", "stt", "take", "the Ollama app", "truecase", "tts", "tunnel",

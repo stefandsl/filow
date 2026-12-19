@@ -108,6 +108,7 @@ OK Filow's settings. Cloud features use your own account with that company.
 | OK Filow, cloud voice | the text of each answer | ElevenLabs |
 | OK Filow, pictures on answer cards | the name of the card's subject | Wikipedia |
 | OK Filow, coding helper | the task and the last answer | OpenAI (Codex) or Anthropic (Claude Code), through their command-line tools |
+| Assistants on this PC (off by default) | the talking points, only with that switch on; the answer to a question the assistant asked and you said yes to | the assistant you connected, on this PC; it may send them to its own maker (Anthropic for Claude Code, OpenAI for Codex) |
 | Take, cloud speech-to-text | live microphone audio | ElevenLabs or OpenAI |
 | Take, "browser" speech-to-text | live microphone audio | the browser's maker (Google for Chrome and Filow's window, Microsoft for Edge, Apple for Safari); the browser sends it, so Filow can warn you but cannot block it |
 | Take, cloud tracking | the words you spoke, with names, numbers and addresses masked first | OpenRouter then the model's maker, or Cloudflare |
@@ -161,6 +162,20 @@ on the PC to let it see the session. The take page shows a "public link" chip.
 
 To stop sharing, cancel while connecting or turn off the active link in the pairing panel or the Filow menu. Both connections close and the LAN session stays open. A phone on the
 same Wi-Fi can pair using the local code.
+
+## Assistants on this PC
+
+You can let a coding assistant on this PC, such as Claude Code or Codex, work with Filow. It is off until you turn it on under
+**Settings > Advanced settings > Assistants on this PC**. Filow then answers on `127.0.0.1`, port 4750: only programs on this PC can reach it,
+with the key Filow shows you once. Filow keeps a hash of that key, not the key. Web pages are refused.
+
+Two switches decide what an assistant may do. One lets it read your talking points. The other lets it put a question to OK Filow: the
+question waits until you open it, you say yes or no to each one, and only the answer goes back. The assistant never gets your
+screen, your microphone or your conversation, and it cannot answer Filow's own questions for you. It can always see
+whether Filow is Offline and whether you are presenting.
+
+What an assistant receives can go to its maker under your agreement with them. Filow shows "Going outside" each time, and while Filow is
+Offline it gives an assistant nothing but that status. **Make a new key** ends the old one at once, and turning the switch off closes the address.
 
 ## The phone mirror on your own network
 

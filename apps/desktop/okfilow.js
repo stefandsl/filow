@@ -18,7 +18,7 @@ const { createReleaseTail, RELEASE_TAIL_MS } = require("./dictation-release");
 const { createHookRetry, describeHookError, QUICK_MS } = require("./okfilow-hook-retry");
 const { loadUiohook } = require("./uiohook");
 const { createAgents, agentTask, safeToOpen, pickCli, resolveCli } = require("./okfilow-agents");
-const { createOutboundState, sanitizeConsent, applyConsentChanges, agentRecipient, agentGranted, computerUseRecipient, computerUseGranted } = require("./okfilow-outbound");
+const { createOutboundState, sanitizeConsent, applyConsentChanges, cleanNames, agentRecipient, agentGranted, computerUseRecipient, computerUseGranted } = require("./okfilow-outbound");
 const { readSelection } = require("./okfilow-selection");
 const { createBubble, createMarks, bubbleText, escapePlan, overlayLive, keepsOverlays, pointsShowMs, answering, overlayMouse, seeChoice, wordsOnlyList, pillState, mayCapture, screenSources, pillAction, pauseKeyAction, EYE_KEYS, PAUSE_KEYS, INK_KEYS, keyChoice, bindKey } = require("./okfilow-stop");
 const { createHitTarget, insideAny, cleanHitReport, localPoint } = require("./okfilow-hit");
@@ -34,7 +34,7 @@ const { createElementReader, scanForShot, windowHandle } = require("./okfilow-ui
 const { holdReason, maskPicture, maskForSave } = require("./okfilow-mask");
 const { stillKey, isBlack } = require("./okfilow-still");
 const { trustedUiSender } = require("./ui-preferences");
-const { createPhoneInbox } = require("./okfilow-phone");
+const { createPhoneInbox, ASSISTANT_ID } = require("./okfilow-phone");
 // Measured runs (qa-headless.js): nothing of OK Filow appears on screen with FILOW_QA_HEADLESS=1.
 const { showWindow, trayFor } = require("./qa-headless");
 const { timingsLine } = require("./okfilow-timings");
@@ -512,9 +512,11 @@ function createOkFilow(deps) {
   // ---- going outside (okfilow-outbound.js, docs/okfilow/OUTBOUND.md) ----
   // While anything carrying the user's content is in flight, the overlays and the panel say so and
   // name who receives it. The overlays cannot fade while it is on.
+  // An assistant chooses its own name: the screen shows it, the log does not keep it.
+  const assistantNames = new Set();
   const outbound = createOutboundState({
     onChange: (snap) => {
-      logLine(`okfilow: going outside ${snap.active ? `on (${snap.kinds.join("+")} to ${snap.names.join(", ")})` : "off"}`);
+      logLine(`okfilow: going outside ${snap.active ? `on (${snap.kinds.join("+")} to ${snap.names.map((n) => (assistantNames.has(n) ? "an assistant" : n)).join(", ")})` : "off"}`);
       sendOverlays("okfilow:outbound", snap);
       sendPanel("okfilow:outbound", snap);
       if (snap.active) {
@@ -1471,15 +1473,59 @@ function createOkFilow(deps) {
     }
   }
   function askFromPhone(payload) {
+    if (payload?.id === ASSISTANT_ID) return "bad"; // no phone asks as an assistant
     const r = phoneInbox.add({ enabled: cfg().enabled }, payload);
     if (r.answer !== "asked") return r.answer;
     publishPhoneCount();
     logLine("okfilow: a question from a paired phone is waiting in the inbox (not shown until the presenter opens it)");
     return "asked";
   }
+  /** Keys of questions another assistant on this PC asked (assistants.js): what becomes of them goes back to it. */
+  const assistantKeys = new Set();
+  const assistantUpdate = (key, state, text) => {
+    if (!assistantKeys.has(key)) return;
+    if (state !== "answering") assistantKeys.delete(key);
+    deps.assistantUpdate?.(key, state, text);
+  };
+  /** An assistant's question waits in the same inbox, behind the same yes. { answer, key }. */
+  function askFromAssistant({ text, device }) {
+    if (!assistantMayAsk) return { answer: "off" };
+    const r = phoneInbox.add({ enabled: cfg().enabled }, { text, device, id: ASSISTANT_ID });
+    if (r.answer !== "asked") return r;
+    assistantKeys.add(r.key);
+    publishPhoneCount();
+    logLine("okfilow: a question from an assistant is waiting in the inbox (not shown until the presenter opens it)");
+    return r;
+  }
+  /** Something went to an assistant on this PC: the signal, under the name it gave itself. */
+  function assistantSignal(kind, name) {
+    const id = `assistant:${randomUUID()}`;
+    for (const n of cleanNames([name])) assistantNames.add(n);
+    for (const old of assistantNames) { if (assistantNames.size <= 64) break; assistantNames.delete(old); }
+    if (outbound.begin(id, kind, [name]) === false) outbound.begin(id, kind, ["Assistant"]);
+    outbound.end(id);
+  }
+  /** The assistant took its question back: out of the inbox, off the screen, or its answer stopped. */
+  function withdrawAssistant(key) {
+    if (!assistantKeys.delete(key)) return;
+    phoneInbox.drop(key);
+    sendPanel("okfilow:phoneWithdraw", key);
+    publishPhoneCount();
+  }
   /** The devices that may ask now (the main window's devices list): the others' questions leave, and an open one is withdrawn. */
+  let phoneIds = [], assistantMayAsk = false;
   function phoneAskers(ids) {
-    const r = phoneInbox.keep(new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === "string") : []));
+    phoneIds = Array.isArray(ids) ? ids.filter((x) => typeof x === "string" && x !== ASSISTANT_ID) : [];
+    keepAskers();
+  }
+  /** The user lets assistants on this PC ask, or no longer does (assistants.js). */
+  function letAssistantAsk(on) {
+    if (assistantMayAsk === on) return;
+    assistantMayAsk = on;
+    keepAskers();
+  }
+  function keepAskers() {
+    const r = phoneInbox.keep(new Set([...phoneIds, ...(assistantMayAsk ? [ASSISTANT_ID] : [])]));
     if (r.withdrawn) sendPanel("okfilow:phoneWithdraw", r.withdrawn);
     publishPhoneCount();
   }
@@ -1496,11 +1542,20 @@ function createOkFilow(deps) {
   ipcMain.on("okfilow:phoneAskDone", (e, p) => {
     if (!ourSender(e) || e.sender !== panel?.webContents || !p || typeof p !== "object") return;
     const r = phoneInbox.done(String(p.key ?? ""), p.outcome);
-    if (r.askOff) {
+    assistantUpdate(String(p.key ?? ""), p.outcome === "yes" ? "answering" : p.outcome === "no" ? "declined" : "dropped");
+    if (r.askOff === ASSISTANT_ID) {
+      logLine("okfilow: an assistant's questions were ignored three times in a row; its right to ask is switched off");
+      deps.assistantAskOff?.();
+    } else if (r.askOff) {
       logLine("okfilow: a paired phone's questions were ignored three times in a row; its right to ask is switched off");
       deps.phoneAskOff?.(r.askOff);
     }
     publishPhoneCount();
+  });
+  // The answer to an assistant's question the presenter said yes to; null: it failed or was stopped.
+  ipcMain.on("okfilow:assistantAnswer", (e, key, text) => {
+    if (!ourSender(e) || e.sender !== panel?.webContents) return;
+    assistantUpdate(String(key ?? ""), typeof text === "string" ? "answered" : "failed", typeof text === "string" ? text : "");
   });
   /** Shows the panel next to the mouse (or next to `at`) and gives it the keyboard. */
   function showPanelAtCursor(at) {
@@ -2422,7 +2477,7 @@ function createOkFilow(deps) {
     sendOverlays("okfilow:config", status());
     if (boardWin && !boardWin.isDestroyed()) boardWin.webContents.send("okfilow:config", status());
   };
-  return { start, dispose, togglePanel, showWhiteboard, status, updateInkProtection: ink.protection, applyConfig, releaseStt, voiceModel, sttLoaded, practice, clearPractice, askPractice, openAsk, openLessonAsk, bindLessonSpeaker, lessonWakeAvailable: () => wake.lessonAvailable(), clearLessonDraft, askFromPhone, phoneAskers, publishPhoneCount, micReport: () => micOpens.report(), wakeAction, wakeReconcile: () => wake.reconcile(), offlineChanged, outboundSignal };
+  return { assistantSignal, askFromAssistant, withdrawAssistant, letAssistantAsk, start, dispose, togglePanel, showWhiteboard, status, updateInkProtection: ink.protection, applyConfig, releaseStt, voiceModel, sttLoaded, practice, clearPractice, askPractice, openAsk, openLessonAsk, bindLessonSpeaker, lessonWakeAvailable: () => wake.lessonAvailable(), clearLessonDraft, askFromPhone, phoneAskers, publishPhoneCount, micReport: () => micOpens.report(), wakeAction, wakeReconcile: () => wake.reconcile(), offlineChanged, outboundSignal };
 }
 
 /**

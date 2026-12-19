@@ -41,7 +41,8 @@ describe("M4: a phone's question waits as a count; the presenter opens it", () =
     expect(phonePrompt({ key: "q1", text: "Why?" })).toEqual({ key: "q1", question: "Why?", device: "phone", peer: "remote", fp: "" });
     expect(phonePrompt({ key: "q1", text: "Why?", fp: "<b>x</b>", peer: "LAN" })).toMatchObject({ fp: "", peer: "remote" });
     for (const no of [null, "Why?", { text: "Why?" }, { key: "", text: "Why?" }, { key: 7, text: "Why?" }, { key: "q1", text: "" }, { key: "q1", text: 42 }]) expect(phonePrompt(no)).toBeNull();
-    const text = { lan: "on this Wi-Fi", remote: "over the internet link" };
+    const text = { lan: "on this Wi-Fi", remote: "over the internet link", assistant: "an assistant on this PC" };
+    expect(phoneLabel(phonePrompt({ key: "q2", text: "Why?", device: "Claude Code", peer: "assistant", fp: "" })!, text)).toBe("Claude Code (an assistant on this PC)");
     expect(phoneLabel(p!, text)).toBe("Pixel 8 (on this Wi-Fi, AbCd)");
     expect(phoneLabel({ device: "iPad", peer: "remote", fp: "" }, text)).toBe("iPad (over the internet link)");
     // the same short code as in the devices list
@@ -65,7 +66,7 @@ describe("M4: a phone's question waits as a count; the presenter opens it", () =
     expect(page).toContain('const timer = setTimeout(() => { okFilowBridge()?.phoneAskDone?.(phoneNotice.key, "no"); setPhoneNotice(null); }, PHONE_NOTICE_MS);');
     expect(page).toContain('if (!opts.phone && phoneNoticeRef.current) { b.phoneAskDone?.(phoneNoticeRef.current.key, "dropped"); setPhoneNotice(null); }');
     // the notice is titled with the label (name, connection, short code), not the bare name
-    expect(page).toContain('{t("phoneTitle").replace("{device}", phoneNotice.label)}');
+    expect(page).toContain('{t(phoneNotice.assistant ? "assistantTitle" : "phoneTitle").replace("{device}", phoneNotice.label)}');
   });
 });
 

@@ -17,6 +17,8 @@ const PHONE_INBOX_MAX = 5;
 const PHONE_INBOX_TTL_MS = 10 * 60 * 1000;
 /** After the first ignore a device waits this long before its next question; doubled per ignore. */
 const PHONE_COOLDOWN_MS = 30_000;
+/** The id of every assistant on this PC together (assistants.js): they share one key, so they share one place in the inbox. */
+const ASSISTANT_ID = "assistant-on-this-pc";
 /** Ignored this many times in a row: the device may no longer ask. */
 const IGNORES_BEFORE_OFF = 3;
 
@@ -77,7 +79,7 @@ function createPhoneInbox({ now = Date.now, max = PHONE_INBOX_MAX, ttlMs = PHONE
       if (now() < d.until) return { answer: "busy" };
       if (waiting.some((e) => e.id === id) || opened?.id === id) return { answer: "busy" };
       if (waiting.length >= max) return { answer: "busy" };
-      const entry = { key: `q${++seq}`, id, question, device: cleanDeviceName(p.device) || "phone", peer: p.peer === "lan" ? "lan" : "remote", at: now() };
+      const entry = { key: `q${++seq}`, id, question, device: cleanDeviceName(p.device) || "phone", peer: id === ASSISTANT_ID ? "assistant" : p.peer === "lan" ? "lan" : "remote", at: now() };
       waiting.push(entry);
       return { answer: "asked", key: entry.key };
     },
@@ -91,7 +93,7 @@ function createPhoneInbox({ now = Date.now, max = PHONE_INBOX_MAX, ttlMs = PHONE
       opened = waiting.shift();
       const { key, question, device, peer, id } = opened;
       // The short code the devices list shows next to the same device.
-      return { key, text: question, device, peer, fp: id.slice(0, 4) };
+      return { key, text: question, device, peer, fp: peer === "assistant" ? "" : id.slice(0, 4) };
     },
     done(key, outcome) {
       if (!opened || opened.key !== key) return {};
@@ -108,6 +110,11 @@ function createPhoneInbox({ now = Date.now, max = PHONE_INBOX_MAX, ttlMs = PHONE
       d.until = now() + cooldownMs * 2 ** (d.ignores - 1);
       return d.ignores >= ignoresBeforeOff ? { askOff: id } : {};
     },
+    /** The one who asked takes a question back: not an ignore. */
+    drop(key) {
+      waiting = waiting.filter((e) => e.key !== key);
+      if (opened?.key === key) opened = null;
+    },
     keep(ids) {
       const allowed = ids instanceof Set ? ids : new Set(Array.isArray(ids) ? ids : []);
       waiting = waiting.filter((e) => allowed.has(e.id));
@@ -123,4 +130,4 @@ function createPhoneInbox({ now = Date.now, max = PHONE_INBOX_MAX, ttlMs = PHONE
   };
 }
 
-module.exports = { createPhoneInbox, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_INBOX_TTL_MS, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF };
+module.exports = { createPhoneInbox, ASSISTANT_ID, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_INBOX_TTL_MS, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF };

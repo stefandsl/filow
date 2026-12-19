@@ -412,6 +412,14 @@ function initializeUiPreferences() {
   // FreeLLMAPI's section in Filow Settings (freellm.js). The key travels one way only: page to main.
   ipcMain.handle("freellm:status", event => { if (!uiSender(event)) throw new Error("Denied"); return freeLlm().status(); });
   ipcMain.handle("freellm:configure", (event, patch) => { if (!uiSender(event)) throw new Error("Denied"); return freeLlm().configure(patch); });
+  // Assistants on this PC (assistants.js). The key goes to the page once, when it is made.
+  ipcMain.handle("assistants:status", event => { if (!uiSender(event)) throw new Error("Denied"); return assistants().status(); });
+  ipcMain.handle("assistants:configure", (event, patch) => { if (!uiSender(event)) throw new Error("Denied"); return assistants().configure(patch); });
+  // Pages have no clipboard permission (page-permissions.js), so the Copy buttons ask here.
+  ipcMain.handle("assistants:copy", (event, text) => {
+    if (!uiSender(event) || typeof text !== "string" || text.length > 1000) throw new Error("Denied");
+    clipboard.writeText(text);
+  });
   // Dictation's section in Filow Settings (dictation.js). Status needs OK Filow's talk keys for the conflict check.
   ipcMain.handle("dictation:settings:status", event => { if (!uiSender(event)) throw new Error("Denied"); return dictationStatus(); });
 // The user asked for S1-mini by Superwhisper in Settings: one download from huggingface.co, hash checked.
@@ -800,6 +808,22 @@ function loadSecrets() {
 
 // FreeLLMAPI (freellm.js): its settings section reads and changes the address, the model and the
 // unified key. The key goes to the same encrypted store as the keys typed in .env; a page never gets it back.
+/** Other assistants on this PC (Claude Code, Codex, Cursor) over MCP: off until the user switches it on. */
+const ASSISTANTS_PORT = Number(process.env.FILOW_MCP_PORT || 4750);
+let assistantServer;
+const assistants = () => (assistantServer ||= require("./assistants.js").createAssistants({
+  getSettings: () => settings,
+  saveSettings,
+  port: ASSISTANTS_PORT,
+  version: app.getVersion(),
+  logLine,
+  facts: () => ({ offline, presenting: takeLive || slideShow.running, okFilow: Boolean(okFilow?.status()?.enabled) }),
+  readPoints: () => fs.promises.readFile(scriptFile, "utf8").catch((err) => { if (err.code === "ENOENT") return ""; throw err; }),
+  ask: (question) => okFilow?.askFromAssistant(question) ?? { answer: "off" },
+  withdraw: (key) => okFilow?.withdrawAssistant(key),
+  mayAsk: (on) => okFilow?.letAssistantAsk(on),
+  signal: (kind, name) => okFilow?.assistantSignal(kind, name),
+}));
 let freeLlmSettings;
 const freeLlm = () => (freeLlmSettings ||= require("./freellm.js").createFreeLlm({
   getSettings: () => settings,
@@ -1858,6 +1882,8 @@ function startOkFilow() {
     // macOS: the plain-words prompt that opens the right System Settings pane (mac-permissions.js).
     askKeyboardPermission: require("./mac-permissions").createKeyboardPermissionPrompt({ dialog, systemPreferences, openSystemSettings, menuText: (k) => mt(k), logLine }),
       isOffline: () => offline,
+      assistantUpdate: (key, state, text) => assistants().update(key, state, text),
+      assistantAskOff: () => { void assistants().askOff(); },
       // A link from the OK Filow panel to one of Filow's own settings pages opens in the main window, where
       // the settings can be changed (the system browser has no desktop bridge). Never during a take.
       openAppPage: (url) => {
@@ -2579,7 +2605,7 @@ async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
   // On macOS the app goes on without its window; whatever fails here, the rest, the server and the public link still follow.
   for (const follow of [
     () => { if (win && !win.isDestroyed?.()) win.webContents.send("offline", offline); }, // the prompter page ends a take whose microphone goes to the cloud
-    () => okFilow?.offlineChanged(),
+    () => { okFilow?.offlineChanged(); assistantServer?.offlineChanged(); },
     () => { if (value) stopDownloads(); },
   ]) try { follow(); } catch (err) { logLine(`offline: a part did not follow: ${err && err.message}`); }
   if (!value) return;
@@ -2947,6 +2973,7 @@ async function main() {
     return { open: pointsWindow.isOpen() };
   });
   startOkFilow();
+  void assistants().apply(); // listens only when the user switched it on in Settings
   const { createAccount, buildAccountOrigin, signalledFetch } = require("./account");
   // Set at build time (-c.extraMetadata.accountOrigin); FILOW_ACCOUNT_ORIGIN only in a development run.
   const accountOriginNow = buildAccountOrigin({ packaged: app.isPackaged, pkgOrigin: require("./package.json").accountOrigin, envOrigin: process.env.FILOW_ACCOUNT_ORIGIN });
@@ -3185,6 +3212,7 @@ app.on("before-quit", (event) => {
   if (updaterGuard && updaterGuard.handleBeforeQuit(event)) return;
   quitting = true;
   web?.stop();
+  void assistantServer?.stop();
   uiPreferences?.dispose();
   okFilow?.dispose();
 });

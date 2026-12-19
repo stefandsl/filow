@@ -91,6 +91,7 @@
       "secrets.js",
       "env-defaults.js",
       "freellm.js",
+      "assistants.js",
       "qa.js",
       "qa-headless.js",
       "integrity.js",
