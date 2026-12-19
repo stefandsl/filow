@@ -171,7 +171,7 @@ export const it: Record<OkfKey, string> = {
   offer_disk: "Su questo PC c'è troppo poco spazio libero perché OK Filow risponda qui.",
   offer_download: "Il modello AI che risponde su questo PC non è ancora scaricato.",
   offer_freellm: "FreeLLMAPI non è ancora configurato, quindi non può rispondere.",
-  offer_cloud: "Per le risposte dal cloud serve una chiave OpenRouter, e non c'è ancora.",
+  offer_cloud: "Per le risposte dal cloud serve una chiave OpenRouter. Dopo averla aggiunta, riavvia Filow.",
   offerUse: "Usa {choice}",
   voiceWhy_cloudFailed:"La voce online non ha potuto parlare (controlla la sua chiave nelle Impostazioni), quindi legge una voce di questo PC.",
   voiceNoSystem: "Su questo PC manca la voce per la lingua richiesta ({language}). Scegli la voce naturale o aggiungi una voce nelle impostazioni di sistema.",

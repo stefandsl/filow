@@ -177,7 +177,7 @@ const en = {
   offer_disk: "This PC has too little free disk space for OK Filow to answer here.",
   offer_download: "The AI model that answers on this PC is not downloaded yet.",
   offer_freellm: "FreeLLMAPI is not set up yet, so it cannot answer.",
-  offer_cloud: "Cloud answers need an OpenRouter key, and there is none yet.",
+  offer_cloud: "Cloud answers need an OpenRouter key. After you add it, restart Filow.",
   offerUse: "Use {choice}",
   voiceWhy_cloudFailed:"The online voice could not speak (check its key in Settings), so a voice of this PC is reading instead.",
   voiceNoSystem: "This PC has no matching voice ({language}). Choose the natural voice or add one in system settings.",

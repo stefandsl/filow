@@ -17,7 +17,7 @@ import { joinTranscript, okFilowBridge, type OkFilowBridge, type OkFilowCapture,
 import { drawingSvg, type BuddyModel } from "@/lib/buddy/visuals";
 import { createSpeaker } from "@/lib/buddy/voice";
 import { cloudVoiceAudio } from "@/lib/buddy/cloudVoice";
-import { modelOffer, type Ready } from "@/lib/buddy/modelOffer";
+import { modelOffer, readAgain, type Ready } from "@/lib/buddy/modelOffer";
 import { createProblemReporter, plainError, practiceFailure, problemText, type ProviderProblem } from "@/lib/buddy/providerError";
 import { t as coreText } from "@filow/core";
 import { answerTarget, asksWhere, pointFromAnswer } from "@/lib/buddy/ground";
@@ -289,28 +289,35 @@ export default function OkFilowPanel() {
   // Unknown at the first read (Ollama still starting): asked again once the app has started.
   useEffect(() => { if (appStarted && localScreen === null) void readLocalScreen(); }, [appStarted, localScreen, readLocalScreen]);
 
-  // Can the chosen model answer at all? Read before the first question, and again when the choice changes or the
-  // user comes back (a key was added); while the offer is on screen also every 15 s (a download may have ended).
+  // Can the chosen model answer at all? Read before the first question, and when the user comes back to the
+  // panel (which closes when they click elsewhere) if the answer can have changed: a download ended, say.
   const [ready, setReady] = useState<Ready | null>(null);
   const offer = status?.enabled ? modelOffer(askRoute(status), ready, status.offline) : null;
-  const offered = offer !== null;
+  const offeredRef = useRef(false);
+  offeredRef.current = offer !== null;
+  const lastReady = useRef<{ setup: string; ready: Ready | null } | null>(null);
   useEffect(() => {
     if (!appStarted || !status?.enabled) return;
-    let gone = false;
+    let gone = false, busy = false;
     const read = async () => {
+      const setup = getSetupPreference();
+      if (busy || !readAgain(lastReady.current, { setup, offered: offeredRef.current, takeRunning: statusRef.current?.takeRunning })) return;
+      busy = true;
       let got: Ready | null = null;
       try {
-        const res = await fetch(`/api/buddy/ready?setup=${encodeURIComponent(getSetupPreference())}`, { headers: await engineHeadersRef.current() });
+        const res = await fetch(`/api/buddy/ready?setup=${encodeURIComponent(setup)}`, { headers: await engineHeadersRef.current() });
         if (res.ok) got = (await res.json()) as Ready;
       } catch { /* not known: nothing is said */ }
-      if (!gone) setReady(got);
+      busy = false;
+      if (gone) return;
+      lastReady.current = { setup, ready: got };
+      setReady(got);
     };
     void read();
     const again = () => void read();
     window.addEventListener("focus", again);
-    const timer = offered ? setInterval(again, 15_000) : undefined;
-    return () => { gone = true; window.removeEventListener("focus", again); clearInterval(timer); };
-  }, [appStarted, status?.enabled, status?.provider, status?.offline, offered]);
+    return () => { gone = true; window.removeEventListener("focus", again); };
+  }, [appStarted, status?.enabled]);
 
   useEffect(() => {
     if (!appStarted || !bridge || !status?.enabled || mode !== "idle" || localScreen === null || sttReady === null) return;
@@ -2041,7 +2048,7 @@ export default function OkFilowPanel() {
             ? <button type="button" data-testid="okf-offer-use" onClick={async () => {
               await configure({ provider: offer.use! });
               setError(""); typeBox.current?.focus();
-            }}>{t("offerUse").replace("{choice}", t(offer.use === "local" ? "brainLocal" : offer.use === "freellm" ? "brainFree" : "brainCloud"))}</button>
+            }}>{t("offerUse").replace("{choice}", offer.use === "local" ? localAnswersLabel(recipients?.server, t("brainLocal"), t("brainServer")) : t(offer.use === "freellm" ? "brainFree" : "brainCloud"))}</button>
             : offer.why === "cloud" && bridge.openKeys
               ? <button type="button" onClick={() => void bridge.openKeys?.()}>{t("providerFix")}</button>
               : <a href="/settings/local" target="_blank" rel="noreferrer">{t("openSettings")}</a>}

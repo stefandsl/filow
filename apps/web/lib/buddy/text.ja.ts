@@ -171,7 +171,7 @@ export const ja: Record<OkfKey, string> = {
   offer_disk: "このPCは空きディスク容量が足りないため、OK Filowはここで回答できません。",
   offer_download: "このPCで回答するAIモデルは、まだダウンロードされていません。",
   offer_freellm: "FreeLLMAPIはまだ設定されていないため、回答できません。",
-  offer_cloud: "クラウドの回答にはOpenRouterのキーが必要ですが、まだありません。",
+  offer_cloud: "クラウドの回答にはOpenRouterのキーが必要です。追加したら、Filowを再起動してください。",
   offerUse: "{choice}を使う",
   voiceWhy_cloudFailed:"オンラインの音声が話せなかったため（設定でキーを確認してください）、このPCの音声が読み上げています。",
   voiceNoSystem: "このPCには該当する言語（{language}）の音声がありません。自然な音声を選ぶか、システム設定で音声を追加してください。",

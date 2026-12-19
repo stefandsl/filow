@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isInstalled, modelOffer, type Ready } from "./modelOffer";
+import { isInstalled, modelOffer, readAgain, type Ready } from "./modelOffer";
 
 const all: Ready = { local: true, freellm: true, cloud: true };
 
@@ -24,6 +24,17 @@ describe("the offer before the first question", () => {
 
   it("offers nothing online while Offline is on", () => {
     expect(modelOffer("local", { ...all, local: "disk" }, true)).toEqual({ why: "disk", use: null });
+  });
+
+  it("reads again only when the answer can have changed, and never during a take", () => {
+    const now = { setup: "auto", offered: false };
+    expect(readAgain(null, now)).toBe(true);
+    expect(readAgain({ setup: "auto", ready: all }, now)).toBe(false);
+    expect(readAgain({ setup: "auto", ready: all }, { ...now, offered: true })).toBe(true);
+    expect(readAgain({ setup: "auto", ready: all }, { ...now, setup: "light" })).toBe(true);
+    expect(readAgain({ setup: "auto", ready: null }, now)).toBe(true);
+    expect(readAgain({ setup: "auto", ready: { ...all, local: null } }, now)).toBe(true);
+    expect(readAgain(null, { ...now, offered: true, takeRunning: true })).toBe(false);
   });
 
   it("finds a model by its tag; no tag means latest", () => {

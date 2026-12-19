@@ -171,7 +171,7 @@ export const ro: Record<OkfKey, string> = {
   offer_disk: "Acest PC are prea puțin spațiu liber pe disc pentru ca OK Filow să răspundă aici.",
   offer_download: "Modelul AI care răspunde pe acest PC nu este descărcat încă.",
   offer_freellm: "FreeLLMAPI nu este configurat încă, așa că nu poate răspunde.",
-  offer_cloud: "Răspunsurile din cloud au nevoie de o cheie OpenRouter, care lipsește încă.",
+  offer_cloud: "Răspunsurile din cloud au nevoie de o cheie OpenRouter. După ce o adaugi, repornește Filow.",
   offerUse: "Folosește {choice}",
   voiceWhy_cloudFailed:"Vocea online nu a putut vorbi (verifică-i cheia în Setări), așa că citește o voce a acestui PC.",
   voiceNoSystem: "Acest PC nu are o voce pentru limba cerută ({language}). Alege vocea naturală sau adaugă o voce în setările sistemului.",
