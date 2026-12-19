@@ -19,6 +19,18 @@ describe("hands-free end of speech", () => {
     expect(end).toBeGreaterThanOrEqual(2900);
     expect(end).toBeLessThanOrEqual(3200);
   });
+  it("also when that question had no quiet moment in it", () => {
+    const end = endOf([...take([0.42, 0.3, 0.5, 0.28, 0.44, 0.36], 1500), ...take(QUIET, 5000)]);
+    expect(end).toBeGreaterThanOrEqual(2400);
+    expect(end).toBeLessThanOrEqual(2700);
+  });
+  it("does not take the end of the wake words for the question", () => {
+    const vad = createVad();
+    const wake = [...take([0.4, 0.3, 0.5, 0.2, 0.35], 500), ...take(QUIET, 2000)];
+    expect(endOf(wake, vad)).toBe(-1);
+    expect(vad.heardSpeech).toBe(false);
+    expect(endOf([...wake, ...take(SPEECH, 1500), ...take(QUIET, 3000)])).toBeGreaterThanOrEqual(4900);
+  });
   it("does so over a fan that was already on", () => {
     const end = endOf([...take(SPEECH, 2000), ...take(FAN, 5000)]);
     expect(end).toBeGreaterThanOrEqual(2900);

@@ -24,6 +24,8 @@ const KEEP = 1.9;
 const STEADY = 2;
 /** The same for a whole stretch that is judged afterwards; smaller, for the soft speaker (measured on replayed speech). */
 const VARIES = 1.5;
+/** A sound from before the first quiet moment must last this long to be a question: the wake words may still ring. */
+const TAIL_MS = 700;
 
 /**
  * End-of-utterance detection for hands-free mode: speech is a level above `threshold` and above the
@@ -52,8 +54,9 @@ export function createVad(o: { threshold?: number; silenceMs?: number; minSpeech
     const open = readings.findIndex((r) => r.level >= Math.max(threshold, room * OPEN));
     const voiced = open < 0 ? [] : readings.slice(open).filter((r) => r.level >= Math.max(threshold, room * KEEP));
     const levels = voiced.map((r) => r.level);
-    // A fan that was switched off was not speech.
-    if (!voiced.length || (speechStart < 0 && Math.max(...levels) < Math.min(...levels) * VARIES)) return;
+    if (!voiced.length) return;
+    // Not speech: the tail of the wake words, or a fan that was switched off.
+    if (speechStart < 0 && (voiced[voiced.length - 1].now - voiced[0].now < TAIL_MS || Math.max(...levels) < Math.min(...levels) * VARIES)) return;
     if (speechStart < 0) speechStart = voiced[0].now;
     lastVoice = Math.max(lastVoice, voiced[voiced.length - 1].now);
     peak = Math.max(peak, ...levels);
