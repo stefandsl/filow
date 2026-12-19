@@ -18,7 +18,7 @@ const { createReleaseTail, RELEASE_TAIL_MS } = require("./dictation-release");
 const { createHookRetry, describeHookError, QUICK_MS } = require("./okfilow-hook-retry");
 const { loadUiohook } = require("./uiohook");
 const { createAgents, agentTask, safeToOpen, pickCli, resolveCli } = require("./okfilow-agents");
-const { createOutboundState, sanitizeConsent, applyConsentChanges, cleanNames, agentRecipient, agentGranted, computerUseRecipient, computerUseGranted } = require("./okfilow-outbound");
+const { createOutboundState, sanitizeConsent, applyConsentChanges, agentRecipient, agentGranted, computerUseRecipient, computerUseGranted } = require("./okfilow-outbound");
 const { readSelection } = require("./okfilow-selection");
 const { createBubble, createMarks, bubbleText, escapePlan, overlayLive, keepsOverlays, pointsShowMs, answering, overlayMouse, seeChoice, wordsOnlyList, pillState, mayCapture, screenSources, pillAction, pauseKeyAction, EYE_KEYS, PAUSE_KEYS, INK_KEYS, keyChoice, bindKey } = require("./okfilow-stop");
 const { createHitTarget, insideAny, cleanHitReport, localPoint } = require("./okfilow-hit");
@@ -34,7 +34,7 @@ const { createElementReader, scanForShot, windowHandle } = require("./okfilow-ui
 const { holdReason, maskPicture, maskForSave } = require("./okfilow-mask");
 const { stillKey, isBlack } = require("./okfilow-still");
 const { trustedUiSender } = require("./ui-preferences");
-const { createPhoneInbox, ASSISTANT_ID } = require("./okfilow-phone");
+const { createPhoneInbox, createAssistantRelay, ASSISTANT_ID } = require("./okfilow-phone");
 // Measured runs (qa-headless.js): nothing of OK Filow appears on screen with FILOW_QA_HEADLESS=1.
 const { showWindow, trayFor } = require("./qa-headless");
 const { timingsLine } = require("./okfilow-timings");
@@ -512,11 +512,9 @@ function createOkFilow(deps) {
   // ---- going outside (okfilow-outbound.js, docs/okfilow/OUTBOUND.md) ----
   // While anything carrying the user's content is in flight, the overlays and the panel say so and
   // name who receives it. The overlays cannot fade while it is on.
-  // An assistant chooses its own name: the screen shows it, the log does not keep it.
-  const assistantNames = new Set();
   const outbound = createOutboundState({
     onChange: (snap) => {
-      logLine(`okfilow: going outside ${snap.active ? `on (${snap.kinds.join("+")} to ${snap.names.map((n) => (assistantNames.has(n) ? "an assistant" : n)).join(", ")})` : "off"}`);
+      logLine(`okfilow: going outside ${snap.active ? `on (${snap.kinds.join("+")} to ${outbound.logNames().join(", ")})` : "off"}`);
       sendOverlays("okfilow:outbound", snap);
       sendPanel("okfilow:outbound", snap);
       if (snap.active) {
@@ -1060,10 +1058,10 @@ function createOkFilow(deps) {
     for (const event of ["show", "hide", "closed", "move", "resize"]) panel.on(event, ink.refreshPlacement);
     panel.on("blur", () => panel && !panel.isDestroyed() && !noticeOpen && panel.hide());
     panel.on("hide", () => { panelQuestion = false; clearLessonDraft(); });
-    panel.on("closed", () => { lessonDraft.clear(); panelReady = false; panelQuestion = false; panel = null; noticeOpen = false; outbound.clear("web:"); });
+    panel.on("closed", () => { lessonDraft.clear(); panelReady = false; panelQuestion = false; panel = null; noticeOpen = false; outbound.clear("web:"); panelGone(); });
     // A panel that crashed or reloaded can no longer end its sends: they are over.
-    panel.webContents.on("render-process-gone", () => { lessonDraft.clear(); panelReady = false; panelQuestion = false; noticeOpen = false; outbound.clear("web:"); });
-    panel.webContents.on("did-start-loading", () => { panelQuestion = false; noticeOpen = false; outbound.clear("web:"); });
+    panel.webContents.on("render-process-gone", () => { lessonDraft.clear(); panelReady = false; panelQuestion = false; noticeOpen = false; outbound.clear("web:"); panelGone(); });
+    panel.webContents.on("did-start-loading", () => { panelQuestion = false; noticeOpen = false; outbound.clear("web:"); panelGone(); });
     panel.webContents.on("console-message", (e) => { if (e.level === "warning" || e.level === "error") logLine(`okfilow panel ${e.level}: ${String(e.message).slice(0, 300)}`); });
     lockDown(panel);
     panel.loadURL(`${appUrl}/okfilow/panel`);
@@ -1480,19 +1478,19 @@ function createOkFilow(deps) {
     logLine("okfilow: a question from a paired phone is waiting in the inbox (not shown until the presenter opens it)");
     return "asked";
   }
-  /** Keys of questions another assistant on this PC asked (assistants.js): what becomes of them goes back to it. */
-  const assistantKeys = new Set();
-  const assistantUpdate = (key, state, text) => {
-    if (!assistantKeys.has(key)) return;
-    if (state !== "answering") assistantKeys.delete(key);
-    deps.assistantUpdate?.(key, state, text);
-  };
+  /** Questions another assistant on this PC asked (assistants.js): what becomes of them goes back to it. */
+  const relay = createAssistantRelay({ tell: (key, state, text) => deps.assistantUpdate?.(key, state, text) });
+  /** The panel closed, crashed or loaded again: the question it showed or answered is over. */
+  function panelGone() {
+    phoneInbox.lost();
+    relay.panelGone();
+  }
   /** An assistant's question waits in the same inbox, behind the same yes. { answer, key }. */
   function askFromAssistant({ text, device }) {
     if (!assistantMayAsk) return { answer: "off" };
     const r = phoneInbox.add({ enabled: cfg().enabled }, { text, device, id: ASSISTANT_ID });
     if (r.answer !== "asked") return r;
-    assistantKeys.add(r.key);
+    relay.asked(r.key);
     publishPhoneCount();
     logLine("okfilow: a question from an assistant is waiting in the inbox (not shown until the presenter opens it)");
     return r;
@@ -1500,14 +1498,12 @@ function createOkFilow(deps) {
   /** Something went to an assistant on this PC: the signal, under the name it gave itself. */
   function assistantSignal(kind, name) {
     const id = `assistant:${randomUUID()}`;
-    for (const n of cleanNames([name])) assistantNames.add(n);
-    for (const old of assistantNames) { if (assistantNames.size <= 64) break; assistantNames.delete(old); }
     if (outbound.begin(id, kind, [name]) === false) outbound.begin(id, kind, ["Assistant"]);
     outbound.end(id);
   }
   /** The assistant took its question back: out of the inbox, off the screen, or its answer stopped. */
   function withdrawAssistant(key) {
-    if (!assistantKeys.delete(key)) return;
+    if (!relay.takeBack(key)) return;
     phoneInbox.drop(key);
     sendPanel("okfilow:phoneWithdraw", key);
     publishPhoneCount();
@@ -1535,6 +1531,7 @@ function createOkFilow(deps) {
   ipcMain.handle("okfilow:phoneOpen", (e) => {
     if (!ourSender(e) || e.sender !== panel?.webContents || slideShowRunning()) return null;
     const entry = phoneInbox.open();
+    if (entry) relay.opened(entry.key);
     publishPhoneCount();
     return entry;
   });
@@ -1542,7 +1539,7 @@ function createOkFilow(deps) {
   ipcMain.on("okfilow:phoneAskDone", (e, p) => {
     if (!ourSender(e) || e.sender !== panel?.webContents || !p || typeof p !== "object") return;
     const r = phoneInbox.done(String(p.key ?? ""), p.outcome);
-    assistantUpdate(String(p.key ?? ""), p.outcome === "yes" ? "answering" : p.outcome === "no" ? "declined" : "dropped");
+    relay.done(String(p.key ?? ""), p.outcome);
     if (r.askOff === ASSISTANT_ID) {
       logLine("okfilow: an assistant's questions were ignored three times in a row; its right to ask is switched off");
       deps.assistantAskOff?.();
@@ -1555,7 +1552,7 @@ function createOkFilow(deps) {
   // The answer to an assistant's question the presenter said yes to; null: it failed or was stopped.
   ipcMain.on("okfilow:assistantAnswer", (e, key, text) => {
     if (!ourSender(e) || e.sender !== panel?.webContents) return;
-    assistantUpdate(String(key ?? ""), typeof text === "string" ? "answered" : "failed", typeof text === "string" ? text : "");
+    relay.answer(String(key ?? ""), text);
   });
   /** Shows the panel next to the mouse (or next to `at`) and gives it the keyboard. */
   function showPanelAtCursor(at) {

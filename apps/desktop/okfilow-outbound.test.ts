@@ -194,3 +194,16 @@ describe("one list of kinds", () => {
     expect(Object.keys(sanitizeConsent({ "account:filow": { state: "granted", at: "2026-11-12T00:00:00.000Z", names: ["Filow"] }, "nope:filow": { state: "granted", at: "2026-11-12T00:00:00.000Z", names: ["X"] } }))).toEqual(["account:filow"]);
   });
 });
+
+describe("names in the log", () => {
+  it("never holds a name an assistant chose, however many there are, and keeps the others", () => {
+    const { createOutboundState: make } = createRequire(import.meta.url)("./okfilow-outbound.js");
+    const lines: string[] = [];
+    const state = make({ onChange: () => lines.push(state.logNames().join(", ")), setTimer: () => 0, clearTimer: () => {} });
+    state.begin("web:1", "ask", ["OpenAI"]);
+    for (let i = 0; i < 200; i++) { state.begin(`assistant:${i}`, "script", [`Secret ${i}`]); state.end(`assistant:${i}`); }
+    expect(lines.length).toBeGreaterThan(3);
+    expect(new Set(lines)).toEqual(new Set(["OpenAI", "OpenAI, an assistant"]));
+    expect(state.snapshot().names).toContain("Secret 0");
+  });
+});

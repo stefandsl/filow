@@ -1403,7 +1403,7 @@ export const ru: Dictionary = {
   // FreeLLMAPI: the user's own router to free cloud models (apps/web/lib/freellm.ts)
   "provider.freellm": "FreeLLMAPI (ваш роутер)",
   "plan.decision.freellm": "FreeLLMAPI (ваш роутер)",
-  "assistants.title": "Ассистенты на этом ПК (Claude Code, Codex, Cursor)",
+  "assistants.title": "Ассистенты на этом ПК (Claude Code, Codex)",
   "assistants.intro": "Разрешите ассистенту для программирования на этом ПК работать с Filow. Он никогда не видит ваш экран, не слышит микрофон и не отвечает за вас на вопросы Filow.",
   "assistants.privacy": "Ассистент может отправить своему разработчику то, что прочитает здесь. Пока Filow в режиме «Офлайн», он узнаёт только об этом.",
   "assistants.on": "Разрешить подключение ассистентам на этом ПК",

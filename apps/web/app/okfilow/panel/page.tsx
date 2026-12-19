@@ -513,6 +513,8 @@ export default function OkFilowPanel() {
   const [phoneNotice, setPhoneNotice] = useState<{ key: string; question: string; device: string; label: string; yesFor: string; who: string | null; assistant: boolean } | null>(null);
   /** The assistant's question being answered now: its key in the desktop app's inbox. */
   const assistantKey = useRef<string | null>(null);
+  /** A question out of the inbox whose notice is not up yet; null again when it is taken back meanwhile. */
+  const phoneOpening = useRef<string | null>(null);
   const phoneNoticeRef = useRef(phoneNotice);
   phoneNoticeRef.current = phoneNotice;
   // How many phone questions wait in the desktop app's inbox: a count on a badge, their text only when the presenter opens it.
@@ -1717,6 +1719,7 @@ export default function OkFilowPanel() {
     const p = phonePrompt(await b.phoneOpen().catch(() => null));
     if (!p) return;
     if (!phoneFree()) { b.phoneAskDone?.(p.key, "dropped"); return; }
+    phoneOpening.current = p.key;
     // Where it would go: the same choice ask() makes (askRoute), named now, so the yes is for that recipient only.
     let yesFor = "local";
     let who: string | null = null;
@@ -1734,6 +1737,8 @@ export default function OkFilowPanel() {
       b.phoneAskDone?.(p.key, "dropped");
       return;
     }
+    if (phoneOpening.current !== p.key) return; // taken back while this was looked up
+    phoneOpening.current = null;
     if (!phoneFree()) { b.phoneAskDone?.(p.key, "dropped"); return; }
     setPhoneNotice({ key: p.key, question: p.question, device: p.device, label: phoneLabel(p, { lan: t("phonePeerLan"), remote: t("phonePeerRemote"), assistant: t("assistantPeer") }), yesFor, who, assistant: p.peer === "assistant" });
   };
@@ -1774,8 +1779,9 @@ export default function OkFilowPanel() {
     ];
     return () => offs.forEach((o) => o());
   }, []);
-  // The assistant took back the question being answered: its answer stops.
+  // Taken back before its notice was up: it never shows. Taken back by the assistant while it is answered: the answer stops.
   useEffect(() => okFilowBridge()?.onPhoneWithdraw?.((key) => {
+    if (phoneOpening.current === key) phoneOpening.current = null;
     if (typeof key !== "string" || assistantKey.current !== key) return;
     assistantKey.current = null;
     stopAnswer();

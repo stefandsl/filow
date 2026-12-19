@@ -110,6 +110,12 @@ function createPhoneInbox({ now = Date.now, max = PHONE_INBOX_MAX, ttlMs = PHONE
       d.until = now() + cooldownMs * 2 ** (d.ignores - 1);
       return d.ignores >= ignoresBeforeOff ? { askOff: id } : {};
     },
+    /** The panel went away: what it showed is shown no more, so the next question can be opened. */
+    lost() {
+      const key = opened?.key;
+      opened = null;
+      return key;
+    },
     /** The one who asked takes a question back: not an ignore. */
     drop(key) {
       waiting = waiting.filter((e) => e.key !== key);
@@ -130,4 +136,26 @@ function createPhoneInbox({ now = Date.now, max = PHONE_INBOX_MAX, ttlMs = PHONE
   };
 }
 
-module.exports = { createPhoneInbox, ASSISTANT_ID, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_INBOX_TTL_MS, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF };
+/**
+ * What becomes of the questions an assistant on this PC asked: tell(key, state, text) with "opened",
+ * "answering", "answered", "declined", "dropped" or "failed". After a last state nothing more is told.
+ */
+function createAssistantRelay({ tell }) {
+  /** Key -> "waiting", "opened" or "answering". */
+  const keys = new Map();
+  const on = (key, state) => { if (keys.has(key)) { keys.set(key, state); tell(key, state, ""); } };
+  const last = (key, state, text = "") => { if (keys.delete(key)) tell(key, state, text); };
+  return {
+    asked: (key) => { keys.set(key, "waiting"); },
+    opened: (key) => on(key, "opened"),
+    done: (key, outcome) => (outcome === "yes" ? on(key, "answering") : last(key, outcome === "no" ? "declined" : "dropped")),
+    /** The answer; anything but text: it failed or was stopped. Only for a question the user said yes to. */
+    answer: (key, text) => { if (keys.get(key) === "answering") last(key, typeof text === "string" ? "answered" : "failed", typeof text === "string" ? text : ""); },
+    /** The assistant took it back (it knows). Returns whether the question was still on its way. */
+    takeBack: (key) => keys.delete(key),
+    /** The panel closed, crashed or loaded again: it can report nothing more. */
+    panelGone: () => { for (const [key, state] of [...keys]) if (state !== "waiting") last(key, state === "answering" ? "failed" : "dropped"); },
+  };
+}
+
+module.exports = { createPhoneInbox, createAssistantRelay, ASSISTANT_ID, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_INBOX_TTL_MS, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF };

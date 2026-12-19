@@ -1415,7 +1415,7 @@ export const ja: Dictionary = {
   // FreeLLMAPI: the user's own router to free cloud models (apps/web/lib/freellm.ts)
   "provider.freellm": "FreeLLMAPI（自分のルーター）",
   "plan.decision.freellm": "FreeLLMAPI（自分のルーター）",
-  "assistants.title": "このPCのアシスタント（Claude Code、Codex、Cursor）",
+  "assistants.title": "このPCのアシスタント（Claude Code、Codex）",
   "assistants.intro": "このPCで動くコーディングアシスタントがFilowを使えるようにします。画面を見たり、マイクを聞いたり、Filowの確認に代わりに答えたりすることはありません。",
   "assistants.privacy": "アシスタントは、ここで読んだ内容を提供元に送ることがあります。Filowがオフラインの間は、そのことだけがわかります。",
   "assistants.on": "このPCのアシスタントの接続を許可",

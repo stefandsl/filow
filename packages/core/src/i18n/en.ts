@@ -1415,7 +1415,7 @@ export const en = {
   // FreeLLMAPI: the user's own router to free cloud models (apps/web/lib/freellm.ts)
   "provider.freellm": "FreeLLMAPI (your router)",
   "plan.decision.freellm": "FreeLLMAPI (your router)",
-  "assistants.title": "Assistants on this PC (Claude Code, Codex, Cursor)",
+  "assistants.title": "Assistants on this PC (Claude Code, Codex)",
   "assistants.intro": "Let a coding assistant that runs on this PC work with Filow. It never sees your screen, hears your microphone, or answers Filow's questions for you.",
   "assistants.privacy": "An assistant can send what it reads here to its own maker. While Filow is Offline it learns only that.",
   "assistants.on": "Let assistants on this PC connect",

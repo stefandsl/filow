@@ -8,7 +8,7 @@ import { cleanDeviceName as coreDevice, cleanPhoneQuestion as coreClean } from "
 import { pairingFingerprint } from "../web/lib/buddy/phoneAsk";
 
 const require = createRequire(import.meta.url);
-const { createPhoneInbox, ASSISTANT_ID, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF } = require("./okfilow-phone.js");
+const { createPhoneInbox, createAssistantRelay, ASSISTANT_ID, cleanPhoneQuestion, cleanDeviceName, PHONE_QUESTION_MAX, PHONE_INBOX_MAX, PHONE_COOLDOWN_MS, IGNORES_BEFORE_OFF } = require("./okfilow-phone.js");
 const dir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const read = (name: string) => fs.readFileSync(path.join(dir, name), "utf8").replace(/\r\n/g, "\n");
 const on = { enabled: true };
@@ -197,5 +197,43 @@ describe("an assistant's question in the same inbox", () => {
     expect(block(okf, "  function askFromPhone(payload) {")).toContain('if (payload?.id === ASSISTANT_ID) return "bad";');
     expect(block(okf, "  function keepAskers() {")).toContain("[...phoneIds, ...(assistantMayAsk ? [ASSISTANT_ID] : [])]");
     expect(okf).toMatch(/ipcMain\.on\("okfilow:assistantAnswer", \(e, key, text\) => \{\n\s+if \(!ourSender\(e\) \|\| e\.sender !== panel\?\.webContents\) return;/);
+  });
+});
+
+describe("a panel that goes away", () => {
+  it("frees the inbox: the next question can be opened, a phone's too", () => {
+    const box = createPhoneInbox();
+    box.add({ enabled: true }, { text: "One?", id: "AbCdEfGh12345678" });
+    box.add({ enabled: true }, { text: "Two?", id: ASSISTANT_ID });
+    expect(box.open().key).toBe("q1");
+    expect(box.open()).toBeNull();
+    expect(box.lost()).toBe("q1");
+    expect(box.open().key).toBe("q2");
+  });
+
+  it("ends what it showed or answered, and leaves what still waits", () => {
+    const told: unknown[] = [];
+    const relay = createAssistantRelay({ tell: (...a: unknown[]) => told.push(a) });
+    for (const k of ["q1", "q2", "q3"]) relay.asked(k);
+    relay.opened("q1"); relay.done("q1", "yes"); relay.opened("q2");
+    relay.panelGone();
+    expect(told).toEqual([["q1", "opened", ""], ["q1", "answering", ""], ["q2", "opened", ""], ["q1", "failed", ""], ["q2", "dropped", ""]]);
+    relay.answer("q1", "too late");
+    expect(told).toHaveLength(5);
+    relay.opened("q3"); relay.done("q3", "yes"); relay.answer("q3", "Yes.");
+    expect(told.at(-1)).toEqual(["q3", "answered", "Yes."]);
+  });
+
+  it("is told by all three ways a panel ends, and no answer counts before a yes or after it was taken back", () => {
+    const okf = read("okfilow.js");
+    for (const event of ['panel.on("closed"', 'panel.webContents.on("render-process-gone"', 'panel.webContents.on("did-start-loading"']) expect(okf.split("\n").find((l) => l.includes(event))).toContain("panelGone();");
+    const told: unknown[] = [];
+    const relay = createAssistantRelay({ tell: (...a: unknown[]) => told.push(a) });
+    relay.asked("q1"); relay.answer("q1", "no yes yet");
+    relay.done("q9", "yes"); relay.answer("q9", "a phone's");
+    expect(relay.takeBack("q1")).toBe(true);
+    expect(relay.takeBack("q1")).toBe(false);
+    relay.done("q1", "yes"); relay.answer("q1", "x");
+    expect(told).toEqual([]);
   });
 });

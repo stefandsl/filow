@@ -1,7 +1,7 @@
 import http from "node:http";
 import net from "node:net";
 import { createRequire } from "node:module";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const require = createRequire(import.meta.url);
 const { createAssistants, TOOLS, MODERN } = require("./assistants.js");
@@ -18,12 +18,13 @@ const freePort = () => new Promise<number>((resolve) => {
 
 async function setup(patch: Record<string, unknown> | null = { on: true, points: true, ask: true }) {
   const port = await freePort();
-  const world = { settings: {} as any, offline: false, time: 1_000_000, points: "# Intro\n- hello", logs: [] as string[], signals: [] as string[], withdrawn: [] as string[], mayAsk: [] as boolean[] };
+  const world: any = { settings: {} as any, offline: false, time: 1_000_000, points: "# Intro\n- hello", logs: [] as string[], signals: [] as string[], withdrawn: [] as string[], mayAsk: [] as boolean[] };
+  Object.assign(world, { during: async () => {}, saveFails: false });
   const inbox = createPhoneInbox({ now: () => world.time });
   const a = createAssistants({
-    getSettings: () => world.settings, saveSettings: (s: unknown) => { world.settings = s; }, port, version: "1.2.3",
+    getSettings: () => world.settings, saveSettings: (s: unknown) => { if (world.saveFails) throw new Error("disk full"); world.settings = s; }, port, version: "1.2.3",
     logLine: (l: string) => world.logs.push(l), facts: () => ({ offline: world.offline, presenting: false, okFilow: true }),
-    readPoints: async () => world.points, ask: (p: any) => inbox.add({ enabled: true }, { ...p, id: ID }),
+    readPoints: async () => { await world.during(); return world.points; }, ask: (p: any) => inbox.add({ enabled: true }, { ...p, id: ID }),
     withdraw: (k: string) => world.withdrawn.push(k), mayAsk: (on: boolean) => world.mayAsk.push(on),
     signal: (kind: string, name: string) => world.signals.push(`${kind}:${name}`), now: () => world.time,
   });
@@ -51,12 +52,12 @@ describe("who gets in", () => {
   it("does not listen until it is switched on, and stops at once when switched off", async () => {
     const s = await setup(null);
     await s.a.apply();
-    await expect(s.rpc("tools/list")).rejects.toThrow(/ECONNREFUSED/);
+    await expect(s.rpc("tools/list")).rejects.toThrow(/ECONNREFUSED|ECONNRESET/);
     expect(s.a.status()).toMatchObject({ on: false, hasKey: false, state: "off" });
     await s.a.configure({ on: true });
     expect(s.a.status()).toMatchObject({ on: true, points: false, ask: false, hasKey: true, state: "on" });
     await s.a.configure({ on: false });
-    await expect(s.rpc("tools/list")).rejects.toThrow(/ECONNREFUSED/);
+    await expect(s.rpc("tools/list")).rejects.toThrow(/ECONNREFUSED|ECONNRESET/);
   });
 
   it("refuses every request without the right key, before it looks at anything else", async () => {
@@ -227,5 +228,90 @@ describe("what an assistant may do", () => {
     await s.call("filow_ask", { question: "Secret merger?" });
     await s.call("filow_talking_points");
     expect(s.world.logs.join("\n")).not.toMatch(/Secret|Claude|hello/);
+  });
+});
+
+describe("a change in the middle", () => {
+  it("gives nothing when the switch, Offline or the key changed while the points were read", async () => {
+    const s = await setup();
+    s.world.during = async () => { await s.a.configure({ points: false }); };
+    expect((await s.call("filow_talking_points")).content[0].text).toMatch(/switched this off/);
+    await s.a.configure({ points: true });
+    s.world.during = async () => { s.world.offline = true; };
+    expect((await s.call("filow_talking_points")).isError).toBe(true);
+    s.world.offline = false;
+    expect(s.world.signals).toEqual([]);
+    // the saved key changes without the server closing: the old key's answer is held back
+    s.world.during = async () => { s.world.settings = { assistants: { ...s.world.settings.assistants, keyHash: "0".repeat(64) } }; };
+    expect(await s.rpc("tools/call", { name: "filow_talking_points" })).toMatchObject({ status: 401, json: null });
+  });
+
+  it("gives no answer once questions are switched off", async () => {
+    const s = await setup();
+    const { id } = (await s.call("filow_ask", { question: "One" })).structuredContent;
+    s.a.update("q1", "answering");
+    s.a.update("q1", "answered", "The demo.");
+    await s.a.configure({ ask: false });
+    const r = await s.call("filow_answer", { id });
+    expect([r.isError, JSON.stringify(r).includes("The demo.")]).toEqual([true, false]);
+  });
+
+  it("closes when a right cannot be taken away on the disk, and stays open when one cannot be given", async () => {
+    for (const patch of [{ on: false }, { points: false }, { ask: false }, { newKey: true }]) {
+      const s = await setup();
+      s.world.saveFails = true;
+      await expect(s.a.configure(patch)).rejects.toThrow("disk full");
+      await expect(s.rpc("ping")).rejects.toThrow(/ECONNREFUSED|ECONNRESET/);
+      expect(s.a.status().state).toBe("off");
+    }
+    const s = await setup({ on: true });
+    s.world.saveFails = true;
+    await expect(s.a.configure({ points: true })).rejects.toThrow("disk full");
+    expect((await s.rpc("ping")).status).toBe(200);
+    await s.a.askOff(); // the panel calls this: it must not throw
+    await expect(s.rpc("ping")).rejects.toThrow(/ECONNREFUSED|ECONNRESET/);
+  });
+});
+
+describe("a question's life", () => {
+  it("does not expire while it is on screen, and a finished answer cannot be cancelled away", async () => {
+    const s = await setup();
+    const { id } = (await s.call("filow_ask", { question: "One" })).structuredContent;
+    s.world.time += PHONE_INBOX_TTL_MS - 1000;
+    s.a.update("q1", "opened");
+    s.world.time += 30_000;
+    expect((await s.call("filow_answer", { id })).structuredContent).toEqual({ state: "waiting" });
+    s.a.update("q1", "answering");
+    s.a.update("q1", "answered", "Yes.");
+    expect((await s.call("filow_cancel", { id })).structuredContent).toEqual({ state: "answered" });
+    expect((await s.call("filow_answer", { id })).structuredContent).toEqual({ state: "answered", answer: "Yes." });
+  });
+
+  it("keeps one that is being answered through many others, and forgets old finished ones", async () => {
+    const s = await setup();
+    const first = (await s.call("filow_ask", { question: "First" })).structuredContent.id;
+    s.inbox.open(); s.inbox.done("q1", "yes"); s.a.update("q1", "answering");
+    const ids: string[] = [];
+    for (let i = 0; i < 25; i++) {
+      const { id } = (await s.call("filow_ask", { question: "More" })).structuredContent;
+      ids.push(id);
+      s.inbox.drop(s.world.withdrawn.length ? `q${i + 2}` : "q2");
+      await s.call("filow_cancel", { id });
+    }
+    expect((await s.call("filow_answer", { id: first })).structuredContent).toEqual({ state: "answering" });
+    expect((await s.call("filow_answer", { id: ids[0] })).isError).toBe(true);
+    expect((await s.call("filow_answer", { id: ids[24] })).structuredContent).toEqual({ state: "cancelled" });
+  });
+
+  it("stops waiting when only the client leaves", async () => {
+    const s = await setup();
+    const { id } = (await s.call("filow_ask", { question: "One" })).structuredContent;
+    const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "filow_answer", arguments: { id, wait_seconds: 25 } } });
+    const req = http.request({ host: "127.0.0.1", port: s.port, method: "POST", path: "/mcp", headers: { Authorization: `Bearer ${s.key}` } });
+    req.on("error", () => {});
+    req.end(body);
+    await vi.waitFor(() => expect(s.a.waiting()).toBe(1));
+    req.destroy();
+    await vi.waitFor(() => expect(s.a.waiting()).toBe(0));
   });
 });

@@ -1405,7 +1405,7 @@ export const it: Dictionary = {
   // FreeLLMAPI: the user's own router to free cloud models (apps/web/lib/freellm.ts)
   "provider.freellm": "FreeLLMAPI (il tuo router)",
   "plan.decision.freellm": "FreeLLMAPI (il tuo router)",
-  "assistants.title": "Assistenti su questo PC (Claude Code, Codex, Cursor)",
+  "assistants.title": "Assistenti su questo PC (Claude Code, Codex)",
   "assistants.intro": "Permetti a un assistente di programmazione su questo PC di lavorare con Filow. Non vede mai lo schermo, non sente il microfono e non risponde al posto tuo alle domande di Filow.",
   "assistants.privacy": "Un assistente può inviare a chi lo produce ciò che legge qui. Quando Filow è Offline sa solo questo.",
   "assistants.on": "Permetti agli assistenti su questo PC di collegarsi",

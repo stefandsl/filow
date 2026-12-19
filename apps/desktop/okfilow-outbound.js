@@ -92,6 +92,8 @@ function createOutboundState({ onChange, minMs = MIN_SIGNAL_MS, lingerMs = 300, 
     }
     return { active: items.size > 0, kinds, names: names.slice(0, 4) };
   }
+  /** The names for the log. An assistant on this PC chose its own (ids "assistant:..."): that is free text, so it stays out. */
+  const logNames = () => [...new Set([...items].flatMap(([id, it]) => (id.startsWith("assistant:") ? ["an assistant"] : it.names)))].slice(0, 4);
   function publish() {
     const snap = snapshot();
     const json = JSON.stringify(snap);
@@ -135,7 +137,7 @@ function createOutboundState({ onChange, minMs = MIN_SIGNAL_MS, lingerMs = 300, 
     }
     publish();
   }
-  return { begin, end, clear, snapshot, active: () => items.size > 0 };
+  return { begin, end, clear, snapshot, logNames, active: () => items.size > 0 };
 }
 
 module.exports = { createOutboundState, MIN_SIGNAL_MS, sanitizeConsent, applyConsentChanges, cleanNames, agentRecipient, agentConsentKey, agentGranted, AGENT_RECIPIENTS, computerUseRecipient, computerUseConsentKey, computerUseGranted, KINDS };

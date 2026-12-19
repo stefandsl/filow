@@ -15,7 +15,8 @@ const crypto = require("node:crypto");
 const { cleanDeviceName, PHONE_INBOX_TTL_MS, PHONE_QUESTION_MAX } = require("./okfilow-phone");
 
 const MODERN = "2026-07-28";
-const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26"];
+// Not 2025-03-26: it asks for batches, which this server refuses.
+const LEGACY = ["2025-11-25", "2025-06-18"];
 const META = "io.modelcontextprotocol/";
 const BODY_MAX = 64 * 1024;
 const CALLS_PER_MINUTE = 120;
@@ -73,10 +74,12 @@ function createAssistants({ getSettings, saveSettings, port, version, logLine = 
 
   // ---- questions -------------------------------------------------------------------------------------------
   const stateOf = (q) => (q.state === "waiting" && now() - q.at >= PHONE_INBOX_TTL_MS ? "expired" : q.state);
-  /** The inbox or the panel says what became of a question: "answering", "answered" (with the text), "declined", "dropped", "failed" or "cancelled". */
+  /** The inbox or the panel says what became of a question: "opened", "answering", "answered" (with the text), "declined", "dropped", "failed" or "cancelled". */
   function update(key, next, text = "") {
     for (const q of questions.values()) {
       if (q.key !== key || !OPEN.has(q.state)) continue;
+      // On screen now: it can no longer expire in the inbox, and the panel closes it after a minute.
+      if (next === "opened") { q.at = now(); continue; }
       q.state = next;
       q.text = next === "answered" ? String(text).slice(0, ANSWER_MAX) : "";
       changed();
@@ -115,7 +118,7 @@ function createAssistants({ getSettings, saveSettings, port, version, logLine = 
       if (r.answer !== "asked") return refuse("OK Filow is switched off, so nobody can answer.");
       const id = crypto.randomBytes(9).toString("base64url");
       questions.set(id, { key: r.key, state: "waiting", text: "", at: now() });
-      for (const old of questions.keys()) { if (questions.size <= KEPT_QUESTIONS) break; questions.delete(old); }
+      for (const [old, o] of questions) if (questions.size > KEPT_QUESTIONS && !OPEN.has(stateOf(o))) questions.delete(old);
       return reply({ id, state: "waiting", note: "The user must open this question in Filow and say yes." });
     },
     async filow_answer(args, _who, gone) {
@@ -289,18 +292,28 @@ function createAssistants({ getSettings, saveSettings, port, version, logLine = 
       key = crypto.randomBytes(32).toString("base64url");
       next.keyHash = hashOf(key);
     }
-    saveSettings({ ...getSettings(), assistants: next });
+    try {
+      saveSettings({ ...getSettings(), assistants: next });
+    } catch (err) {
+      // The user took something away and it could not be saved: nothing goes out until it can.
+      if (p.on === false || p.points === false || p.ask === false || p.newKey === true) {
+        mayAsk(false);
+        await (turn = turn.then(close));
+        state = "off";
+      }
+      throw err;
+    }
     if (key || next.ask !== true) takeBackAll();
     if (key) await (turn = turn.then(close));
     await apply();
     return { status: status(), ...(key ? { key } : {}) };
   }
   /** Ignored three times in a row in the panel: the right to ask goes, like a phone's. */
-  const askOff = () => configure({ ask: false });
+  const askOff = () => configure({ ask: false }).catch(() => logLine("assistant: settings not saved, so the address is closed"));
   /** Offline was switched on: what waits is taken back. */
   const offlineChanged = () => { if (facts().offline) takeBackAll(); };
 
-  return { status, configure, apply, update, askOff, offlineChanged, stop: () => (turn = turn.then(close)) };
+  return { waiting: () => waiters.size, status, configure, apply, update, askOff, offlineChanged, stop: () => (turn = turn.then(close)) };
 }
 
 module.exports = { createAssistants, TOOLS, MODERN, LEGACY };
