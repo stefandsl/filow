@@ -31,6 +31,7 @@ function measureWelcomeLayout(): {
   a11yProblems: string[];
   shortcutProblems: string[];
   guideRevealProblems: string[];
+  resumed: { opened: string; told: string[] }[];
 } {
   const electronExe = require("electron") as string;
   const tmpRoot = path.join(repoRoot, "tmp");
@@ -75,8 +76,9 @@ contextBridge.exposeInMainWorld("filowWelcome", {
     return () => listeners.delete(fn);
   },
   complete: async () => ({ ok: true, state }),
-  context: async () => contextData,
-  reached: () => {},
+  // #{"step":...,"practice":...}: a first run that was cut off there
+  context: async () => (location.hash ? { ...contextData, reached: JSON.parse(decodeURIComponent(location.hash.slice(1))) } : contextData),
+  reached: (step, practice) => ipcRenderer.send("mock:reached", step, practice),
   setupOffer: async () => ({
     ask: true, ready: false, downloadGb: 2.5, needsOllama: true,
     models: ["nemotron-streaming"], device: "pc", ramGb: 16, online: true, profile: "Balanced",
@@ -629,7 +631,24 @@ app.whenReady().then(async () => {
     }
   }
 
-  process.stdout.write("LAYOUT_JSON:" + JSON.stringify({ issues, zoomProblems, a11yProblems, shortcutProblems, guideRevealProblems }) + "\\n");
+  // A first run that was cut off: where the page opens, and what it tells the main process.
+  const resumed = [];
+  for (const saved of [{ step: "setup", practice: false }, { step: "mic", practice: true }]) {
+    const told = [];
+    ipcMain.removeAllListeners("mock:reached");
+    ipcMain.on("mock:reached", (_e, step, practice) => told.push(step + " " + practice));
+    const again = new Promise(resolve => ipcMain.once("mock:hydrated", resolve));
+    await win.loadURL("about:blank");
+    await win.loadFile(${JSON.stringify(welcomeHtml)}, { hash: encodeURIComponent(JSON.stringify(saved)) });
+    await again;
+    await flushLayout(win.webContents);
+    const opened = await win.webContents.executeJavaScript("document.querySelector('.step:not([hidden])').dataset.step");
+    await win.webContents.executeJavaScript("document.querySelector('#live-practice').click()");
+    await flushLayout(win.webContents);
+    resumed.push({ opened, told });
+  }
+
+  process.stdout.write("LAYOUT_JSON:" + JSON.stringify({ resumed, issues, zoomProblems, a11yProblems, shortcutProblems, guideRevealProblems }) + "\\n");
   app.exit(0);
 }).catch(err => {
   console.error(err);
@@ -656,11 +675,13 @@ app.whenReady().then(async () => {
 describe("welcome window layout across all languages, themes and sizes", () => {
   // Explicit 45 s timeout (R31): spawns one Electron instance to measure 5 languages x 2 themes x 4 sizes + guide reveal + 200% zoom + JA word-break geometry.
   it("fits cleanly with big video, 13px single-line features, phrase-aware JA breaks, no empty grid cells, pre-Play caption, guide scroll reveal and platform shortcuts", () => {
-    const { issues, zoomProblems, a11yProblems, shortcutProblems, guideRevealProblems } = measureWelcomeLayout();
+    const { issues, zoomProblems, a11yProblems, shortcutProblems, guideRevealProblems, resumed } = measureWelcomeLayout();
     expect.soft(issues).toEqual([]);
     expect.soft(shortcutProblems).toEqual([]);
     expect.soft(guideRevealProblems).toEqual([]);
     expect.soft(zoomProblems).toEqual([]);
     expect.soft(a11yProblems).toEqual([]);
+    // goes on where it stopped, one step before the microphone, and keeps a tick as soon as it changes
+    expect.soft(resumed).toEqual([{ opened: "setup", told: ["setup false", "setup true"] }, { opened: "intro", told: ["intro true", "intro false"] }]);
   }, 45_000);
 });

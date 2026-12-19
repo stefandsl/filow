@@ -345,6 +345,12 @@ function renderSetup() {
 }
 
 // ---- navigation ----
+/** Kept by the main process, so that a first run that is cut off goes on here with the same choice. */
+function keepPlace() {
+  const id = steps[index];
+  if (id !== "preferences") bridge.reached(id, $<HTMLInputElement>("#live-practice").checked);
+}
+$("#live-practice").addEventListener("change", keepPlace);
 function go(to: number) {
   $<HTMLVideoElement>("#intro-video").pause();
   if (steps[index] === "mic" && steps[to] !== "mic") stopMic();
@@ -352,7 +358,7 @@ function go(to: number) {
   errorKey = null;
   render();
   const id = steps[index];
-  if (id !== "preferences") bridge.reached(id, $<HTMLInputElement>("#live-practice").checked);
+  keepPlace();
   if (id === "mic") void startMicCheck();
   if (id === "setup" && !offer) void loadOffer();
   // Screen readers hear the new step's title (its section names the step count via #progress); Enter

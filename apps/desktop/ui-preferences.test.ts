@@ -20,6 +20,12 @@ function fixture(options: { platform?: string; privateBuild?: boolean; packaged?
   return { service, app, nativeTheme, systemPreferences, save, canComplete, settings: () => settings, externalDisable: () => { os.launchItems.forEach(i => i.enabled = false); }, pending: () => { os.status = "requires-approval"; } };
 }
 describe("desktop UI authority", () => {
+  it("drops the step of a cut-off first run once the welcome is completed", async () => {
+    const f = fixture({ initial: { welcomeReached: { step: "setup", practice: false } } });
+    expect((await f.service.complete()).ok).toBe(true);
+    expect(JSON.parse(JSON.stringify(f.settings()))).toMatchObject({ welcomeCompleted: true });
+    expect(JSON.stringify(f.settings())).not.toContain("welcomeReached"); f.service.dispose();
+  });
   it("returns a bounded normalized snapshot without touching startup", () => {
     const f = fixture(); expect(f.service.get()).toMatchObject({ lang: "", resolvedLang: "it", theme: "system", accentColor: null });
     expect(JSON.stringify(f.service.get())).not.toContain("secret"); expect(f.app.setLoginItemSettings).not.toHaveBeenCalled(); f.service.dispose();

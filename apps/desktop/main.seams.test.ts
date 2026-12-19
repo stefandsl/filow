@@ -1058,12 +1058,16 @@ describe("welcome setup step, main process", () => {
     const reached = async () => (await f.ipcHandlers["welcome:context"](event)).reached;
     expect(await reached()).toBeUndefined();
     f.ipcListeners["welcome:reached"](event, "setup", false);
+    const onDisk = () => JSON.parse(String(f.writeFileSync.mock.calls.filter(([file]) => String(file).includes("settings.json")).at(-1)![1])).welcomeReached;
+    expect(onDisk()).toEqual({ step: "setup", practice: false });
     expect(await reached()).toEqual({ step: "setup", practice: false });
     f.ipcListeners["welcome:reached"](event, { step: "mic" }, true);
     f.ipcListeners["welcome:reached"]({ sender: {}, senderFrame: { url: "http://127.0.0.1:1/" } }, "intro", true);
     expect(await reached()).toEqual({ step: "setup", practice: false });
     f.api.patchSettings({ welcomeCompleted: true });
     expect(await reached()).toBeUndefined();
+    f.ipcListeners["welcome:reached"](event, "intro", true); // a late message after the end
+    expect(onDisk()).toEqual({ step: "setup", practice: false });
   });
 });
 

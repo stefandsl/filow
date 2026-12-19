@@ -250,7 +250,8 @@ function saveSettings(candidate = settings) {
   fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
   const temporary = settingsFile + ".tmp";
   try {
-    fs.writeFileSync(temporary, JSON.stringify(candidate, null, 2));
+    // flush: on the disk before the rename, or a power cut can leave an empty settings file
+    fs.writeFileSync(temporary, JSON.stringify(candidate, null, 2), { flush: true });
     fs.renameSync(temporary, settingsFile);
     settings = candidate;
   } catch (error) {
