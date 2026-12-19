@@ -170,7 +170,6 @@ jobs:
           retention-days: 1
 
   branch_smoke:
-    needs: checks
     if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/') && inputs.smoke_only && inputs.release_tag == ''
     runs-on: windows-latest
     timeout-minutes: 60
@@ -186,13 +185,31 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm pkg set "sourceSha=$env:GITHUB_SHA" -w apps/desktop
-      - run: npm run desktop:build:win
-      - name: Smoke the branch installer
+      - name: Build three installers (A works, B misses a file, C works)
         shell: pwsh
         run: |
-          $installer = Get-Item release/Filow-*-win-x64.exe
-          ./tools/release/smoke-windows.ps1 -Installer $installer.FullName -SourceSha $env:GITHUB_SHA -Result "$env:RUNNER_TEMP/branch-smoke.json"
-          Get-Content "$env:RUNNER_TEMP/branch-smoke.json"
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          npm pkg set build.publish.provider=generic build.publish.url=http://127.0.0.1:8099 -w apps/desktop
+          npm pkg delete build.publish.owner build.publish.repo -w apps/desktop
+          npm run build
+          foreach ($v in @(@('A','0.9.90'), @('B','0.9.91'), @('C','0.9.92'))) {
+            npm pkg set "version=$($v[1])" -w apps/desktop
+            $p = 'apps/desktop/package.json'; $keep = Get-Content $p -Raw
+            if ($v[0] -eq 'B') { $cut = $keep -replace '\s*"single-instance.js",', ''; if ($cut -eq $keep) { throw 'nothing cut' }; Set-Content $p $cut -NoNewline }
+            npm run dist:win -w apps/desktop -- "-c.win.target=nsis"
+            Set-Content $p $keep -NoNewline
+            New-Item -ItemType Directory -Force "feeds/$($v[0])" | Out-Null
+            Move-Item release/Filow-*, release/latest.yml "feeds/$($v[0])"
+          }
+          Get-ChildItem feeds -Recurse -File | ForEach-Object { "$($_.Directory.Name) $($_.Name) $([int]($_.Length/1MB)) MB" }
+      - name: Update and go back with real installers
+        run: node tools/release/rollback-proof/proof.mjs feeds shots
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rollback-shots
+          path: shots
+          retention-days: 3
 
   # Manual only until validated on a clean runner. Uses the default token, never the feed token.
   # The publisher compares this installer's digest with the actual draft before making it public.
