@@ -9,6 +9,14 @@ NOVITÀ
 Tutte le versioni: https://github.com/stefandsl/filow-releases/releases
 Segnalazioni: in Filow, apri il menu Filow > Segnala un problema. Filow salva un file di segnalazione che invii tu in privato; da solo non invia nulla.
 
+# Filow 0.9.49 (Beta interna)
+
+Su Windows, OK Filow copre di nero i campi password che trova nelle immagini dello schermo. Se Filow non riesce a controllare se un'immagine contiene campi password, quell'immagine non lascia il PC: Filow invia solo le tue parole.
+
+La modalità offline ora ferma anche le richieste al cloud già in corso nel server di Filow. Non ferma le attività degli agenti. Prima, una richiesta preparata poco prima del cambio poteva ancora partire. Se il server interno di Filow si ferma, Filow lo riavvia e la finestra resta aperta.
+
+Quando Filow fa clic e scrive in un'app al posto tuo, chiede conferma prima di eliminare, uscire, chiudere o disconnettersi. Su alcuni PC senza scheda grafica, OK Filow può cominciare a leggere lo schermo su questo PC mentre stai ancora parlando.
+
 # Filow 0.9.48 (Beta interna)
 
 Attiva «Guarda il mio schermo» e scegli «Salva immagine» nella barra di disegno o nei controlli di disegno dell’area di notifica. Filow salva quello schermo con i tratti visibili in un PNG nella sottocartella Filow di Immagini. La barra, l’avviso sulla visibilità dei tratti e la conferma del salvataggio restano fuori dall’immagine. Se dopo quattro controlli l’area della barra ha ancora il suo colore di sfondo, Filow non salva l’immagine. Le altre finestre di Filow possono comparire. Filow salva solo su richiesta e non invia nulla.

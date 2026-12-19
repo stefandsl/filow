@@ -9,6 +9,14 @@ WHAT'S NEW
 All versions: https://github.com/stefandsl/filow-releases/releases
 Report a problem: in Filow, open the Filow menu > Report a problem. Filow saves a report file that you send privately; it sends nothing itself.
 
+# Filow 0.9.49 (Internal beta)
+
+On Windows, OK Filow blacks out the password fields it finds in pictures of your screen. If Filow cannot check a picture for password fields, that picture does not leave your PC: Filow sends only your words.
+
+Offline mode now also stops cloud requests that are already running in Filow's server. It does not stop agent jobs. Before, a request prepared just before you switched could still go out. If Filow's built-in server stops, Filow restarts it and your window stays open.
+
+When Filow clicks and types in an app for you, it asks before it deletes, quits, closes or signs out. On some PCs without a graphics card, OK Filow can start reading your screen on this PC while you are still speaking.
+
 # Filow 0.9.48 (Internal beta)
 
 With “Look at my screen” on, choose “Save picture” on the drawing toolbar or in the tray drawing controls. Filow saves that screen and its visible ink as a PNG in the Filow folder inside Pictures. The toolbar, ink visibility warning and save notice stay out of the picture. If the toolbar area still matches its background colour after four checks, Filow skips the save. Other Filow windows may appear. Filow saves only when you ask and sends nothing.

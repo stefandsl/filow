@@ -717,6 +717,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
     const copy = path.join(outDir, `${name}.exe`);
     fs.copyFileSync(exe, copy);
     const { PRIORITY_ABOVE_NORMAL: above, PRIORITY_NORMAL: normal, PRIORITY_BELOW_NORMAL: below, PRIORITY_LOW: idle } = os.constants.priority;
+    const own = os.getPriority(process.pid); // the CI runner starts the tests below normal already
     const running: ReturnType<typeof spawn>[] = [];
     const program = () => { const p = spawn(copy, [], { windowsHide: true, stdio: ["pipe", "ignore", "ignore"] }); running.push(p); return p.pid!; };
     const becomes = (pid: number, value: number) => vi.waitFor(() => expect(os.getPriority(pid)).toBe(value), { timeout: 5000, interval: 20 });
@@ -734,7 +735,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       expect([a, b, lower].map((pid) => os.getPriority(pid))).toEqual([below, below, idle]);
       // a second press before the first is over changes no record
       expect(await r.priority(true)).toBe(2);
-      expect(os.getPriority(process.pid)).not.toBe(below);
+      expect(os.getPriority(process.pid)).toBe(own);
       // nothing but what was lowered is put back: not the user's own choice, not one started meanwhile
       const later = program();
       os.setPriority(later, below);

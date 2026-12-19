@@ -9,6 +9,14 @@ NOUTĂȚI
 Toate versiunile: https://github.com/stefandsl/filow-releases/releases
 Raportează o problemă: în Filow, deschide meniul Filow > Raportează o problemă. Filow salvează un fișier de raport pe care îl trimiți tu, în privat; aplicația nu trimite nimic singură.
 
+# Filow 0.9.49 (Beta internă)
+
+Pe Windows, OK Filow acoperă cu negru câmpurile de parolă pe care le găsește în imaginile ecranului. Dacă Filow nu poate verifica dacă o imagine conține câmpuri de parolă, imaginea nu părăsește PC-ul: Filow trimite doar cuvintele tale.
+
+Modul offline oprește acum și cererile către cloud aflate deja în curs în serverul Filow. Nu oprește sarcinile agenților. Înainte, o cerere pregătită chiar înainte de comutare putea să mai plece. Dacă serverul intern al Filow se oprește, Filow îl repornește, iar fereastra rămâne deschisă.
+
+Când Filow dă clic și scrie într-o aplicație în locul tău, îți cere confirmarea înainte să șteargă, să iasă, să închidă sau să se deconecteze. Pe unele PC-uri fără placă grafică, OK Filow poate începe să citească ecranul pe acest PC în timp ce încă vorbești.
+
 # Filow 0.9.48 (Beta internă)
 
 Activează „Uită-te la ecranul meu” și alege „Salvează imaginea” din bara de desen sau din comenzile de desen din zona de notificare. Filow salvează ecranul ales și urmele vizibile într-un fișier PNG, în dosarul Filow din Imagini. Bara de desen, avertismentul privind vizibilitatea desenului și confirmarea salvării nu apar în imagine. Dacă după patru verificări zona barei are încă aceeași culoare ca fundalul ei, Filow nu salvează imaginea. Alte ferestre Filow pot apărea. Filow salvează doar la cerere și nu trimite nimic.

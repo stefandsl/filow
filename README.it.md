@@ -73,6 +73,10 @@ Scrivi un aggiornamento nel **Resoconto dei progressi** o pronuncialo durante l�
 
 A mezzanotte, secondo l’ora locale, la lista di domani diventa quella di oggi. Le attività precedenti ancora aperte compaiono nella lista di oggi. Quando riapri Giorno per giorno il microfono è spento.
 
+## Novità della 0.9.49
+
+Su Windows, OK Filow copre di nero i campi password che trova nelle immagini dello schermo. La **modalità offline** ora ferma anche le richieste al cloud già in corso nel server di Filow. [Leggi le note di rilascio in inglese](docs/releases/0.9.49.md).
+
 ## Novità della 0.9.48
 
 Scegli **Salva immagine** mentre disegni per salvare lo schermo con i tuoi segni in formato PNG nella cartella Immagini. Puoi disegnare e toccare la barra con la penna o con un dito. [Leggi le note di rilascio in inglese](docs/releases/0.9.48.md).

@@ -71,6 +71,10 @@ Type a progress update under **Progress report** or say it while listening. Chec
 
 Tomorrow’s list becomes today’s list at local midnight. Earlier unfinished tasks carry forward. Reopen Day-by-day to continue with the microphone off.
 
+## What's new in 0.9.49
+
+On Windows, OK Filow blacks out the password fields it finds in pictures of your screen. **Offline mode** now also stops cloud requests that are already running in Filow's server. [Read the release notes](docs/releases/0.9.49.md).
+
 ## What's new in 0.9.48
 
 Choose **Save picture** while drawing to keep a PNG of your annotated screen in Pictures. You can draw and tap the toolbar with a pen or finger. [Read the release notes](docs/releases/0.9.48.md).
