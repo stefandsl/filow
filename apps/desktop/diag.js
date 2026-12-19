@@ -65,9 +65,9 @@ function lastWholeLines(text, max) {
 
 /** A stack line: where in Filow's own code, without the folder it is installed in. Anything else is cut like a line. */
 function stackLine(line) {
-  const own = /^(\s+at )([\w$.<>\[\] ]{1,120} \()?.*?((?:app\.asar(?:\.unpacked)?|node_modules|resources[\\/](?:app|server))[\\/][\w@$.\\/()[\]-]{1,300}:\d+:\d+)\)?$/.exec(line);
+  const own = /^(\s+at )([\w$.<>[\] ]{1,120} \()?.*?((?:app\.asar(?:\.unpacked)?|node_modules|resources[\\/](?:app|server))[\\/][\w@$.\\/()[\]-]{1,300}:\d+:\d+)\)?$/.exec(line);
   if (own) return own[1] + (own[2] || "(") + own[3] + ")";
-  return /^\s+at [\w$.<>\[\] ]{1,120} \((?:node:[\w/]+:\d+:\d+|native|<anonymous>)\)$/.test(line) ? line : "    at " + CUT;
+  return /^\s+at [\w$.<>[\] ]{1,120} \((?:node:[\w/]+:\d+:\d+|native|<anonymous>)\)$/.test(line) ? line : "    at " + CUT;
 }
 
 /**
@@ -75,7 +75,7 @@ function stackLine(line) {
  * the stack of a crash. Every other line (what another program printed, a kind added later) is counted, not
  * copied: redact() can only mask what it recognises, and the report may become a public issue.
  */
-function reportLines(text, max) {
+function reportLines(text, max, mask = (line) => line) {
   const kept = [];
   let other = 0, stack = false;
   for (const line of String(text || "").split(/\r?\n/)) {
@@ -83,7 +83,7 @@ function reportLines(text, max) {
     const own = /^(\d{4}-\d\d-\d\dT[\d:.]+Z )(.*)$/.exec(line);
     stack = own ? reportable(own[2]) : stack && /^\s+at \S/.test(line);
     if (!stack) other += 1;
-    else kept.push((own ? own[1] + cutPersonal(own[2]) : stackLine(line)).slice(0, LINE_MAX));
+    else kept.push(mask(own ? own[1] + cutPersonal(own[2]) : stackLine(line)).slice(0, LINE_MAX)); // masked first: half a key is not recognised
   }
   let from = kept.length, size = 0;
   while (from > 0 && size + kept[from - 1].length + 1 <= max) size += kept[--from].length + 1;

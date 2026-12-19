@@ -69,6 +69,10 @@ describe("the log lines of a report", () => {
     expect(reportLines(`${at}startup: one (1 ms)\n${at}stt: ${"x ".repeat(9000)}`, 6000)).toContain("startup: one");
   });
 
+  it("masks a line before it shortens it, so no key is cut in half and kept", () => {
+    for (let n = 540; n < 575; n++) expect(reportLines(`${at}stt: ${"x".repeat(n - at.length - 5)} ${KEY_SHAPED}`, 6000, redact)).not.toContain("sk-or");
+  });
+
   it("says where a start failed, and why", () => {
     const main = require("node:fs").readFileSync(require("node:path").join(__dirname, "main.js"), "utf8");
     const shapes = [...main.matchAll(/logLine\(`(startup (?:failed at|watchdog)[^`]*)`/g)].map((m) => m[1].replace(/\$\{[^}]*\}/g, "x"));

@@ -131,6 +131,8 @@ function partChecks({ fork, dir, platform = process.platform, arch = process.arc
     ["hold keys", () => {
       const { uIOhook } = require("./uiohook").loadUiohook(); // loaded, never started: no key is seen
       if (typeof uIOhook?.start !== "function") throw new Error("the keyboard library has no start");
+      // Without Filow's own build the app goes on with the stock one, which Windows can refuse (uiohook.js).
+      if (platform === "win32" && arch === "x64" && !require("./uiohook").nativeDir()) throw new Error("Filow's own keyboard library is missing");
     }],
     ["updater", () => {
       if (typeof require("./vendor/electron-updater").NsisUpdater !== "function") throw new Error("the updater is not complete");

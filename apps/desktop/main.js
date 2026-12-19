@@ -2648,7 +2648,7 @@ async function reportSections() {
     // keep: short and the first thing an agent needs, so the issue link never cuts it
     { id: "dictation", text: clean(dictationFacts), keep: true },
     { id: "take", text: clean(diag.cutPersonal(lastTakeLog)) },
-    { id: "log", text: clean(diag.reportLines(readLog(), 6000)) || "(no log)" },
+    { id: "log", text: diag.reportLines(readLog(), 6000, clean) || "(no log)" },
   ];
 }
 
