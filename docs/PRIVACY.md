@@ -137,7 +137,7 @@ FreeLLMAPI's own description says it is for personal experimentation: a school o
 check the terms of the providers behind it before using it.
 
 **Offline mode** (Filow menu) stops every request that would leave your computer, including the
-update check and the public link.
+update check and the public link. It stays on when you restart Filow, until you switch it off.
 
 **Names in whiteboard questions.** Some online accounts hide names in what you send before the
 model sees it, so a lesson about "the Krebs cycle" would be written about something else. When

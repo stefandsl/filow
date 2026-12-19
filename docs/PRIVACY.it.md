@@ -143,7 +143,7 @@ computer. La descrizione stessa di FreeLLMAPI dice che è per sperimentazione pe
 un'azienda dovrebbe controllare le condizioni dei fornitori che ci stanno dietro prima di usarlo.
 
 **La modalità offline** (menu Filow) blocca ogni richiesta che uscirebbe dal tuo computer, compresi
-il controllo degli aggiornamenti e il link pubblico.
+il controllo degli aggiornamenti e il link pubblico. Resta attiva quando riavvii Filow, finché non la disattivi.
 
 **Nomi nelle domande alla lavagna.** Alcuni account online nascondono i nomi in ciò che invii
 prima che il modello lo veda, così una lezione sul "ciclo di Krebs" parlerebbe d'altro. Quando

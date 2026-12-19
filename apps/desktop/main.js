@@ -234,6 +234,10 @@ function loadSettings() {
   } catch {
     /* first run */
   }
+  // Offline stays on until the user switches it off. Set here, before anything can ask the network;
+  // FILOW_OFFLINE=1 in the environment or the profile .env wins over a saved "off".
+  if (settings.offline === true) process.env.FILOW_OFFLINE = "1";
+  offline = process.env.FILOW_OFFLINE === "1";
   // Older shells wrote true/true automatically. Each launch starts on the LAN.
   // Record an off choice in the old format so reopening with an older shell also stays local.
   if (settings.remoteShare !== false || settings.remoteShareChosen !== true) {
@@ -2508,6 +2512,11 @@ const STARTUP_WATCHDOG_MS = 90000;
  */
 let offline = process.env.FILOW_OFFLINE === "1";
 let changingOffline = false;
+/** Keeps the menu's choice for the next start. A failed save must not stop the switch; the next save writes it. */
+function rememberOffline(value) {
+  settings.offline = value;
+  try { saveSettings(); } catch (err) { logLine(`offline: choice not saved: ${err.message}`); }
+}
 async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
   // Offline holds from the press: new requests are refused and running work stops before the web server
   // answers. Online only counts once the web server has followed.
@@ -2665,7 +2674,9 @@ function buildMenu(win) {
           changingOffline = true;
           item.enabled = false;
           try {
+            if (value) rememberOffline(true);
             await applyOffline(win, value);
+            if (!value) rememberOffline(false);
           } finally {
             changingOffline = false;
             if (!quitting) buildMenu(win);

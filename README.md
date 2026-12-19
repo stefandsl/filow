@@ -695,7 +695,7 @@ Open **Settings** in the app (or `/settings/local`). You can run the decision mo
 
 On a Debian server, run Ollama on the same box and set `OLLAMA_URL=http://127.0.0.1:11434` and `DECISION_PROVIDER=clef-local` in `apps/web/.env.local`.
 
-With `FILOW_OFFLINE=1`, script translation and cloud speech tokens are unavailable, and the PII server health probe is skipped. Generation uses the configured Ollama without a cloud fallback; document import parses files locally. The desktop keeps offline settings from the profile `.env`, stops active public tunnels when offline is enabled, and refuses speech-model downloads and Ollama installation with an explanatory message. **Report a problem** offers to copy the report to the clipboard for later review instead of opening a browser. Install models before going offline. The local-model **Pull** endpoint still delegates to Ollama on this machine; Ollama manages its own model downloads.
+With `FILOW_OFFLINE=1`, script translation and cloud speech tokens are unavailable, and the PII server health probe is skipped. Generation uses the configured Ollama without a cloud fallback; document import parses files locally. The desktop keeps the menu's Offline choice for the next start; `FILOW_OFFLINE=1` in the profile `.env` turns Offline on at every start. It stops active public tunnels when offline is enabled, and refuses speech-model downloads and Ollama installation with an explanatory message. **Report a problem** offers to copy the report to the clipboard for later review instead of opening a browser. Install models before going offline. The local-model **Pull** endpoint still delegates to Ollama on this machine; Ollama manages its own model downloads.
 
 ## Screen Sense
 

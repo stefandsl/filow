@@ -201,6 +201,41 @@ describe("Step 4 desktop offline seams", () => {
     expect(seen).toEqual([true, false]);
     expect(sent.at(-1)).toEqual(["offline", false]);
   });
+  // The choice in the menu holds until the user changes it, so the next start reads it before anything asks the network.
+  const offlineItem = (f: ReturnType<typeof fixture>) => f.menu.mock.calls.at(-1)![0].flatMap((m: any) => m.submenu ?? []).find((i: any) => i.label === t("menu.offline", "en"));
+  const savedOffline = (f: ReturnType<typeof fixture>) => f.writeFileSync.mock.calls.filter(([file]) => String(file).includes("settings.json")).map(([, text]) => JSON.parse(String(text)).offline);
+  const menuWin = () => ({ webContents: Object.assign(new EventEmitter(), { send() {} }), isDestroyed: () => false });
+  it("the menu saves Offline, at once when it goes on and after the server when it goes off", async () => {
+    const f = fixture(); f.api.setLang("en"); f.api.buildMenu(menuWin());
+    const on = offlineItem(f).click({ checked: true });
+    expect(savedOffline(f), "saved before anything can fail").toEqual([true]);
+    await on;
+    const off = offlineItem(f).click({ checked: false });
+    expect(savedOffline(f), "not before the server followed").toEqual([true]);
+    await off;
+    expect(savedOffline(f)).toEqual([true, false]);
+  });
+  it("a full disk does not keep Offline from going on", async () => {
+    const f = fixture(); f.api.setLang("en"); f.api.buildMenu(menuWin());
+    f.writeFileSync.mockImplementation(() => { throw new Error("ENOSPC"); });
+    await offlineItem(f).click({ checked: true });
+    expect(f.env.FILOW_OFFLINE).toBe("1");
+    expect(f.blocked("https://cloud.invalid/upload")).toBe(true);
+    expect(f.api.settings().offline, "the next save writes it").toBe(true);
+  });
+  it("a saved Offline holds from the moment the settings load", async () => {
+    const f = fixture({}, { updateFeed: true }); f.fsReads.mockReturnValue(JSON.stringify({ offline: true, remoteShareChosen: true }));
+    f.api.loadSettings();
+    expect(f.env.FILOW_OFFLINE, "the servers start with it").toBe("1");
+    await f.api.checkForUpdates({ manual: true }); expect(f.checkForUpdates, "before the main window is there").not.toHaveBeenCalled();
+    await f.api.startupOffline();
+    expect(f.blocked("https://cloud.invalid/upload")).toBe(true);
+  });
+  it.each([[{ offline: false }, "1", "1"], [{ offline: false }, "", ""], [{}, "", ""], [{ offline: "yes" }, "", ""]])("saved %o with FILOW_OFFLINE=%s starts as %s", (saved, env, want) => {
+    const f = fixture({ FILOW_OFFLINE: env }); f.fsReads.mockReturnValue(JSON.stringify({ ...saved, remoteShareChosen: true }));
+    f.api.loadSettings();
+    expect(f.env.FILOW_OFFLINE).toBe(want);
+  });
   it("offline reaches the server and the public link also when the window is gone or a stop fails", async () => {
     const f = fixture(); const kill = vi.fn();
     f.api.tunnels.procs.push({ kill }); f.api.tunnels.web = "https://fake.trycloudflare.com";
