@@ -8,10 +8,14 @@ const A = "0.9.90", B = "0.9.91", C = "0.9.92";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 async function until(what, f, ms = 120_000) { const end = Date.now() + ms; for (;;) { let v; try { v = await f(); } catch { v = null; } if (v) return v; if (Date.now() > end) throw new Error(`timeout: ${what}`); await sleep(250); } }
-const ps = (script, ...args) => spawnSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(HERE, script), ...args], { encoding: "utf8" });
+// Not spawnSync: the update server below runs in this process and must answer while a click is awaited.
+const ps = (script, ...args) => new Promise((done) => {
+  const p = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(HERE, script), ...args]); let stdout = "", stderr = "";
+  p.stdout.on("data", (d) => { stdout += d; }); p.stderr.on("data", (d) => { stderr += d; }); p.on("close", (status) => done({ status, stdout, stderr }));
+});
 let shot = 0;
-function click(button, text, seconds = 90) {
-  const r = ps("click.ps1", "-Button", button, "-Text", text, "-Seconds", `${seconds}`, "-Shot", path.join(SHOTS, `${String(++shot).padStart(2, "0")}.png`));
+async function click(button, text, seconds = 90) {
+  const r = await ps("click.ps1", "-Button", button, "-Text", text, "-Seconds", `${seconds}`, "-Shot", path.join(SHOTS, `${String(++shot).padStart(2, "0")}.png`));
   say(`box with "${text}":`, (r.stdout || r.stderr).trim().replace(/\s*\r?\n\s*/g, " | "));
   if (r.status !== 0) throw new Error(`no button "${button}"`);
 }
@@ -43,7 +47,7 @@ async function update(to) {
   const m = marks(); start();
   await after(m, "main window shown"); await page("window.filow.checkForUpdates()");
   await after(m, `update: downloaded ${to}`, 240_000);
-  click("Restart now", `Filow ${to} is ready.`);
+  await click("Restart now", `Filow ${to} is ready.`);
 }
 try {
   say("install", A);
@@ -58,7 +62,7 @@ try {
   say("--- 1. a new version with a file missing");
   await update(B);
   let m = marks();
-  click(`Go back to ${A}`, "Filow failed to start", 240);
+  await click(`Go back to ${A}`, "Filow failed to start", 240);
   check("the box came before the app was loaded", log().includes("startup failed before the app was loaded"));
   await after(m, "main window shown", 240_000);
   check(`${A} is back and runs`, version() === A);
@@ -75,8 +79,8 @@ try {
   check(`${C} is installed`, version() === C);
   const server = path.join(install, "resources", "app", "apps", "web", "server.js"); check("server file found", fs.existsSync(server)); fs.rmSync(server);
   start();
-  click("Try again", `Filow ${C} did not finish starting last time.`);
-  click(`Go back to ${A}`, "Filow failed to start", 420);
+  await click("Try again", `Filow ${C} did not finish starting last time.`);
+  await click(`Go back to ${A}`, "Filow failed to start", 420);
   m = marks();
   await after(m, "main window shown", 240_000);
   check(`${A} is back and runs again`, version() === A);
@@ -91,7 +95,7 @@ try {
   check("the kept copy is gone", !fs.existsSync(kept()));
   await kill(); m = marks(); start(); await after(m, "main window shown");
   check("no question at the next start", !log().slice(m).includes("did not finish"));
-} catch (err) { say("FAIL", err.message); process.exitCode = 1; ps("click.ps1", "-Button", "-", "-Text", "-", "-Seconds", "0", "-Shot", path.join(SHOTS, "failed.png")); }
+} catch (err) { say("FAIL", err.message); process.exitCode = 1; await ps("click.ps1", "-Button", "-", "-Text", "-", "-Seconds", "0", "-Shot", path.join(SHOTS, "failed.png")); }
 finally {
   if (profile && fs.existsSync(path.join(profile, "startup.log"))) console.log(log().split("\n").filter((l) => /update:|startup failed|main window shown|Filow \d/.test(l)).map((l) => l.slice(0, 200)).join("\n"));
   spawnSync("taskkill", ["/IM", "Filow.exe", "/T", "/F"]);
