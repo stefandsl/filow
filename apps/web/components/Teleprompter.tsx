@@ -223,12 +223,13 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
     refocusIfLost(eng.recording ? stopButtonRef.current : startButtonRef.current, document);
   }, [eng.recording]);
 
-  const pushLog = useCallback((line: string) => {
-    setLog((l) => {
-      const next = [...l.slice(-30), `${new Date().toLocaleTimeString()}  ${line}`];
-      desktopBridge()?.takeLog?.(next.join("\n")); // kept by the desktop shell for "Report a problem"
-      return next;
-    });
+  const reported = useRef<string[]>([]);
+  /** `forReport`: what "Report a problem" gets instead, for a line that names the user's file or shows their screen. */
+  const pushLog = useCallback((line: string, forReport = line) => {
+    const at = new Date().toLocaleTimeString();
+    setLog((l) => [...l.slice(-30), `${at}  ${line}`]);
+    reported.current = [...reported.current.slice(-30), `${at}  ${forReport}`];
+    desktopBridge()?.takeLog?.(reported.current.join("\n"));
   }, []);
 
   // ---- Screen Sense (ARCHITECTURE.md §6) --------------------------------
@@ -244,7 +245,8 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
       const out = (await res.json()) as ImportResponse & { error?: string };
       if (!res.ok) throw new Error(out.error ?? `import failed (${res.status})`);
       setPendingImport(out);
-      pushLog(`Imported ${file.name}: ${out.script.sections.length} sections from ${out.pages} ${out.kind === "pptx" ? "slides" : "pages"}`);
+      const read = `${out.script.sections.length} sections from ${out.pages} ${out.kind === "pptx" ? "slides" : "pages"}`;
+      pushLog(`Imported ${file.name}: ${read}`, `Imported a file: ${read}`);
     } catch (err) {
       setImportError((err as Error).message);
       pushLog(`Import: ${(err as Error).message}`);

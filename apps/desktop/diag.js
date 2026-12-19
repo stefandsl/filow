@@ -27,6 +27,44 @@ function redact(text, { home = "", user = "" } = {}) {
   return s;
 }
 
+/** The kinds of startup.log line a report may hold: how Filow's own line starts. */
+const KINDS = ["about", "asked the Ollama app", "cloudflared", "CRASH", "daily", "dictation", "firewall rule", "freellm", "ink", "LOAD", "local AI", "main window shown",
+  "migration", "models", "offline", "okfilow", "okfilow agents", "okfilow failed to start", "okfilow overlay", "okfilow panel", "okfilow tray",
+  "Ollama", "PowerPoint registration", "public link", "report", "s1", "second launch", "secrets", "self-test", "setup download stopped",
+  "splash failed", "splash shown", "started", "startup", "startup failed", "startup watchdog", "stt", "take", "the Ollama app", "truecase", "tts", "tunnel",
+  "update", "web server", "welcome"];
+/** Kinds that stay out: what a computer-use step did, folders of the user, and the test switches. */
+const LEFT_OUT = ["action-driver", "computer-use", "error dialog", "migrated profile", "okfilow qa", "qa headless"];
+const startsWith = (kinds) => new RegExp(`^(?:${kinds.join("|")})(?![\\w-])`);
+const KNOWN = startsWith(KINDS), UNWANTED = startsWith(LEFT_OUT);
+/** Whether a report may hold this line of the log (without its time). */
+const reportable = (line) => KNOWN.test(line) && !UNWANTED.test(line);
+
+/** Text in quotes is somebody's words, or a name somebody gave: blanked. The names in { "name": value } stay. */
+function blankQuoted(text) {
+  return text.replace(/"\w{1,40}"\s*:|"[^"\n]*(?:"|$)|“[^”\n]*(?:”|$)|«[^»\n]*(?:»|$)/gm, (q) => (/^"\w+"\s*:$/.test(q) ? q : "<text>"));
+}
+
+/**
+ * The end of startup.log for a report: the lines whose kind is known, with quoted text blanked, and the
+ * stack of a crash. Every other line (what another program printed, a kind added later) is counted, not
+ * copied: redact() can only mask what it recognises, and the report may become a public issue.
+ */
+function reportLines(text, max) {
+  const kept = [];
+  let other = 0, stack = false;
+  for (const line of String(text || "").split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const own = /^\d{4}-\d\d-\d\dT[\d:.]+Z (.*)$/.exec(line);
+    stack = own ? reportable(own[1]) : stack && /^\s+at \S/.test(line);
+    if (stack) kept.push(blankQuoted(line));
+    else other += 1;
+  }
+  while (kept.length > 1 && kept.reduce((n, l) => n + l.length + 1, 0) > max) kept.shift();
+  if (other) kept.push(`(${other} other lines are not in this report)`);
+  return kept.join("\n").slice(-max - 60);
+}
+
 function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -89,4 +127,4 @@ function sweepDiagnostics(profile, { clear = false } = {}) {
   if (errors.length) throw new AggregateError(errors, "Diagnostic cleanup incomplete");
 }
 
-module.exports = { redact, sweepDiagnostics };
+module.exports = { redact, blankQuoted, reportLines, reportable, LEFT_OUT, sweepDiagnostics };

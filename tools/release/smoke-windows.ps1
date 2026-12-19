@@ -18,6 +18,7 @@ $report = @{ installed = $false; started = $false; exitCode = 1; sourceSha = $So
   installerSha512 = [Convert]::ToBase64String([Security.Cryptography.SHA512]::HashData([IO.File]::ReadAllBytes($Installer))) }
 $setup = $null
 $app = $null
+$selfTest = $null
 try {
   $setup = Start-Process -FilePath $Installer -ArgumentList @('/S', '/currentuser', "/D=$install") -PassThru -WindowStyle Hidden
   if (-not $setup.WaitForExit(180000)) { throw 'Installer timeout' }
@@ -43,6 +44,20 @@ try {
   $app.Refresh()
   if ($app.HasExited) { $report.started = $false; throw 'App exited immediately after its first window' }
   if ((Get-Content $log -Raw) -match 'startup failed') { $report.started = $false; throw 'Startup failed after its first window' }
+  # The first window needs few of the app's parts. Its own check loads the rest: the speech, punctuation and
+  # keyboard libraries, the helper programs, every window's bridge and every page (apps/desktop/self-test.js).
+  & taskkill /PID $app.Id /T /F | Out-Null
+  $checkDir = Join-Path $base 'self-test'
+  $selfTest = Start-Process -FilePath (Join-Path $install 'Filow.exe') -ArgumentList "--self-test=$checkDir" -PassThru -WindowStyle Normal
+  $null = $selfTest.Handle # without it ExitCode stays empty
+  if (-not $selfTest.WaitForExit(150000)) { throw 'Self-test timeout' }
+  $checkFile = Join-Path $checkDir 'result.json'
+  if (-not (Test-Path $checkFile)) { throw "Self-test left no result, exit $($selfTest.ExitCode)" }
+  $checks = (Get-Content $checkFile -Raw | ConvertFrom-Json)
+  # Names only: the details can hold paths and addresses.
+  $failed = @($checks.checks | Where-Object { -not $_.ok } | ForEach-Object name)
+  Write-Host "Self-test: $(@($checks.checks).Count) parts, failed=[$($failed -join ', ')]"
+  if ($selfTest.ExitCode -ne 0 -or $checks.ok -ne $true) { throw 'Self-test failed' }
   $report.exitCode = 0
 } catch {
   # Report only fixed milestones and error categories. Raw logs can include URLs and credentials.
@@ -57,7 +72,7 @@ try {
   Write-Host "Startup milestones=[$($milestones -join ', ')] Electron errors=[$($errors -join ', ')]"
   throw
 } finally {
-  foreach ($p in @($app, $setup)) {
+  foreach ($p in @($app, $selfTest, $setup)) {
     if ($null -ne $p -and -not $p.HasExited) { & taskkill /PID $p.Id /T /F | Out-Null }
   }
   # Also catch a renderer orphaned by an early main-process exit, scoped to this random install directory.

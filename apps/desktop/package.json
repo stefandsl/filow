@@ -96,6 +96,7 @@
       "integrity.js",
       "diag.js",
       "single-instance.js",
+      "self-test.js",
       "mac-permissions.js",
       "about.js",
       "about-preload.js",

@@ -29,7 +29,7 @@ export type ScreenSenseStatus = "idle" | "watching" | "unsupported";
  * Owns the capture loop (§6.1), the cost dial (§6.5) and the hotkey region flow.
  * Policy lives in @filow/core; this hook only moves frames and state.
  */
-export function useScreenSense(engine: Engine, state: SessionState, log: (line: string) => void) {
+export function useScreenSense(engine: Engine, state: SessionState, log: (line: string, forReport?: string) => void) {
   const [mode, setMode] = useState<ScreenMode>("balanced");
   const t = useT();
   const [status, setStatus] = useState<ScreenSenseStatus>("idle");
@@ -120,7 +120,8 @@ export function useScreenSense(engine: Engine, state: SessionState, log: (line: 
         }
         const seen = done.value;
         engine.feedScreen(seen.summary, seen.cost);
-        log(`Screen Sense (${why}): ${seen.summary.unavailable ?? seen.summary.shows.slice(0, 80)} · ${seen.latencyMs} ms`);
+        const read = (what: string) => `Screen Sense (${why}): ${seen.summary.unavailable ?? what} · ${seen.latencyMs} ms`;
+        log(read(seen.summary.shows.slice(0, 80)), read("read"));
         return true;
       } catch (err) {
         // Keep the last good summary; forget the thumbnail so the loop retries this frame next tick.
@@ -155,7 +156,7 @@ export function useScreenSense(engine: Engine, state: SessionState, log: (line: 
       setStatus("watching");
       setLabel(name);
       cueCursor.current = engine.transcript.length;
-      log(`Screen Sense: watching ${name}`);
+      log(`Screen Sense: watching ${name}`, `Screen Sense: watching a ${kind}`);
       notifyUser(t("screen.notifyOn", { label: name }), t("screen.notifyOnBody"));
       // lastThumb is null, so the loop's next tick sends the first frame.
     },

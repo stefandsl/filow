@@ -7,6 +7,14 @@
 //     engine at a public session server; local servers stay on 127.0.0.1.
 const { app, BrowserWindow, Menu, shell, session, dialog: electronDialog, desktopCapturer, globalShortcut: electronShortcuts, ipcMain, screen, nativeTheme, systemPreferences, Notification, clipboard: electronClipboard } = require("electron");
 
+// `--self-test=<new folder>` (self-test.js): checks the parts of this copy instead of starting Filow. First of
+// all, because it gives the run a profile and ports of its own before anything below reads them.
+const SELF_TEST = require("./self-test").prepare(process.argv, process.env);
+if (SELF_TEST?.error) {
+  console.error(SELF_TEST.error);
+  process.exit(2);
+}
+
 // Links leave the app only as web or mail addresses: never file:, custom protocols or scripts.
 function openExternalSafe(url) {
   let u;
@@ -2463,7 +2471,7 @@ function secretBox() {
 }
 
 /** Where Filow's own servers listen: every interface for the phone on the Wi-Fi, this computer only in hosted mode. */
-const serverHost = () => (process.env.FILOW_SESSION_URL ||
+const serverHost = () => (SELF_TEST || process.env.FILOW_SESSION_URL ||
   (app.isPackaged && require("./qa.js").isQaBuild(app) && process.env.FILOW_PRIVATE_LAN !== "1") ? "127.0.0.1" : "0.0.0.0");
 let web;
 function changeWebEnv(changes) {
@@ -2597,16 +2605,11 @@ appOn("diag:takeLog", (_e, text) => {
 appOn("diag:report", () => void reportProblem());
 appOn("about:open", (_e, view) => void about().open(view === "report" ? "report" : "about"));
 
-function tailOf(file, maxChars) {
-  try {
-    const s = fs.readFileSync(file, "utf8");
-    return s.length > maxChars ? s.slice(-maxChars) : s;
-  } catch {
-    return "(no log)";
-  }
+function readLog() {
+  try { return fs.readFileSync(path.join(userData, "startup.log"), "utf8"); } catch { return ""; }
 }
 
-/** The report's sections (about.js titles them): system, the last take's log, the end of startup.log, all masked. */
+/** The report's sections (about.js titles them): system, the last take's log, the known lines at the end of startup.log, all masked. */
 async function reportSections() {
   let gpu = "";
   try {
@@ -2644,8 +2647,8 @@ async function reportSections() {
     { id: "system", text: system },
     // keep: short and the first thing an agent needs, so the issue link never cuts it
     { id: "dictation", text: clean(dictationFacts), keep: true },
-    { id: "take", text: clean(lastTakeLog) },
-    { id: "log", text: clean(tailOf(path.join(userData, "startup.log"), 6000)) },
+    { id: "take", text: clean(diag.blankQuoted(lastTakeLog)) },
+    { id: "log", text: clean(diag.reportLines(readLog(), 6000)) || "(no log)" },
   ];
 }
 
@@ -3117,6 +3120,7 @@ async function loadFirstPage(win) {
  */
 let startupFailureShown = false;
 function failStartup(err) {
+  if (SELF_TEST) return logLine(`self-test: ${err && err.stack ? err.stack : err}`); // no box: its check of the servers fails
   if (quitting || startupFailureShown) return;
   startupFailureShown = true;
   web?.stop();
@@ -3153,7 +3157,29 @@ function failStartup(err) {
 }
 
 app.setAppUserModelId(privateAppId || "com.intelliprompter.app");
-if (firstInstance) app.whenReady().then(main);
+/** Instead of main(): no window, menu, tray or shortcut is made, and every permission a page asks for is refused. */
+async function selfTest() {
+  startupTransition = true; // its hidden windows come and go: the last one closing must not quit
+  const { allChecks, refusePermissions, runChecks, TIMEOUT_MS } = require("./self-test");
+  const leave = (code) => { web?.stop(); app.exit(code); };
+  setTimeout(() => { logLine("self-test: not done in time"); leave(1); }, TIMEOUT_MS);
+  installCsp();
+  refusePermissions(session.defaultSession);
+  const checks = allChecks({
+    BrowserWindow, dir: SELF_TEST.dir, appUrl: APP_URL, sessionUrl: `http://127.0.0.1:${SESSION_PORT}`, answers: waitFor,
+    fork: (script) => require("electron").utilityProcess.fork(script, [], { serviceName: "Filow punctuation", stdio: "ignore" }),
+    start: async () => {
+      const taken = await require("./ports").takenPorts([PORT, SESSION_PORT], ["127.0.0.1"]);
+      if (taken.length) throw new Error(`port ${taken.join(", ")} is held by another program`);
+      seed(scriptFile, "script.md");
+      await startServers();
+    },
+  });
+  const info = { version: app.getVersion(), sourceSha: require("./package.json").sourceSha || "", platform: process.platform, arch: process.arch };
+  try { leave(await runChecks({ dir: SELF_TEST.dir, checks, log: logLine, info })); }
+  catch (err) { logLine(`self-test: ${err.stack || err}`); leave(1); } // a full disk: no result.json
+}
+if (firstInstance) app.whenReady().then(SELF_TEST ? selfTest : main);
 app.on("window-all-closed", () => { if (!startupTransition) app.quit(); });
 app.on("before-quit", (event) => {
   if (updaterGuard && updaterGuard.handleBeforeQuit(event)) return;
