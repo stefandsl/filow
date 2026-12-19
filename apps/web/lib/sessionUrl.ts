@@ -78,7 +78,6 @@ export type DesktopBridge = {
   migrateUiPreferences?: (patch: import("@filow/core").UiPatch) => Promise<import("@filow/core").UiResult>;
   setLang?: (lang: import("@filow/core").UiLanguage) => void;
   setTheme?: (theme: import("@filow/core").UiTheme) => void;
-  glass?: boolean;
   getOffline?: () => Promise<boolean>;
   onOffline?: (fn: (value: boolean) => void) => () => void;
   mode: "lan" | "hosted";
