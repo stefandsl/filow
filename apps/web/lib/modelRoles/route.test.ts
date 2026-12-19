@@ -223,6 +223,17 @@ describe("PUT /api/local/roles", () => {
       expect(migrated).toEqual({ id: "rig1", name: "Rig", url: RIG, secret: await box.encrypt("me:s3cret") });
       expect(await serverAddress(migrated)).toBe("http://me:s3cret@192.168.1.20:11434");
     });
+    it("reads the file again when it changed within one tick of its change time", async () => {
+      const at = new Date("2026-01-01T00:00:00Z");
+      const write = (name: string) => {
+        fs.writeFileSync(FILE, JSON.stringify({ version: 1, servers: [{ id: "rig1", name, url: RIG }], pins: {} }));
+        fs.utimesSync(FILE, at, at);
+      };
+      write("Rig");
+      expect((await readRoles(FILE)).servers[0].name).toBe("Rig");
+      write("Studio");
+      expect((await readRoles(FILE)).servers[0].name).toBe("Studio");
+    });
     it("without a key store it is refused, never written", async () => {
       expect(await (await put({ action: "addServer", url: "http://me:s3cret@192.168.1.20:11434" })).json()).toMatchObject({ code: "no_secret_store" });
       expect(fs.existsSync(FILE) ? fs.readFileSync(FILE, "utf8") : "").not.toContain("s3cret");

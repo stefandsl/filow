@@ -1,7 +1,7 @@
 // The speech models the user chose per task in Settings > Advanced ("Which model does each task").
 // The web server writes the choices to <profile>/model-roles.json (apps/web/lib/modelRoles/store.ts,
 // next to script.md); the speech pickers here read the same file. Read on every call, cached by the
-// file's change time; a missing or broken file means nothing was chosen.
+// file's change time and size; a missing or broken file means nothing was chosen.
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -16,13 +16,14 @@ let cache = null;
 /** { tracking?: key, questions?: key, dictation?: key }: the chosen speech model keys. */
 function speechPins(userData) {
   const file = rolesFile(userData);
-  let mtime;
+  let stamp;
   try {
-    mtime = fs.statSync(file).mtimeMs;
+    const st = fs.statSync(file);
+    stamp = `${st.mtimeMs}:${st.size}`; // two writes can get the same change time
   } catch {
     return {};
   }
-  if (cache && cache.file === file && cache.mtime === mtime) return cache.pins;
+  if (cache && cache.file === file && cache.stamp === stamp) return cache.pins;
   const pins = {};
   try {
     const raw = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -34,7 +35,7 @@ function speechPins(userData) {
   } catch {
     /* unreadable: nothing chosen */
   }
-  cache = { file, mtime, pins };
+  cache = { file, stamp, pins };
   return pins;
 }
 

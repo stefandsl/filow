@@ -98,3 +98,20 @@ describe("the in-use badge and the per-task rows follow the choice", () => {
     expect(u.speechRoles.tracking.can).not.toContain("reazonspeech-ja");
   });
 });
+
+it("reads the speech choice again when the file changed within one tick of its change time", () => {
+  const dir = fs.mkdtempSync(path.join(root, "roles-tick-"));
+  const file = path.join(dir, "model-roles.json"), at = new Date("2026-01-01T00:00:00Z");
+  const write = (model: string) => {
+    fs.writeFileSync(file, JSON.stringify({ version: 1, servers: [], pins: { dictation: { source: "local", model } } }));
+    fs.utimesSync(file, at, at);
+  };
+  try {
+    write("short");
+    expect(speechPin(dir, "dictation")).toBe("short");
+    write("longer-name");
+    expect(speechPin(dir, "dictation")).toBe("longer-name");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

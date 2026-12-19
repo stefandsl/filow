@@ -1,7 +1,7 @@
 // Where the per-task choices and the user's servers are kept: model-roles.json next to the script in
 // the app's profile folder (the desktop app sets FILOW_SCRIPT to <profile>/script.md). The desktop's
 // speech pickers read the same file (apps/desktop/model-roles.js). Read synchronously and cached by
-// the file's change time: the pickers ask on every call.
+// the file's change time and size: the pickers ask on every call.
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -81,16 +81,17 @@ export class KeyStoreError extends Error {
   }
 }
 
-let cache: { file: string; mtime: number; value: RolesFile } | null = null;
+let cache: { file: string; stamp: string; value: RolesFile } | null = null;
 
 export async function readRoles(file = rolesPath(), opts: { strictMigration?: boolean } = {}): Promise<RolesFile> {
-  let mtime: number;
+  let stamp: string;
   try {
-    mtime = fs.statSync(file).mtimeMs;
+    const st = fs.statSync(file);
+    stamp = `${st.mtimeMs}:${st.size}`; // two writes can get the same change time
   } catch {
     return EMPTY;
   }
-  if (cache && cache.file === file && cache.mtime === mtime) return cache.value;
+  if (cache && cache.file === file && cache.stamp === stamp) return cache.value;
   let value = EMPTY;
   let migrationFailed = false;
   try {
@@ -126,7 +127,7 @@ export async function readRoles(file = rolesPath(), opts: { strictMigration?: bo
     if (opts.strictMigration) throw new KeyStoreError();
     return value;
   }
-  cache = { file, mtime, value };
+  cache = { file, stamp, value };
   return value;
 }
 
