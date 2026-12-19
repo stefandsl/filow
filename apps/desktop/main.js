@@ -443,11 +443,17 @@ ipcMain.handle("dictation:punctuation:download", event => {
     return {
       firstRun,
       askSetup: firstRun && !settings.localAiOffered,
+      reached: firstRun ? settings.welcomeReached : undefined, // { step, practice }
       shortcuts: {
         talk: dictationCore.chordLabel(talkChord, process.platform),
         dictation: dictationCore.chordLabel(dictationChord, process.platform),
       },
     };
+  });
+  ipcMain.on("welcome:reached", (event, step, practice) => {
+    if (!uiSender(event, true) || settings.welcomeCompleted || !/^[a-z]{1,20}$/.test(step)) return;
+    settings.welcomeReached = { step, practice: practice === true };
+    try { saveSettings(); } catch (err) { logLine(`welcome: step not saved: ${err.message}`); }
   });
   ipcMain.handle("welcome:setupOffer", event => { if (!uiSender(event, true)) throw new Error("Denied"); return welcomeOfferForStep(); });
   ipcMain.handle("welcome:chooseSetup", (event, accept, cleanup, route) => {

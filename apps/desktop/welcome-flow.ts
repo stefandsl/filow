@@ -13,6 +13,16 @@ export function welcomeSteps({ firstRun, askSetup }: { firstRun: boolean; askSet
 }
 
 /**
+ * Where a first run that was cut off (a power cut, a crash, quitting from the tray) goes on. Never straight
+ * onto the microphone step: it opens the microphone, which takes a click, and if that stopped the app, every
+ * start would stop it again. A step this run does not have (the setup question was answered) starts over.
+ */
+export function resumeIndex(steps: StepId[], reached: string | undefined): number {
+  const at = steps.indexOf(reached as StepId);
+  return steps[at] === "mic" ? at - 1 : Math.max(0, at);
+}
+
+/**
  * The setup step asks "download?" only when there is something to fetch and a way to fetch it. Ready for a
  * first take does not end the offer: the rest of the recommendation is still offered (review T3 finding 4).
  */

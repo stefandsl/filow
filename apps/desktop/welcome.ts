@@ -3,7 +3,7 @@ import { t, LANG_LABELS, acceptUiSnapshot, themeFollowing, resolveUiLanguage, ty
 import { applyUiPreferences } from "../web/lib/applyUiPreferences";
 import { selectIntroCaptions, selectIntroMedia, resolveIntroCaptionText } from "./intro-captions";
 import { centeredRms, createMicMeter } from "../../packages/core/src/mic-meter";
-import { welcomeSteps, micErrorKind, micTick, startMic, micActionsShown, micFocusMove, micDeviceChange, offersDownload, offerGb, escapeAction, segmentJaPhrases, revealScrollTop, scrollBehaviorForMotion, type MicState, type StepId } from "./welcome-flow";
+import { welcomeSteps, resumeIndex, micErrorKind, micTick, startMic, micActionsShown, micFocusMove, micDeviceChange, offersDownload, offerGb, escapeAction, segmentJaPhrases, revealScrollTop, scrollBehaviorForMotion, type MicState, type StepId } from "./welcome-flow";
 import "./welcome.css";
 
 /** The speech-setup offer from the main process (apps/desktop/welcome-setup.js setupOffer). */
@@ -11,7 +11,8 @@ type SetupOffer = { screenChoice?: boolean; freellmReady?: boolean; ask: boolean
 type WelcomeShortcuts = { talk: string; dictation: string };
 type WelcomeBridge = UiBridge & {
   complete: (practice?: boolean) => Promise<UiResult>;
-  context: () => Promise<{ firstRun: boolean; askSetup: boolean; shortcuts?: WelcomeShortcuts }>;
+  context: () => Promise<{ firstRun: boolean; askSetup: boolean; shortcuts?: WelcomeShortcuts; reached?: { step: string; practice: boolean } }>;
+  reached: (step: StepId, practice: boolean) => void;
   setupOffer: () => Promise<SetupOffer>;
   chooseSetup: (accept: boolean, cleanup: boolean, route?: "local" | "freellm") => Promise<{ ok: boolean }>;
   openMicSettings: () => void;
@@ -351,6 +352,7 @@ function go(to: number) {
   errorKey = null;
   render();
   const id = steps[index];
+  if (id !== "preferences") bridge.reached(id, $<HTMLInputElement>("#live-practice").checked);
   if (id === "mic") void startMicCheck();
   if (id === "setup" && !offer) void loadOffer();
   // Screen readers hear the new step's title (its section names the step count via #progress); Enter
@@ -434,13 +436,14 @@ $<HTMLSelectElement>("#language-select").addEventListener("change", event => voi
 mountIcons(document);
 const unsubscribe = bridge.onPreferencesChanged(next => render(next));
 window.addEventListener("unload", () => { unsubscribe(); stopMic(); }, { once: true });
-void Promise.all([bridge.getPreferences(), bridge.context().catch(() => ({ firstRun: true, askSetup: false, shortcuts: undefined }))]).then(([prefsState, ctx]) => {
+void Promise.all([bridge.getPreferences(), bridge.context().catch(() => ({ firstRun: true, askSetup: false, shortcuts: undefined, reached: undefined }))]).then(([prefsState, ctx]) => {
   if (ctx.shortcuts?.talk && ctx.shortcuts?.dictation) shortcuts = ctx.shortcuts;
   steps = welcomeSteps(ctx);
   mountPrefs(document.querySelector<HTMLElement>(steps[0] === "preferences" ? '[data-step="preferences"] [data-prefs]' : "#more .rows")!);
   render(prefsState);
   window.dispatchEvent(new Event("filow:hydrated")); // shows the window
-  go(0);
+  if (ctx.reached) $<HTMLInputElement>("#live-practice").checked = ctx.reached.practice;
+  go(resumeIndex(steps, ctx.reached?.step));
   // Fetched now so it is ready before the user reaches the step, but only after "shown": the main process
   // scans the hardware for it, which takes seconds on a slow PC (it also holds the request until shown).
   if (ctx.askSetup && ctx.firstRun) void loadOffer();

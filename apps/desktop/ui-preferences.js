@@ -97,7 +97,7 @@ function createUiPreferences({ app, nativeTheme, systemPreferences, platform, ex
     return enqueue(async () => {
       try {
         if (!canComplete()) throw new Error("Shutdown or failed window");
-        await save({ ...read(), ...normalizeUiPreferences(read()), welcomeCompleted: true });
+        await save({ ...read(), ...normalizeUiPreferences(read()), welcomeCompleted: true, welcomeReached: undefined });
         committed.add("lang"); committed.add("theme");
         return { ok: true, state: refresh() };
       } catch { return { ok: false, code: "ui.saveError", state: snapshot() }; }

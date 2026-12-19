@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createMicMeter } from "../../packages/core/src/mic-meter";
 import * as welcomeFlow from "./welcome-flow";
-import { welcomeSteps, micErrorKind, micTick, MIC_HEARD_MS, MIC_SILENT_MS, startMic, micActionsShown, micFocusMove, micDeviceChange, offersDownload, escapeAction, segmentJaPhrases, type MicState } from "./welcome-flow";
+import { welcomeSteps, resumeIndex, micErrorKind, micTick, MIC_HEARD_MS, MIC_SILENT_MS, startMic, micActionsShown, micFocusMove, micDeviceChange, offersDownload, escapeAction, segmentJaPhrases, type MicState } from "./welcome-flow";
 
 describe("welcome steps", () => {
   it("guides a first run through language, microphone and setup", () => {
@@ -12,6 +12,12 @@ describe("welcome steps", () => {
   });
   it("reopened from the menu, it is the preferences page only", () => {
     expect(welcomeSteps({ firstRun: false, askSetup: true })).toEqual(["preferences"]);
+  });
+  it("goes on where a cut-off first run stopped, but never opens the microphone by itself", () => {
+    const steps = welcomeSteps({ firstRun: true, askSetup: true });
+    expect([undefined, "language", "intro", "mic", "setup", "nonsense"].map((s) => steps[resumeIndex(steps, s)])).toEqual(["language", "language", "intro", "intro", "setup", "language"]);
+    expect(resumeIndex(welcomeSteps({ firstRun: true, askSetup: false }), "setup")).toBe(0);
+    expect(resumeIndex(["preferences"], "setup")).toBe(0);
   });
 });
 

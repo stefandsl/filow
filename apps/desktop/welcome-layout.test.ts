@@ -76,6 +76,7 @@ contextBridge.exposeInMainWorld("filowWelcome", {
   },
   complete: async () => ({ ok: true, state }),
   context: async () => contextData,
+  reached: () => {},
   setupOffer: async () => ({
     ask: true, ready: false, downloadGb: 2.5, needsOllama: true,
     models: ["nemotron-streaming"], device: "pc", ramGb: 16, online: true, profile: "Balanced",

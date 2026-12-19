@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld("filowWelcome", {
   complete: practice => ipcRenderer.invoke("welcome:complete", practice === true),
   // First-run guide (docs/welcome/ONBOARDING-V2.md): which steps to show, the speech-setup offer and its answer.
   context: () => ipcRenderer.invoke("welcome:context"),
+  // The step the user is on, so that a first run that is cut off goes on there.
+  reached: (step, practice) => ipcRenderer.send("welcome:reached", step, practice === true),
   setupOffer: () => ipcRenderer.invoke("welcome:setupOffer"),
   // cleanup: the step's "S1-mini by Superwhisper" line (ticked unless the user unticked it).
   chooseSetup: (accept, cleanup, route) => ipcRenderer.invoke("welcome:chooseSetup", accept === true, cleanup !== false, route),

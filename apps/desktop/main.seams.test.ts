@@ -1048,6 +1048,23 @@ describe("welcome setup step, main process", () => {
     const expectedDict = platform === "darwin" ? "Option + Shift" : "Alt + Shift";
     expect(custom.shortcuts).toEqual({ talk: expectedTalk, dictation: expectedDict });
   });
+  it("remembers the step of a first run that is cut off, only from the welcome and only until it is completed", async () => {
+    const f = fixture({});
+    f.api.initializeUiPreferences();
+    const welcomeUrl = pathToFileURL(path.join("G:/fake", "welcome.html")).href;
+    const welcomeWin = { isDestroyed: () => false, webContents: { isDestroyed: () => false, mainFrame: { url: welcomeUrl }, getURL: () => welcomeUrl } };
+    f.api.setWelcomeWin(welcomeWin);
+    const event = { sender: welcomeWin.webContents, senderFrame: welcomeWin.webContents.mainFrame };
+    const reached = async () => (await f.ipcHandlers["welcome:context"](event)).reached;
+    expect(await reached()).toBeUndefined();
+    f.ipcListeners["welcome:reached"](event, "setup", false);
+    expect(await reached()).toEqual({ step: "setup", practice: false });
+    f.ipcListeners["welcome:reached"](event, { step: "mic" }, true);
+    f.ipcListeners["welcome:reached"]({ sender: {}, senderFrame: { url: "http://127.0.0.1:1/" } }, "intro", true);
+    expect(await reached()).toEqual({ step: "setup", practice: false });
+    f.api.patchSettings({ welcomeCompleted: true });
+    expect(await reached()).toBeUndefined();
+  });
 });
 
 // A window is filled with its backgroundColor until its page is painted (and while it reloads). When
