@@ -43,11 +43,22 @@ const kept = (f = "") => path.join(profile, "previous-version", f);
 const marks = () => log().length;
 const after = (mark, text, ms) => until(`log line "${text}"`, () => log().slice(mark).includes(text), ms);
 const check = (name, ok) => { say(ok ? "OK  " : "FAIL", name); if (!ok) process.exitCode = 1; };
-async function update(to) {
+async function update(to, how) {
   const m = marks(); start();
   await after(m, "main window shown"); await page("window.filow.checkForUpdates()");
   await after(m, `update: downloaded ${to}`, 240_000);
-  await click("Restart now", `Filow ${to} is ready.`);
+  if (how === "restart now") {
+    await click("Restart now", `Filow ${to} is ready.`);
+    const r = await ps("wizard.ps1", "-Shots", SHOTS); say("setup window:", (r.stdout || r.stderr).trim().replace(/\s*\r?\n\s*/g, " | "));
+    if (r.status !== 0) throw new Error("the setup window did not finish");
+    return;
+  }
+  await click("Later", `Filow ${to} is ready.`); await sleep(1000);
+  say("close Filow"); spawnSync("taskkill", ["/IM", "Filow.exe"]); // asks, does not force
+  await until("Filow closed", () => !running(), 60_000);
+  await until(`${to} installed silently`, () => version() === to, 240_000);
+  await sleep(5000); // the installer ends
+  start();
 }
 try {
   say("install", A);
@@ -60,7 +71,7 @@ try {
   fs.writeFileSync(path.join(profile, "script.md"), "# My own talk\n\n- keep me\n");
 
   say("--- 1. a new version with a file missing");
-  await update(B);
+  await update(B, "restart now");
   let m = marks();
   await click(`Go back to ${A}`, "Filow failed to start", 240);
   check("the box came before the app was loaded", log().includes("startup failed before the app was loaded"));
@@ -73,7 +84,7 @@ try {
 
   say("--- 2. a first start that ends without a word, then an error window");
   feed = "C"; m = marks();
-  await update(C);
+  await update(C, "at quit");
   await until("the first start of C is counted", () => JSON.parse(fs.readFileSync(kept("update.json"), "utf8")).starts === 1, 240_000);
   await kill();
   check(`${C} is installed`, version() === C);
@@ -88,7 +99,7 @@ try {
 
   say("--- 3. a good update");
   m = marks();
-  await update(C);
+  await update(C, "at quit");
   await after(m, `update: ${C} started well`, 240_000);
   await sleep(1000);
   check(`${C} runs`, version() === C && running());
