@@ -12,7 +12,6 @@ export type UiSnapshot = {
 };
 export type UiResult = { ok: true; state: UiSnapshot } | { ok: false; code: "ui.saveError" | "ui.startupError"; state: UiSnapshot };
 export type UiBridge = {
-  glass?: boolean;
   getPreferences: () => Promise<UiSnapshot>;
   updatePreferences: (patch: UiPatch) => Promise<UiResult>;
   onPreferencesChanged: (fn: (state: UiSnapshot) => void) => () => void;
