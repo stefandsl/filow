@@ -1476,7 +1476,15 @@ const rollback = require("./update-rollback").createRollback({
   version: app.getVersion(),
   logLine,
 });
-let mainStarted = false, startedTimer;
+let mainStarted = false, startedTimer, portWasTaken = false;
+/**
+ * Filow quits. After a good start the kept version can go. A start that ended early says nothing about this
+ * version when the port was taken or the user closed it at once; one that hung until the user gave up does.
+ */
+function startEnded() {
+  if (mainStarted) rollback.good();
+  else if (portWasTaken || (!startupFailureShown && performance.now() < 15_000)) rollback.closedEarly();
+}
 /** The first page is on screen, and for a while nothing ended the start: the kept version can go. */
 function startedWell() {
   mainStarted = true;
@@ -3199,7 +3207,8 @@ function failStartup(err) {
   // window closes. If the box or the window cannot be made, the plain error box and quit, as before.
   // After an update the version before it is one click away (update-rollback.js); not for a taken port (a ready
   // sentence, not an error), which another version would find taken too.
-  const previous = typeof err === "string" ? "" : rollback.previous();
+  portWasTaken = typeof err === "string";
+  const previous = portWasTaken ? "" : rollback.previous();
   let report = false;
   try {
     const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: text, buttons: [...reportButtons(), ...(previous ? [mt("goBack", { version: previous })] : [])], defaultId: 0, cancelId: 0, noLink: true });
@@ -3251,8 +3260,7 @@ app.on("window-all-closed", () => { if (!startupTransition) app.quit(); });
 app.on("before-quit", (event) => {
   if (updaterGuard && updaterGuard.handleBeforeQuit(event)) return;
   quitting = true;
-  if (mainStarted) rollback.good(); // closed by the user after a good start
-  else if (!startupFailureShown) rollback.closedEarly();
+  startEnded();
   web?.stop();
   void assistantServer?.stop();
   uiPreferences?.dispose();

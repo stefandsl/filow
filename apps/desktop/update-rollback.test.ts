@@ -134,7 +134,8 @@ describe("the desktop app", () => {
   it("offers it before anything else can fail, from the error window too, and forgets it only after a good start", () => {
     expect(main).toContain("async function main() {\n  if (await offerGoBack()) return;\n");
     expect(main).toContain("if (choice === 2) return void goBackAndQuit(previous);");
-    expect(main).toContain("if (mainStarted) rollback.good(); // closed by the user after a good start\n  else if (!startupFailureShown) rollback.closedEarly();");
+    expect(main).toContain("  quitting = true;\n  startEnded();\n");
+    expect(main).toContain("if (response !== 1) return false;\n  await goBackAndQuit(previous);\n  return true;");
     expect(main).toMatch(/showAtStart\(win\);\n {6}startedWell\(\);/);
     expect(main.match(/rollback\.good\(\)/g)).toHaveLength(2);
   });
@@ -142,22 +143,38 @@ describe("the desktop app", () => {
   /** The real lines of main.js that end a start, in one small world. */
   const world = () => {
     const part = (from: string, to: string) => { const a = main.indexOf(from); expect(a, from).toBeGreaterThan(0); return main.slice(a, main.indexOf(to, a) + to.length); };
-    const body = `let startupFailureShown = false, quitting = false, mainStarted = false, startedTimer;
+    const body = `let startupFailureShown = false, quitting = false, mainStarted = false, startedTimer, portWasTaken = false, startupTransition = false;
+      const dialog = { showErrorBox() {} }, mt = (k) => k, app = { quit: () => quit() };
+      ${part("function startEnded() {", "\n}\n")}
+      ${part("async function goBackAndQuit(previous) {", "\n}\n")}
       ${part("function startedWell() {", "\n}\n")}
-      const fail = () => { ${part("  startupFailureShown = true;\n  mainStarted = false;", "clearTimeout(startedTimer);")} };
-      const quit = () => { quitting = true; ${part("  if (mainStarted) rollback.good();", "rollback.closedEarly();")} };
-      return { startedWell, fail, quit };`;
+      const fail = (err) => { ${part("  startupFailureShown = true;\n  mainStarted = false;", "clearTimeout(startedTimer);")}
+        ${part("  portWasTaken = typeof err", "rollback.previous();")}
+        return previous; };
+      const quit = () => { quitting = true; startEnded(); };
+      return { startedWell, fail, quit, goBackAndQuit };`;
     const told: string[] = [], timers = new Map<number, () => void>();
     let n = 0;
-    const rollback = { good: () => told.push("good"), closedEarly: () => told.push("closed early") };
-    const w = new Function("rollback", "setTimeout", "clearTimeout", body)(rollback, (f: () => void) => { timers.set(++n, f); return n; }, (id: number) => timers.delete(id));
-    return { ...w, told, later: () => { for (const f of [...timers.values()]) f(); } };
+    const clock = { ms: 5000 };
+    const rollback = { previous: () => "1.0.0", goBack: async () => told.push("going back") > 0, good: () => told.push("good"), closedEarly: () => told.push("closed early") };
+    const w = new Function("rollback", "performance", "setTimeout", "clearTimeout", body)(rollback, { now: () => clock.ms }, (f: () => void) => { timers.set(++n, f); return n; }, (id: number) => timers.delete(id));
+    return { ...w, told, clock, later: () => { for (const f of [...timers.values()]) f(); } };
   };
   it("keeps the copy when the start fails after the window was shown, also when the timer is overdue", () => {
     const a = world(); a.startedWell(); a.later(); expect(a.told).toEqual(["good"]);
-    const b = world(); b.startedWell(); b.fail(); b.later(); b.quit(); expect(b.told).toEqual([]);
+    const b = world(); b.startedWell(); expect(b.fail(new Error("x"))).toBe("1.0.0"); b.later(); b.quit(); expect(b.told).toEqual([]);
     const c = world(); c.quit(); expect(c.told).toEqual(["closed early"]);
     const d = world(); d.startedWell(); d.quit(); expect(d.told).toEqual(["good"]);
+  });
+  it("counts a start that hung until the user closed it, and not one that met a taken port", async () => {
+    const hung = world(); hung.clock.ms = 16_000; hung.quit(); expect(hung.told).toEqual([]);
+    const port = world(); port.clock.ms = 60_000; expect(port.fail("the port is taken")).toBe(""); port.quit(); expect(port.told).toEqual(["closed early"]);
+    const back = world(); await back.goBackAndQuit("1.0.0"); expect(back.told).toEqual(["going back"]);
+  });
+  it("asks in the language the user chose, before the settings are loaded", () => {
+    const a = main.indexOf("async function offerGoBack() {"), part = main.slice(a, main.indexOf("\n}\n", a));
+    expect(part.indexOf("settings.lang = JSON.parse(")).toBeGreaterThan(0);
+    expect(part.indexOf("settings.lang = JSON.parse(")).toBeLessThan(part.indexOf("dialog.showMessageBox("));
   });
 
   /** boot.js itself, in a package where these files are missing. */
