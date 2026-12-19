@@ -27,6 +27,17 @@ function reusable(state, dir, copy, start) {
   }
 }
 
+/** Windows refuses a rename while another program (a virus scan, the indexer) reads a file inside: try again for up to 3 s. */
+export function renameBusy(from, to) {
+  for (let tries = 0; ; tries++) {
+    try { return fs.renameSync(from,to); }
+    catch (error) {
+      if (tries === 30 || !['EPERM','EBUSY','EACCES'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,100);
+    }
+  }
+}
+
 export function builderCheckout(state, dir, start) {
   const copy = path.join(dir,'checkout');
   const identity = operatorIdentity(state.root);
@@ -36,7 +47,7 @@ export function builderCheckout(state, dir, start) {
     const backup = fs.mkdtempSync(path.join(dir,'old-'));
     for (const item of ['checkout','git-data','report.json']) {
       const from = path.join(dir,item);
-      if (fs.existsSync(from)) fs.renameSync(from,path.join(backup,item));
+      if (fs.existsSync(from)) renameBusy(from,path.join(backup,item));
     }
     const pointer = path.join(backup,'checkout','.git');
     if (fs.lstatSync(pointer,{throwIfNoEntry:false})?.isFile() && fs.existsSync(path.join(backup,'git-data'))) {
