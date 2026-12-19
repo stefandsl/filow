@@ -59,8 +59,10 @@ function messages(sources: Record<string, string>): { calls: Call[]; unread: str
     const on = n.expression.expression.getText(src), what = n.expression.name.text;
     if (/ipcRenderer$/.test(on)) return what === "invoke" ? "invoke" : what === "send" || what === "sendSync" ? "send" : what === "on" || what === "once" ? "listen" : /^(off|remove\w*)$/.test(what) ? "unlisten" : null;
     if (/ipcMain$/.test(on)) return what === "handle" || what === "handleOnce" ? "handle" : what === "on" || what === "once" ? "on" : what === "removeHandler" ? "unhandle" : /^(off|remove\w*)$/.test(what) ? "unon" : null;
-    // whatever the sender is called; not a child process and not a socket, which send no written-out name
-    return (what === "send" || what === "postMessage") && (/(webContents|sender|wc|contents|frame|prompterActions)\??$/i.test(on) || (n.arguments[0] && ts.isStringLiteralLike(n.arguments[0]))) ? "toPage" : null;
+    if (what !== "send" && what !== "postMessage") return null;
+    if (/(webContents|sender|wc|contents|frame|prompterActions)\??$/i.test(on)) return "toPage";
+    // whatever else the sender is called, but not a worker, a child process or a socket
+    return what === "send" && n.arguments[0] && ts.isStringLiteralLike(n.arguments[0]) && !/(worker|child|proc|process|ws|socket|port|res|reply)\??$/i.test(on) ? "toPage" : null;
   };
 
   const seen = new Set<ts.Node>();
@@ -85,7 +87,7 @@ function messages(sources: Record<string, string>): { calls: Call[]; unread: str
   });
   for (const { file, src } of trees) each(src, (n) => {
     if (!ts.isCallExpression(n)) return;
-    const called = ts.isIdentifier(n.expression) ? n.expression.text : ts.isPropertyAccessExpression(n.expression) && !kindOf(src, n) ? n.expression.name.text : null;
+    const called = ts.isIdentifier(n.expression) ? n.expression.text : ts.isPropertyAccessExpression(n.expression) && /^app[A-Z]/.test(n.expression.name.text) ? n.expression.name.text : null; // deps.appHandle, not router.handle
     if (!called) return;
     // listen(ipcMain, "ink:control", fn): the emitter is handed over, so that it can be taken off again
     if (n.arguments[0]?.getText(src) === "ipcMain" && take(src, file, n, "on", n.arguments[1])) return;
@@ -94,9 +96,8 @@ function messages(sources: Record<string, string>): { calls: Call[]; unread: str
   // The net under all this: a name of one of our message families, handed to a call that was not understood.
   const families = new Set(calls.map((c) => c.channel).filter((c) => c.includes(":")).map((c) => c.split(":")[0]));
   for (const { file, src } of trees) each(src, (n) => {
-    // internalEvents never leave the main process; text.startsWith("about:blank") is an address
-    if (!ts.isCallExpression(n) || /^internalEvents\.|\.startsWith$/.test(n.expression.getText(src))) return;
-    for (const a of n.arguments) if (ts.isStringLiteralLike(a) && /^\w+(:\w+)+$/.test(a.text) && families.has(a.text.split(":")[0]) && !seen.has(a)) unread.push(`${file}: ${n.getText(src).split("\n")[0].slice(0, 60)}`);
+    if (!ts.isCallExpression(n) || /^internalEvents\./.test(n.expression.getText(src))) return; // these never leave the main process
+    for (const a of n.arguments) if (ts.isStringLiteralLike(a) && /^\w+(:\w+)+$/.test(a.text) && a.text !== "about:blank" && families.has(a.text.split(":")[0]) && !seen.has(a)) unread.push(`${file}: ${n.getText(src).split("\n")[0].slice(0, 60)}`);
   });
   return { calls, unread: [...new Set(unread)] };
 }
@@ -162,7 +163,7 @@ describe("the app, its preloads and its pages", () => {
     expect(calls.filter((c) => c.kind === "invoke" || c.kind === "send").length).toBeGreaterThan(150);
     expect(misfits(calls)).toEqual([]);
     // Names put together while running: one generic pipe for the ink layer. A new entry here is a message this test cannot see.
-    expect(unread.map((u) => u.split(":")[0]).sort()).toEqual(["ink/controller.js", "ink/preload.js"]);
+    expect(unread.filter((u) => !/^ink\/(controller|preload)\.js: .*"ink:" \+ /.test(u))).toEqual([]);
   });
 
   it("finds a missing handler, a wrong kind, a missing listener and a handler nobody calls", () => {
@@ -180,6 +181,10 @@ describe("the app, its preloads and its pages", () => {
     // whatever the sender is called, and through a helper that sits on an object
     expect(check(app + `anyFrame.send("other");`, page)).toEqual(['main.js: toPage "other" has no listen']);
     expect(check(app + `deps.appHandle("d", f);`, page)).toEqual(['main.js: handle "d" has no invoke']);
+    // ordinary code that only looks like a message
+    const other = `protocol.handle("app", f); router.handle(req); worker.postMessage("stop"); ws.send("ping"); win.loadURL("about:blank"); ipcMain.handle("about:data", f); const handle = (channel, f) => ipcMain.handle(channel, f);`;
+    const ordinary = messages({ "main.js": app + other, "preload.js": page + `ipcRenderer.invoke("about:data");` });
+    expect([misfits(ordinary.calls), ordinary.unread]).toEqual([[], []]);
     // a call that is not understood is reported, not passed over
     expect(messages({ "main.js": app, "preload.js": page + `const { invoke } = ipcRenderer; invoke("ui:z");` }).unread).toEqual(['preload.js: invoke("ui:z")']);
     expect(check(app.replace('["x", "y"]', '["x"]'), page)).toEqual(['preload.js: send "ui:y" has no on']);
