@@ -1,29 +1,44 @@
-param([string]$Button, [string]$Text, [int]$Seconds, [string]$Shot)
+param([string]$Button, [string]$Text, [int]$Seconds, [string]$Shot, [string]$Process = 'Filow')
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Boxes {
+  delegate bool Each(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Each f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  public static IntPtr[] Of(int[] ids) {
+    var all = new List<IntPtr>(); var want = new HashSet<int>(ids);
+    EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p); var s = new StringBuilder(64); GetClassName(h, s, 64);
+      if (want.Contains((int)p) && IsWindowVisible(h) && s.ToString() == "#32770") all.Add(h); return true; }, IntPtr.Zero);
+    return all.ToArray();
+  }
+}
+'@
 function Save-Screen {
   $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height
   [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $i.Save($Shot)
 }
 $all = [Windows.Automation.Condition]::TrueCondition
+$seen = ''
 $end = [DateTime]::UtcNow.AddSeconds($Seconds)
 while ([DateTime]::UtcNow -lt $end) {
-  $ids = @(Get-Process Filow -ErrorAction SilentlyContinue | % Id)
-  foreach ($w in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', $all)) {
-    try {
-      if ($ids -notcontains $w.Current.ProcessId) { continue }
-      $boxes = @($w) + @($w.FindAll('Children', $all) | ? { $_.Current.ClassName -eq '#32770' })
-      foreach ($d in $boxes) {
-        if ($d.Current.ClassName -ne '#32770') { continue }
-        $parts = @($d.FindAll('Descendants', $all)); $names = @($parts | % { $_.Current.Name } | ? { $_ })
-        if (-not ($names | ? { $_.Contains($Text) })) { continue }
-        $hit = $parts | ? { $_.Current.Name -eq $Button -and $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' } | select -First 1
-        if (-not $hit) { continue }
-        Start-Sleep -Milliseconds 500; Save-Screen
-        "buttons: " + (($parts | ? { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' } | % { $_.Current.Name }) -join ', ')
-        $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); "clicked $Button"; exit 0
-      }
-    } catch { }
-  }
+  try {
+    $ids = [int[]]@(Get-Process $Process -ErrorAction SilentlyContinue | % Id)
+    foreach ($h in [Boxes]::Of($ids)) {
+      $d = [Windows.Automation.AutomationElement]::FromHandle($h)
+      $parts = @($d.FindAll([Windows.Automation.TreeScope]::Descendants, $all))
+      $seen = ($parts | % { "$($_.Current.ControlType.ProgrammaticName -replace 'ControlType.','')='$($_.Current.Name)'" }) -join '; '
+      if (-not $seen.Contains($Text)) { continue }
+      $can = @($parts | ? { $p = $null; $_.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p) })
+      $hit = @($can | ? { $_.Current.Name -eq $Button })[0]
+      if (-not $hit) { continue }
+      Start-Sleep -Milliseconds 500; Save-Screen
+      "buttons: " + (($can | % { $_.Current.Name }) -join ', ')
+      $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); "clicked $Button"; exit 0
+    }
+  } catch { $seen = "error: $_" }
   Start-Sleep -Milliseconds 400
 }
-Save-Screen; "not found"; exit 1
+Save-Screen; "not found; last seen: $seen"; exit 1

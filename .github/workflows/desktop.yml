@@ -185,6 +185,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm pkg set "sourceSha=$env:GITHUB_SHA" -w apps/desktop
+      - name: The clicking helper works on this PC
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $p = Start-Process node_modules/electron/dist/electron.exe -ArgumentList 'tools/release/rollback-proof/try-click/main.js' -PassThru; $null = $p.Handle
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/rollback-proof/click.ps1 -Button 'Restart now' -Text 'Box one is ready.' -Seconds 40 -Shot "$PWD/shots/try1.png" -Process electron
+          powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/rollback-proof/click.ps1 -Button 'Go back to 1.0.0' -Text 'Box two failed' -Seconds 40 -Shot "$PWD/shots/try2.png" -Process electron
+          if (-not $p.WaitForExit(20000) -or $p.ExitCode -ne 0) { throw "helper failed, exit $($p.ExitCode)" }
       - name: Build three installers (A works, B misses a file, C works)
         shell: pwsh
         run: |
