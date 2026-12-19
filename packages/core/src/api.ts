@@ -62,6 +62,8 @@ export type DecideResponse = {
 export type SttStatus = {
   elevenlabs: boolean;
   openai: boolean;
+  /** Offline mode is on in the Filow that serves this page. */
+  offline?: boolean;
 };
 
 // ---- Screen Sense (§6) --------------------------------------------------------------

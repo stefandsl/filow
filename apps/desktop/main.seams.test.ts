@@ -126,7 +126,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
          models = () => ({ cancel: hooks.cancel });
          startOllamaInstall = async () => { localAiState = { state: "ready" }; };
        },
-       resumeSetup, registerPptManifest, migrateLegacyProfile, serverHost, firewallStatus, applyOffline, loadSettings, wireScreenSense, loadEnv, aliasLegacyEnv, sttDownload, sttDownloadForTalk, sttStatus, startOllamaInstall, localAiStatus: () => localAiState, reportProblem, openAbout: view => about().open(view), checkForUpdates,
+       resumeSetup, modelDownloads, registerPptManifest, migrateLegacyProfile, serverHost, firewallStatus, applyOffline, loadSettings, wireScreenSense, loadEnv, aliasLegacyEnv, sttDownload, sttDownloadForTalk, sttStatus, startOllamaInstall, localAiStatus: () => localAiState, reportProblem, openAbout: view => about().open(view), checkForUpdates,
        startupOffline: () => applyOffline(null), tunnels, stopTunnels, setRemoteShare, linkForPairing, dropInstallerChoices, setLog: text => { lastTakeLog = text; },
        setTakeLive, loadUpdater, installUpdate, setUpdateState, setMainWin: (win, shown = false) => { mainWin = win; mainWasShown = shown; }, setLang: lang => { settings.lang = lang; },
        guardNavigation, endTakeWithPage, APP_URL, publicSession: () => currentSession, setSlideShowRunning: running => { slideShow = { ...slideShow, running }; },
@@ -230,6 +230,43 @@ describe("Step 4 desktop offline seams", () => {
     await f.api.checkForUpdates({ manual: true }); expect(f.checkForUpdates, "before the main window is there").not.toHaveBeenCalled();
     await f.api.startupOffline();
     expect(f.blocked("https://cloud.invalid/upload")).toBe(true);
+  });
+  it("offline stops every download that runs, and only then", async () => {
+    const f = fixture(); const signals = ["speech", "voice", "ollama-installer"].map(id => f.api.modelDownloads.begin(id));
+    await f.api.applyOffline(null, false);
+    expect(signals.map((s: AbortSignal) => s.aborted)).toEqual([false, false, false]);
+    f.api.setOkFilow({ offlineChanged: () => { throw new Error("panel gone"); }, status: () => ({}) });
+    await f.api.applyOffline(null, true);
+    expect(signals.map((s: AbortSignal) => s.aborted), "also when another part fails to follow").toEqual([true, true, true]);
+  });
+  it.each(["running", "still being asked for"])("offline stops an app update whose download is %s", async when => {
+    const f = fixture({}, { updateFeed: true }); const cancel = vi.fn(); let answer!: (v: unknown) => void;
+    f.checkForUpdates.mockImplementation(() => new Promise(r => { answer = r; }));
+    const checking = f.api.checkForUpdates({ manual: true });
+    const found = { updateInfo: { version: "9.9.9" }, cancellationToken: { cancel }, downloadPromise: Promise.reject(new Error("cancelled")) };
+    if (when === "running") { answer(found); await checking; expect(cancel).not.toHaveBeenCalled(); }
+    await f.api.applyOffline(null, true);
+    if (when !== "running") { answer(found); await checking; }
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+  it("offline pauses a first setup, and it goes on when Filow is online again", async () => {
+    const f = fixture(); f.api.setLang("en"); const frame = { url: f.api.APP_URL };
+    const win = { webContents: { mainFrame: frame, isDestroyed: () => false, send: vi.fn(), getURL: () => f.api.APP_URL }, isDestroyed: () => false };
+    f.api.setMainWin(win); f.api.wireScreenSense(); f.api.buildMenu(win);
+    const stopped: boolean[] = [];
+    const transfer = vi.fn(() => new Promise<void>(done => { const s = f.api.modelDownloads.begin("speech"); s.addEventListener("abort", () => { stopped.push(true); done(); }); }));
+    f.api.interceptSetupTransfer({ cancel: vi.fn(), speech: transfer, cleanup: transfer });
+    f.api.patchSettings({ setupQueue: { items: [{ name: "nemotron-streaming", bytes: 10 }], checked: true, next: 0 } });
+    const running = f.api.resumeSetup();
+    await vi.waitFor(() => expect(transfer).toHaveBeenCalledOnce());
+    await offlineItem(f).click({ checked: true }); await running;
+    expect(stopped).toEqual([true]);
+    expect(f.api.settings().setupQueue.items, "the list is kept").toHaveLength(1);
+    expect(f.ipcHandlers["setup:status"]({ sender: win.webContents, senderFrame: frame })).toMatchObject({ failed: true, errorKey: "offline.downloadDisabled" });
+    await f.api.resumeSetup();
+    expect(transfer, "not while offline").toHaveBeenCalledOnce();
+    await offlineItem(f).click({ checked: false });
+    await vi.waitFor(() => expect(transfer, "goes on by itself").toHaveBeenCalledTimes(2));
   });
   it.each([[{ offline: false }, "1", "1"], [{ offline: false }, "", ""], [{}, "", ""], [{ offline: "yes" }, "", ""]])("saved %o with FILOW_OFFLINE=%s starts as %s", (saved, env, want) => {
     const f = fixture({ FILOW_OFFLINE: env }); f.fsReads.mockReturnValue(JSON.stringify({ ...saved, remoteShareChosen: true }));

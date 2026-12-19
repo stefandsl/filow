@@ -2414,7 +2414,10 @@ function createOkFilow(deps) {
   const bindLessonSpeaker = controller => { lessonSpeaker = controller; };
   /** The Offline switch moved (main.js): what talks to the internet stops, and the windows show the new state. */
   const offlineChanged = () => {
-    if (isOffline()) { agents.dispose(); cancelComputerUse("offline"); }
+    if (isOffline()) {
+      agents.dispose(); cancelComputerUse("offline");
+      if (wake?.status().phase === "downloading") wake.fail(new Error("Offline: wake models cannot download"));
+    }
     sendPanel("okfilow:config", status());
     sendOverlays("okfilow:config", status());
     if (boardWin && !boardWin.isDestroyed()) boardWin.webContents.send("okfilow:config", status());

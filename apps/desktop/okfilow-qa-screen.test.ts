@@ -441,14 +441,15 @@ describe("computer-use panel IPC", () => {
     const observer = { inspectTarget: vi.fn(() => new Promise<object>(() => {})), abort: vi.fn() };
     const jobs = { start: vi.fn(() => ({ id: "a", title: "x" })), dispose: vi.fn(), list: () => [], stop: vi.fn(), remove: vi.fn() };
     const config = { enabled: true, computerUse: true, computerUseDriver: "filow", consent: { ...consent, "agent:openai": { state: "granted" }, "agent:codex": { state: "granted" } } };
-    let offline = false;
+    let offline = false; const wakeFail = vi.fn();
     try {
-      const realDriver = require("./action-driver"), realAgents = require("./okfilow-agents"), realOut = require("./okfilow-outbound");
+      const realDriver = require("./action-driver"), realAgents = require("./okfilow-agents"), realOut = require("./okfilow-outbound"), realWake = require("./wake");
       loader._load = function (request, ...rest) {
         if (request === "./action-driver") return { ...realDriver, createWindowsActionDriver: () => observer };
         if (request === "./agent-desktop-asset") return { agentDesktopAsset: () => ({}) };
         if (request === "./okfilow-agents") return { ...realAgents, createAgents: () => jobs, resolveCli: () => "codex.exe" };
         if (request === "./okfilow-outbound") return { ...realOut, agentGranted: () => true };
+        if (request === "./wake") return { ...realWake, createWake: (deps: unknown) => { const w = realWake.createWake(deps); return { ...w, status: () => ({ ...w.status(), phase: "downloading" }), fail: wakeFail }; } };
         return load.call(this, request, ...rest);
       };
       const evt = initialize({ getSettings: () => ({ okFilow: config }), isOffline: () => offline, computerUsePlanner: {} });
@@ -460,6 +461,7 @@ describe("computer-use panel IPC", () => {
       (api as unknown as { offlineChanged: () => void }).offlineChanged();
       expect(observer.abort).toHaveBeenCalledOnce();
       expect(jobs.dispose).toHaveBeenCalledOnce();
+      expect(wakeFail, "the wake word's download").toHaveBeenCalledOnce();
       expect(evt.sender.sent).toContain("okfilow:config");
       expect(await agent("agent, write a note")).toEqual({ offline: true });
       expect(await agent("what is this?")).toBeNull();

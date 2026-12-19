@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { connect, isPairCode, type SessionClient } from "@filow/client";
 import { Engine, isLang, LANG_LABELS, langFromLocale, LANGS, parseScript, remoteErrorKey, type Command, type DecideRequest, type DecideResponse, type Lang, type SessionState, type SttStatus } from "@filow/core";
 import { availableBackends, BACKEND_LABELS, startAuto, type SttBackend } from "@filow/stt";
+import { watchOffline } from "./offlineWatch";
 import { Wordmark, LangProvider, StageView, useLang, useT } from "@filow/ui";
 import { isGranted, type BuddyRecipients } from "@/lib/buddy/outbound";
 import { createPageOutbound } from "@/lib/buddy/outboundPage";
@@ -15,6 +16,7 @@ import "./taskpane.css";
 
 type Mode = "engine" | "view";
 const ORIGIN = window.location.origin; // the pane is served by the Filow server (or the Vite dev proxy)
+const readOffline = async () => ((await fetch(`${ORIGIN}/api/stt/status`, { cache: "no-store", signal: AbortSignal.timeout(3000) }).then((r) => r.json())) as SttStatus).offline === true;
 
 /**
  * What leaves this PC (docs/okfilow/OUTBOUND.md): nothing without a yes, every send shown. The pane
@@ -249,6 +251,7 @@ function EnginePane({ webSpeech }: { webSpeech: boolean }) {
   const clientRef = useRef<SessionClient | null>(null);
   const backendRef = useRef<SttBackend | null>(null);
   const releaseRef = useRef<(() => void) | null>(null);
+  const unwatchRef = useRef<(() => void) | null>(null);
   const startingRef = useRef(false);
   const okt = remoteText(useLang());
 
@@ -346,6 +349,8 @@ function EnginePane({ webSpeech }: { webSpeech: boolean }) {
       backendRef.current = started.backend;
       releaseRef.current = started.release;
       outbound.setRoute("audio", started.audio);
+      // Sound that goes to the cloud ends when Offline is switched on in Filow.
+      if (started.audio) unwatchRef.current = watchOffline(readOffline, () => { stopTake(); engine.setError(t("take.offlineStopped")); });
       engine.setBackend(started.backend.id);
       engine.start();
     } catch (err) {
@@ -355,6 +360,8 @@ function EnginePane({ webSpeech }: { webSpeech: boolean }) {
     }
   };
   const stopTake = () => {
+    unwatchRef.current?.();
+    unwatchRef.current = null;
     backendRef.current?.stop();
     backendRef.current = null;
     releaseRef.current?.();

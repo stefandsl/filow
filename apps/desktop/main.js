@@ -1560,6 +1560,14 @@ function setUpdateState(next) {
   }
 }
 
+let updateDownload = null;
+/** The updater downloads over a connection of its own, which the window's request filter does not hold. */
+function stopUpdateDownload() {
+  if (!updateDownload || updateState.status === "downloaded") return;
+  updateDownload.cancel();
+  updateDownload = null;
+  setUpdateState({ status: "none", version: "", error: "" });
+}
 async function checkForUpdates({ manual = false } = {}) {
   if (updatesOff() || !manual) return;
   // Unpacked (--dir) builds ship no update feed: checking would only report an error.
@@ -1575,6 +1583,9 @@ async function checkForUpdates({ manual = false } = {}) {
   if (!u) return;
   try {
     const r = await u.checkForUpdates();
+    updateDownload = r?.cancellationToken ?? null;
+    r?.downloadPromise?.catch(() => {}); // the updater's own events report a failure
+    if (offline) stopUpdateDownload(); // switched on while the feed was asked
     if (manual && r && r.updateInfo && r.updateInfo.version === app.getVersion()) {
       dialog.showMessageBox(mainWin, { type: "info", title: "Filow", message: mt("updateNone", { version: app.getVersion() }) });
     }
@@ -1878,6 +1889,7 @@ function showSetupProgress(state) {
   if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("setup:progress", state);
 }
 let setupProgress = null, setupController = null, preparingSetup = false;
+const OFFLINE_KEY = "offline.downloadDisabled";
 
 function validSetupNames(names) {
   return Array.isArray(names) && names.length > 0 && names.every(n => typeof n === "string" &&
@@ -1952,7 +1964,8 @@ async function transferSetupItem(item, progress, signal) {
 async function resumeSetup(retry = false) {
   const queue = settings.setupQueue;
   if (setupController || !queue) return;
-  if (queue.failure && !retry) { showSetupProgress(queue.failure); return; }
+  const paused = queue.failure?.errorKey === OFFLINE_KEY && !offline; // Offline was the only reason it stopped
+  if (queue.failure && !retry && !paused) { showSetupProgress(queue.failure); return; }
   delete queue.failure;
   setupController = new AbortController();
   const { signal } = setupController;
@@ -1981,9 +1994,10 @@ async function resumeSetup(retry = false) {
     delete settings.setupQueue;
     saveSettings();
   } catch (error) {
-    if (signal.aborted || quitting) return;
+    const why = signal.aborted ? signal.reason?.key : error.key; // the user's Stop has no key
+    if (quitting || (signal.aborted && !why)) return;
     queue.failure = { name: queue.names?.[0] || queue.items?.[queue.next]?.name, loaded: 0, percent: 0, total: 0, seconds: null, ...setupProgress,
-      failed: true, errorKey: error.key || "setup.itemFailed", runtime: error.runtime };
+      failed: true, errorKey: why || "setup.itemFailed", runtime: error.runtime };
     showSetupProgress(queue.failure);
     saveSettings();
     logLine(`setup download stopped: ${error.message}`);
@@ -2517,6 +2531,14 @@ function rememberOffline(value) {
   settings.offline = value;
   try { saveSettings(); } catch (err) { logLine(`offline: choice not saved: ${err.message}`); }
 }
+/** Offline ends every download that runs. A first setup keeps its list and goes on once Filow is online (resumeSetup). */
+function stopDownloads() {
+  setupController?.abort(Object.assign(Error("offline"), { key: OFFLINE_KEY }));
+  for (const id of modelDownloads.ids()) modelDownloads.cancel(id);
+  s1?.cancelFetch();
+  truecase?.cancelFetch();
+  stopUpdateDownload();
+}
 async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
   // Offline holds from the press: new requests are refused and running work stops before the web server
   // answers. Online only counts once the web server has followed.
@@ -2536,13 +2558,12 @@ async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
     // (the HTTPS proxy on localhost:HTTPS_PORT is covered by "localhost")
     callback({ cancel: !local });
   });
-  // On macOS the app goes on without its window; whatever fails here, the server and the public link still follow.
-  try {
-    if (win && !win.isDestroyed?.()) win.webContents.send("offline", offline); // the prompter page ends a take whose microphone goes to the cloud
-    okFilow?.offlineChanged();
-  } catch (err) {
-    logLine(`offline: a window did not follow: ${err && err.message}`);
-  }
+  // On macOS the app goes on without its window; whatever fails here, the rest, the server and the public link still follow.
+  for (const follow of [
+    () => { if (win && !win.isDestroyed?.()) win.webContents.send("offline", offline); }, // the prompter page ends a take whose microphone goes to the cloud
+    () => okFilow?.offlineChanged(),
+    () => { if (value) stopDownloads(); },
+  ]) try { follow(); } catch (err) { logLine(`offline: a part did not follow: ${err && err.message}`); }
   if (!value) return;
   await Promise.all([changeWebEnv({ FILOW_OFFLINE: "1" }), stopTunnels()]);
   remoteStatus("off");
@@ -2676,7 +2697,10 @@ function buildMenu(win) {
           try {
             if (value) rememberOffline(true);
             await applyOffline(win, value);
-            if (!value) rememberOffline(false);
+            if (!value) {
+              rememberOffline(false);
+              void resumeSetup();
+            }
           } finally {
             changingOffline = false;
             if (!quitting) buildMenu(win);
