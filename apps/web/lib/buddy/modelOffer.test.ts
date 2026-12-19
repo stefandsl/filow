@@ -27,13 +27,15 @@ describe("the offer before the first question", () => {
   });
 
   it("reads again only when the answer can have changed, and never during a take", () => {
-    const now = { setup: "auto", offered: false };
+    const read = { setup: "auto", route: "local" as const }, now = { ...read, offered: false };
     expect(readAgain(null, now)).toBe(true);
-    expect(readAgain({ setup: "auto", ready: all }, now)).toBe(false);
-    expect(readAgain({ setup: "auto", ready: all }, { ...now, offered: true })).toBe(true);
-    expect(readAgain({ setup: "auto", ready: all }, { ...now, setup: "light" })).toBe(true);
-    expect(readAgain({ setup: "auto", ready: null }, now)).toBe(true);
-    expect(readAgain({ setup: "auto", ready: { ...all, local: null } }, now)).toBe(true);
+    expect(readAgain({ ...read, ready: all }, now)).toBe(false);
+    expect(readAgain({ ...read, ready: all }, { ...now, offered: true })).toBe(true);
+    expect(readAgain({ ...read, ready: all }, { ...now, setup: "light" })).toBe(true);
+    // FreeLLMAPI was set up in Settings meanwhile, and is chosen now
+    expect(readAgain({ ...read, ready: { ...all, freellm: false } }, { ...now, route: "freellm" })).toBe(true);
+    expect(readAgain({ ...read, ready: null }, now)).toBe(true);
+    expect(readAgain({ ...read, ready: { ...all, local: null } }, now)).toBe(true);
     expect(readAgain(null, { ...now, offered: true, takeRunning: true })).toBe(false);
   });
 

@@ -17,7 +17,7 @@ import { joinTranscript, okFilowBridge, type OkFilowBridge, type OkFilowCapture,
 import { drawingSvg, type BuddyModel } from "@/lib/buddy/visuals";
 import { createSpeaker } from "@/lib/buddy/voice";
 import { cloudVoiceAudio } from "@/lib/buddy/cloudVoice";
-import { modelOffer, readAgain, type Ready } from "@/lib/buddy/modelOffer";
+import { modelOffer, readAgain, type ReadFor, type Ready } from "@/lib/buddy/modelOffer";
 import { createProblemReporter, plainError, practiceFailure, problemText, type ProviderProblem } from "@/lib/buddy/providerError";
 import { t as coreText } from "@filow/core";
 import { answerTarget, asksWhere, pointFromAnswer } from "@/lib/buddy/ground";
@@ -289,35 +289,42 @@ export default function OkFilowPanel() {
   // Unknown at the first read (Ollama still starting): asked again once the app has started.
   useEffect(() => { if (appStarted && localScreen === null) void readLocalScreen(); }, [appStarted, localScreen, readLocalScreen]);
 
-  // Can the chosen model answer at all? Read before the first question, and when the user comes back to the
-  // panel (which closes when they click elsewhere) if the answer can have changed: a download ended, say.
+  // Can the chosen model answer at all? Read before the first question, when the source changes, and when the user
+  // comes back to the panel (which closes when they click elsewhere) if the answer can have changed: a download ended, say.
   const [ready, setReady] = useState<Ready | null>(null);
-  const offer = status?.enabled ? modelOffer(askRoute(status), ready, status.offline) : null;
+  const answersFrom = askRoute(status);
+  const offer = status?.enabled ? modelOffer(answersFrom, ready, status.offline) : null;
   const offeredRef = useRef(false);
   offeredRef.current = offer !== null;
-  const lastReady = useRef<{ setup: string; ready: Ready | null } | null>(null);
+  const lastReady = useRef<ReadFor & { ready: Ready | null } | null>(null);
   useEffect(() => {
     if (!appStarted || !status?.enabled) return;
-    let gone = false, busy = false;
+    const stop = new AbortController();
+    let busy = false;
     const read = async () => {
-      const setup = getSetupPreference();
-      if (busy || !readAgain(lastReady.current, { setup, offered: offeredRef.current, takeRunning: statusRef.current?.takeRunning })) return;
+      if (busy) return;
       busy = true;
-      let got: Ready | null = null;
       try {
-        const res = await fetch(`/api/buddy/ready?setup=${encodeURIComponent(setup)}`, { headers: await engineHeadersRef.current() });
-        if (res.ok) got = (await res.json()) as Ready;
-      } catch { /* not known: nothing is said */ }
-      busy = false;
-      if (gone) return;
-      lastReady.current = { setup, ready: got };
-      setReady(got);
+        // asked now: a take that starts or ends does not reach the status this page keeps
+        const live = await okFilowBridge()?.status().catch(() => null);
+        const now = { setup: getSetupPreference(), route: answersFrom };
+        if (!live || stop.signal.aborted || !readAgain(lastReady.current, { ...now, offered: offeredRef.current, takeRunning: live.takeRunning })) return;
+        let got: Ready | null = null;
+        try {
+          const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(30_000)]);
+          const res = await fetch(`/api/buddy/ready?setup=${encodeURIComponent(now.setup)}`, { headers: await engineHeadersRef.current(), signal });
+          if (res.ok) got = (await res.json()) as Ready;
+        } catch { /* not known: nothing is said */ }
+        if (stop.signal.aborted) return;
+        lastReady.current = { ...now, ready: got };
+        setReady(got);
+      } finally { busy = false; }
     };
     void read();
     const again = () => void read();
     window.addEventListener("focus", again);
-    return () => { gone = true; window.removeEventListener("focus", again); };
-  }, [appStarted, status?.enabled]);
+    return () => { stop.abort(); window.removeEventListener("focus", again); };
+  }, [appStarted, status?.enabled, answersFrom]);
 
   useEffect(() => {
     if (!appStarted || !bridge || !status?.enabled || mode !== "idle" || localScreen === null || sttReady === null) return;

@@ -17,14 +17,17 @@ export function modelOffer(route: AskRoute, ready: Ready | null, offline = false
   return { why, use: order.find((r) => r !== route && ready[r] === true) ?? null };
 }
 
+/** What the facts were read for. */
+export type ReadFor = { setup: string; route: AskRoute };
+
 /**
  * Is it time to read what can answer? The read asks Windows about the graphics card, which takes seconds on some
  * PCs: never during a take, never on a clock, and only when the last answer can have changed (an offer on screen,
- * something not known, another setup chosen in Settings).
+ * something not known, another source or setup chosen).
  */
-export function readAgain(last: { setup: string; ready: Ready | null } | null, now: { setup: string; offered: boolean; takeRunning?: boolean }): boolean {
+export function readAgain(last: ReadFor & { ready: Ready | null } | null, now: ReadFor & { offered: boolean; takeRunning?: boolean }): boolean {
   if (now.takeRunning) return false;
-  return !last || last.setup !== now.setup || now.offered || !last.ready || last.ready.local === null;
+  return !last || last.setup !== now.setup || last.route !== now.route || now.offered || !last.ready || last.ready.local === null;
 }
 
 /** Is the model among Ollama's tags? A name without a tag means `:latest`. */
