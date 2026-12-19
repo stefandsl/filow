@@ -249,7 +249,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
       pushLog(`Imported ${file.name}: ${read}`, `Imported a file: ${read}`);
     } catch (err) {
       setImportError((err as Error).message);
-      pushLog(`Import: ${(err as Error).message}`);
+      pushLog(`Import: ${(err as Error).message}`, "Import failed");
     } finally {
       setImporting(false);
       if (fileRef.current) fileRef.current.value = "";

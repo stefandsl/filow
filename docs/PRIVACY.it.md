@@ -49,7 +49,7 @@ Quasi niente:
   computer e te ne mostra prima ogni riga. Nei registri, link pubblici, chiavi, indirizzi e-mail,
   indirizzi della rete locale e il tuo nome utente nei percorsi delle cartelle sono mascherati;
   quello che scrivi tu resta come l'hai scritto. Dal registro di avvio sono copiate solo le righe di un
-  tipo che Filow conosce, senza il testo tra virgolette; le altre sono solo contate. I nomi dei tuoi file
+  tipo che Filow conosce, tagliate al primo testo tra virgolette o percorso di cartella; le altre sono solo contate. I nomi dei tuoi file
   e delle tue finestre, e quello che era sullo schermo, non entrano nel registro dell'ultima sessione. Filow non la invia mai da solo. Puoi salvarla in un
   file, oppure premere "Apri una segnalazione su GitHub": il browser apre allora una nuova
   segnalazione sulla pagina GitHub di Filow

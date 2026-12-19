@@ -2647,7 +2647,7 @@ async function reportSections() {
     { id: "system", text: system },
     // keep: short and the first thing an agent needs, so the issue link never cuts it
     { id: "dictation", text: clean(dictationFacts), keep: true },
-    { id: "take", text: clean(diag.blankQuoted(lastTakeLog)) },
+    { id: "take", text: clean(diag.cutPersonal(lastTakeLog)) },
     { id: "log", text: clean(diag.reportLines(readLog(), 6000)) || "(no log)" },
   ];
 }
@@ -3162,7 +3162,7 @@ async function selfTest() {
   startupTransition = true; // its hidden windows come and go: the last one closing must not quit
   const { allChecks, refusePermissions, runChecks, TIMEOUT_MS } = require("./self-test");
   const leave = (code) => { web?.stop(); app.exit(code); };
-  setTimeout(() => { logLine("self-test: not done in time"); leave(1); }, TIMEOUT_MS);
+  setTimeout(() => { logLine("self-test: not done in time"); leave(1); }, TIMEOUT_MS + 10_000); // runChecks ends by itself before that, with its result
   installCsp();
   refusePermissions(session.defaultSession);
   const checks = allChecks({

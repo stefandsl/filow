@@ -57,6 +57,16 @@ describe("--self-test: the result", () => {
   });
 });
 
+describe("--self-test: its time", () => {
+  it("gives a check its own limit, and fails what is left when the time is over, with a result", async () => {
+    const slow = () => new Promise((r) => setTimeout(() => r("done"), 60));
+    expect(await runChecks({ dir: root, partMs: 10, totalMs: 80, checks: [["server", slow, 500], ["hangs", () => new Promise(() => {}), 500], ["late", () => "ran"]] })).toBe(1);
+    const { checks } = JSON.parse(readFileSync(join(root, "result.json"), "utf8"));
+    expect(checks.map((c: { ok: boolean }) => c.ok)).toEqual([true, false, false]);
+    expect(checks[2].detail).toContain("not run");
+  });
+});
+
 describe("--self-test: what it covers", () => {
   const files = (pattern: RegExp, dir: string): string[] => createRequire(import.meta.url)("node:fs").readdirSync(dir, { recursive: true })
     .map((f: string) => String(f).replace(/\\/g, "/")).filter((f: string) => pattern.test(f) && !f.includes("node_modules"));

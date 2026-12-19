@@ -44,8 +44,8 @@ Almost nothing:
 - **A problem report you choose to post.** "Report a problem" makes the report on your computer and
   shows you every line of it first. In the logs, public links, keys, e-mail addresses, local network
   addresses and your user name in folder paths are masked; what you write yourself stays as you wrote
-  it. Only lines of a kind Filow knows are copied from the start-up log, with quoted text blanked; the
-  others are counted. The names of your files and windows, and what was on your screen, are not put in
+  it. Only lines of a kind Filow knows are copied from the start-up log, each one cut at the first quoted text
+  or folder path; the others are counted. The names of your files and windows, and what was on your screen, are not put in
   the last take's log. Filow never sends it by itself. You can save
   it to a file, or press "Open an issue on GitHub": your browser then opens a new issue on Filow's
   GitHub page ([github.com/stefandsl/filow/issues](https://github.com/stefandsl/filow/issues), run by

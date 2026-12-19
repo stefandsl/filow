@@ -11,6 +11,7 @@ const path = require("node:path");
 const FLAG = "--self-test";
 const TIMEOUT_MS = 120_000;
 const PART_MS = 20_000;
+const SERVER_MS = 60_000; // a slow disk reads the whole server once
 
 /** null: an ordinary start. Otherwise { dir } or { error }; `env` is changed for the run only when it can start. */
 function prepare(argv, env) {
@@ -42,15 +43,20 @@ const withTimeout = (promise, ms) => {
 
 /**
  * Runs every check, also after one failed, and writes result.json. `checks`: [name, async () => detail];
- * a check fails by throwing. Resolves the exit code.
+ * a check fails by throwing; a third entry is its own time limit. What does not fit in `totalMs` fails without
+ * running, so there is always a result. Resolves the exit code.
  */
-async function runChecks({ dir, info, checks, partMs = PART_MS, log = () => {} }) {
+async function runChecks({ dir, info, checks, partMs = PART_MS, totalMs = TIMEOUT_MS, log = () => {} }) {
   const t0 = Date.now();
   const done = [];
-  for (const [name, check] of checks) {
+  for (const [name, check, ownMs] of checks) {
     const at = Date.now();
     let row;
-    try { row = { name, ok: true, detail: String((await withTimeout(Promise.resolve().then(check), partMs)) ?? "") }; }
+    const left = t0 + totalMs - at;
+    try {
+      if (left <= 0) throw new Error(`not run: ${totalMs / 1000} s were over`);
+      row = { name, ok: true, detail: String((await withTimeout(Promise.resolve().then(check), Math.min(left, ownMs || partMs))) ?? "") };
+    }
     catch (err) { row = { name, ok: false, detail: String((err && err.message) || err).slice(0, 600) }; }
     row.ms = Date.now() - at;
     done.push(row);
@@ -188,7 +194,7 @@ function allChecks({ BrowserWindow, fork, dir, appUrl, sessionUrl, start, answer
   return [
     ...partChecks({ fork, dir: path.join(dir, "no-model") }),
     ...PRELOADS.map((f) => [`bridge ${f}`, () => bridge(BrowserWindow, f)]),
-    ["app server", async () => { await start(); await answers(`${appUrl}/api/stt/status`); }],
+    ["app server", async () => { await start(); await answers(`${appUrl}/api/stt/status`); }, SERVER_MS],
     ["phone server", () => answers(`${sessionUrl}/health`)],
     ...PAGES.map((p) => [`page ${p}`, () => page(BrowserWindow, appUrl + p)]),
   ];

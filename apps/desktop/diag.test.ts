@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { redact, reportLines, blankQuoted, reportable, LEFT_OUT } = require("./diag.js");
+const { redact, reportLines, cutPersonal, reportable, LEFT_OUT } = require("./diag.js");
 
 // Built from pieces so no key-shaped string sits in a tracked file (SUP-05 scans them).
 const KEY_SHAPED = "sk-or-v1-" + "0123456789abcdef".repeat(2);
@@ -13,12 +13,12 @@ describe("the log lines of a report", () => {
   it("copies Filow's own lines and a crash with its stack, and only counts the rest", () => {
     const out = reportLines([
       `${at}startup: servers answering (900 ms)`,
-      `${at}CRASH main: TypeError: x is not a function`, "    at run (main.js:1:2)", "a line of the message",  "    at lost (main.js:3:4)",
+      `${at}CRASH main: TypeError: x is not a function`, "    at run (D:\\Anna\\Filow (2)\\resources\\app.asar\\main.js:1:2)", "a line of the message",  "    at lost (main.js:3:4)",
       `${at}computer-use: {"text":"my password"}`, `${at}okfilow qa text: what I said`, `${at}somebody else's line`, "what another program printed",
       `${at}welcome: hardware scan 20 ms`, "",
     ].join("\r\n"), 6000);
     expect(out.split("\n")).toEqual([
-      `${at}startup: servers answering (900 ms)`, `${at}CRASH main: TypeError: x is not a function`, "    at run (main.js:1:2)",
+      `${at}startup: servers answering (900 ms)`, `${at}CRASH main: TypeError: x is not a function`, "    at run (app.asar\\main.js:1:2)",
       `${at}welcome: hardware scan 20 ms`, "(6 other lines are not in this report)",
     ]);
   });
@@ -27,15 +27,49 @@ describe("the log lines of a report", () => {
     for (const line of ["okfilowing: x", "s1-secret: x", "my okfilow: x", "Startup: x"]) expect(reportable(line), line).toBe(false);
   });
 
-  it("blanks quoted text, also when the quote was cut off, and keeps the names of values", () => {
-    expect(blankQuoted('okfilow: provider problem: "tell me about Anna" {"mode":"hold","n":3} \u201cmy plan\u201d \u00abciao\u00bb said "and the en')).toBe(
-      'okfilow: provider problem: <text> {"mode":<text>,"n":3} <text> <text> said <text>');
-    expect(reportLines(`${at}okfilow panel error: Unexpected token "my words" is not valid`, 6000)).not.toContain("my words");
+  // Each is a real shape: what Filow, Node, JSON.parse and other programs write around somebody's words.
+  it.each([
+    'okfilow: answer saved to D:\\Clients\\Anna Rossi\\answer 1',
+    'okfilow: answer saved to /home/shared/Anna Rossi/answer',
+    'okfilow: answer saved to \\\\server\\Anna Rossi',
+    'okfilow overlay error: Failed to load file:///D:/Anna/x.js',
+    'migration: could not copy x: ENOENT: no such file or directory, open \'D:\\Anna merger.pptx\'',
+    'CRASH main: Error: ENOENT: no such file or directory, open \'/mnt/Anna/x\'',
+    'okfilow panel error: Unexpected token \'x\', "x"Anna Rossi asked"... is not valid JSON',
+    'okfilow: provider problem: 400 {"error":"bad \\"Anna\\" prompt, Anna',
+    'okfilow: provider problem: said "and then Anna',
+    'stt error: „Anna“ failed', 'stt error: «Anna» failed', 'stt error: 「Anna」 failed', 'stt error: ‘Anna’ failed', 'stt error: “Anna” failed',
+  ])("cuts the line before the user's words: %s", (line) => {
+    const out = reportLines(at + line, 6000);
+    expect(out).toContain("<cut>");
+    expect(out).not.toMatch(/Anna|merger/);
+    expect(out.startsWith(at + line.slice(0, 8))).toBe(true);
+  });
+
+  it("keeps a line without a quote or path whole, also one with an apostrophe, a slash or a time", () => {
+    for (const line of ["dictation: typed 12 chars into Filow's own window directly", "tts: en voice 1 low 3/4 pieces, rtf 0.20", "10:00:00 AM  auto: local · clef 20 ms / free",
+      "update: error 404 https://github.com/x"]) expect(cutPersonal(line)).toBe(line);
+  });
+
+  it("keeps a stack line only as a place in Filow's or Node's code", () => {
+    const frames = (f: string) => reportLines(`${at}CRASH main: x\n${f}`, 6000).split("\n")[1];
+    expect(frames("    at async D:\\Anna\\resources\\app.asar\\main.js:5:6")).toBe("    at (app.asar\\main.js:5:6)");
+    expect(frames("    at Socket.emit (node:events:518:28)")).toBe("    at Socket.emit (node:events:518:28)");
+    expect(frames("    at run (file:///D:/Anna/notes.js:1:2)")).toBe("    at <cut>");
+    expect(frames("    at the office Anna said hello")).toBe("    at <cut>");
+  });
+
+  it("reads a long log quickly", () => {
+    const t = Date.now();
+    reportLines(`${at}startup: x (1 ms)\n`.repeat(60_000), 6000);
+    expect(Date.now() - t).toBeLessThan(1500);
+    cutPersonal("a ".repeat(200_000));
+    expect(Date.now() - t).toBeLessThan(3000);
   });
 
   it("keeps the newest lines that fit", () => {
     const out = reportLines(Array.from({ length: 100 }, (_, i) => `${at}startup: step ${i} (1 ms)`).join("\n"), 500);
-    expect(out.length).toBeLessThanOrEqual(560);
+    expect(out.length).toBeLessThanOrEqual(500);
     expect(out).toContain("step 99 ");
     expect(out).not.toContain("step 1 ");
     expect(out.startsWith(at)).toBe(true);
