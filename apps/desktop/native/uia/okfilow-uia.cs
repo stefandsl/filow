@@ -21,7 +21,8 @@
 //        each window it cannot read (a program run as administrator), blacked out whole. held "timeout" or "failed":
 //        the search of a window it can read did not end well (okfilow-mask.js then holds a picture that would leave
 //        the PC). Then, after the walk:
-//   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost first;
+//   -> {"ms":123,"partial":false,"elements":[["name","Button",x,y,w,h], ...]}   physical pixels, topmost window first
+//        and, in a window, its open menus and dialogs first;
 //        a password field and everything inside it is ["password field","Edit",x,y,w,h,1]: its own name and
 //        value are never written (okfilow.js blacks these out of the screenshot). It is never left out for the
 //        most elements asked for.
@@ -306,7 +307,7 @@ public static class OkfScan {
     }
     return Decide.Summary(results, front, new Box(sx, sy, sx + sw, sy + sh));
   }
-  class Node { public AutomationElement E; public int Depth; public bool Secret; }
+  class Node { public AutomationElement E; public int Depth; public bool Secret; public bool Top; }
 
   class Win { public IntPtr H; public string Cls; public RECT R; }
   // Top-level windows a person can see, topmost first.
@@ -359,10 +360,12 @@ public static class OkfScan {
     var above = new List<RECT>(); // the windows already walked: they cover what comes after
     var json = new StringBuilder("\"elements\":[");
     int count = 0, windowCells = 0; bool partial = false;
-    Action<string, string, double, double, double, double, bool> keep = delegate(string name, string type, double x, double y, double w, double h, bool secret) {
+    List<Row> layers = null, rest = null; // the rows of the window that is walked
+    Action<string, string, double, double, double, double, bool, bool> keep = delegate(string name, string type, double x, double y, double w, double h, bool secret, bool onTop) {
+      List<Row> rows = onTop ? layers : rest;
       // a password field is always kept, whatever the most asked for: it is blacked out of the picture
       if (secret) { if (w < 1 || h < 1) return; }
-      else if (count >= max || w < 6 || h < 6 || name == null) return;
+      else if (count + rows.Count >= max || w < 6 || h < 6 || name == null) return;
       double cx = x + w / 2, cy = y + h / 2;
       if (secret) {
         // Any part on these screens, under a window or not: a window above may be see-through (an overlay
@@ -376,14 +379,13 @@ public static class OkfScan {
       if (n.Length == 0) return;
       if (n.Length > 80) n = n.Substring(0, 80);
       if (!secret && type == "DataItem" && windowCells++ >= 200) return;
-      if (count++ > 0) json.Append(',');
       // a password field's rectangle is rounded outwards: no pixel of it is left out
       int left = secret ? (int)Math.Floor(x) : (int)x, top = secret ? (int)Math.Floor(y) : (int)y;
       int width = secret ? (int)Math.Ceiling(x + w) - left : (int)w, height = secret ? (int)Math.Ceiling(y + h) - top : (int)h;
-      json.Append("[\"").Append(Json(n)).Append("\",\"").Append(type).Append("\",").Append(left).Append(',').Append(top).Append(',').Append(width).Append(',').Append(height).Append(secret ? ",1]" : "]");
+      rows.Add(new Row { Always = secret, Json = "[\"" + Json(n) + "\",\"" + type + "\"," + left + "," + top + "," + width + "," + height + (secret ? ",1]" : "]") });
     };
     foreach (Win win in wins) {
-      windowCells = 0;
+      windowCells = 0; layers = new List<Row>(); rest = new List<Row>();
       // OK Filow's panel and overlays are left out of the screenshot, so they hide nothing and name nothing here.
       if (skip.Contains(win.H.ToInt64())) continue;
       bool desktop = win.Cls == "Progman" || win.Cls == "WorkerW";
@@ -404,17 +406,18 @@ public static class OkfScan {
                 IAccessible a = (IAccessible)o; int n = Math.Min(a.accChildCount, 1500);
                 for (int i = 1; i <= n; i++) {
                   if (clock.ElapsedMilliseconds >= allowance) { partial = true; break; }
-                  try { int x, y, w, h; a.accLocation(out x, out y, out w, out h, i); keep(a.get_accName(i), "ListItem", x, y, w, h, false); } catch { }
+                  try { int x, y, w, h; a.accLocation(out x, out y, out w, out h, i); keep(a.get_accName(i), "ListItem", x, y, w, h, false, false); } catch { }
                 }
               }
             }
           } else {
-            // breadth first with one cached read per node; a browser's tree can hold thousands of nodes
-            var queue = new Queue<Node>();
+            // breadth first with one cached read per node; a browser's tree can hold thousands of nodes.
+            // What is in an open menu or dialog is read before the rest: the time and the nodes run out on the page below it.
+            var queue = new Queue<Node>(); var first = new Queue<Node>();
             queue.Enqueue(new Node { E = root, Depth = 0, Secret = false });
             int seen = 0; bool stop = false;
-            while (queue.Count > 0 && !stop) {
-              var pair = queue.Dequeue();
+            while (first.Count + queue.Count > 0 && !stop) {
+              var pair = (first.Count > 0 ? first : queue).Dequeue();
               AutomationElement child = null;
               try { child = TreeWalker.ControlViewWalker.GetFirstChild(pair.E, cache); } catch { }
               while (child != null) {
@@ -425,9 +428,10 @@ public static class OkfScan {
                     string type = c.ControlType.ProgrammaticName.Replace("ControlType.", "");
                     // a password field, and every edit or other part inside it, by its rectangle only
                     bool secret = pair.Secret || Secret(child, true, type);
-                    if (secret) keep(PASSWORD, type, r.X, r.Y, r.Width, r.Height, true);
-                    else if (TYPES.Contains(type)) keep(c.Name, type, r.X, r.Y, r.Width, r.Height, false);
-                    if (pair.Depth < MAX_DEPTH) queue.Enqueue(new Node { E = child, Depth = pair.Depth + 1, Secret = secret });
+                    bool onTop = pair.Top || Decide.Layer(type);
+                    if (secret) keep(PASSWORD, type, r.X, r.Y, r.Width, r.Height, true, onTop);
+                    else if (TYPES.Contains(type)) keep(c.Name, type, r.X, r.Y, r.Width, r.Height, false, onTop);
+                    if (pair.Depth < MAX_DEPTH) (onTop ? first : queue).Enqueue(new Node { E = child, Depth = pair.Depth + 1, Secret = secret, Top = onTop });
                   }
                 } catch { }
                 if (seen >= MAX_NODES || clock.ElapsedMilliseconds >= budget) { partial = true; stop = true; break; }
@@ -437,6 +441,7 @@ public static class OkfScan {
           }
         } catch { }
       }
+      foreach (Row row in Decide.Order(layers, rest, max - count)) { if (count++ > 0) json.Append(','); json.Append(row.Json); }
       // the desktop window spans every screen and covers nothing
       if (!desktop) above.Add(win.R);
     }

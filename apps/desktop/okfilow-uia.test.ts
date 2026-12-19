@@ -178,8 +178,8 @@ describe("password fields in the helper's answer", () => {
     expect(cs).toContain("if (IsPassword(get(AutomationElement.IsPasswordProperty))) return true;");
     expect(cs).toContain("(Convert.ToInt64(s) & STATE_SYSTEM_PROTECTED) != 0");
     expect(cs).toContain("if ((GetWindowLong(h, GWL_STYLE) & ES_PASSWORD) != 0) return true;");
-    expect(cs).toContain("if (secret) keep(PASSWORD, type, r.X, r.Y, r.Width, r.Height, true);");
-    expect(cs).toContain('Append(secret ? ",1]" : "]")');
+    expect(cs).toContain("if (secret) keep(PASSWORD, type, r.X, r.Y, r.Width, r.Height, true, onTop);");
+    expect(cs).toContain('(secret ? ",1]" : "]") });');
     // its own search of every window for password fields, at any depth, before the walk and with its own time
     expect(cs).toContain('early("{\\"passwords\\":" + Passwords(front, sx, sy, sw, sh, skip) + "}");');
     expect(cs).toContain("root.FindAll(TreeScope.Descendants, IS_PASSWORD)");
@@ -223,6 +223,17 @@ describe.runIf(process.platform === "win32")("the password search decisions, run
 
   it("a window is blacked out instead of read when it runs as administrator or that is not known, unless we do too", () => {
     expect(ask(["cover 0 1", "cover 0 ?", "cover 0 0", "cover 1 1", "cover 1 ?"])).toEqual(["1", "1", "0", "0", "0"]);
+  });
+
+  it("an open menu or dialog comes before the page below it, and the most asked for cuts the page", () => {
+    expect(ask(["layer Window", "layer Menu", "layer MenuBar", "layer Pane", "layer List"])).toEqual(["1", "1", "0", "0", "0"]);
+    expect(ask([
+      "order 4 Delete,Keep a,b,c,d",
+      "order 2 Delete,Keep a,b",
+      "order 1 Delete,Keep a,pw!,b",
+      "order 9 - a,b",
+      "order 0 Delete,pw! a",
+    ])).toEqual(["Delete,Keep,a,b", "Delete,Keep", "Delete,pw!", "a,b", "pw!"]);
   });
 
   it("asks an empty browser page again; one that stays empty is a timeout unless the same page was blank before", () => {

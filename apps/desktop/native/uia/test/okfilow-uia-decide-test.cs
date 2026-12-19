@@ -5,6 +5,8 @@
 //   page <state:page,...> <blank pages "/" or -> <tries>  -> <result> reads=<n> waits=<n> blank=<pages>
 //   rounds <budget> <rounds> <busy 0|1> <lists "|"> <ends in time 1|0,...> <elapsed,...>  -> all=<ids> runs=<ids:left|...>
 //   summary <front> <screens> <id:state:cover:window:found> ...  -> the JSON of Decide.Summary
+//   layer <type>                                    -> 1 or 0
+//   order <room> <top names ,> <rest names ,>       -> the names in the order sent ("-" for none, "!" marks one always kept)
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,8 +16,12 @@ static class DecideTest {
   static List<Box> ToBoxes(string s) { return s == "-" ? new List<Box>() : s.Split('/').Select(ToBox).ToList(); }
   static string Show(IEnumerable<Box> b) { var s = string.Join("/", b.Select(x => x.L + "," + x.T + "," + x.R + "," + x.B)); return s == "" ? "-" : s; }
 
+  static List<Row> ToRows(string s) { return s == "-" ? new List<Row>() : s.Split(',').Select(x => new Row { Json = x, Always = x.EndsWith("!") }).ToList(); }
+
   static string Answer(string[] a) {
     switch (a[0]) {
+      case "layer": return Decide.Layer(a[1]) ? "1" : "0";
+      case "order": return string.Join(",", Decide.Order(ToRows(a[2]), ToRows(a[3]), int.Parse(a[1])).Select(x => x.Json));
       case "cover": return Decide.Cover(a[1] == "1", a[2] == "?" ? (bool?)null : a[2] == "1") ? "1" : "0";
       case "page": {
         var states = a[1].Split(',');

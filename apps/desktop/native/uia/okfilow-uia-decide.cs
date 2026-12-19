@@ -27,8 +27,28 @@ public class WindowResult {
   public List<Box> Found = new List<Box>();
 }
 
+/** One named thing, as the line of JSON it becomes. Always: a password field, kept whatever the most asked for. */
+public class Row { public string Json; public bool Always; }
+
 public static class Decide {
   public const int MAX_BLANK_PAGES = 200;
+
+  /**
+   * Is this part of a window a layer on top of the rest of it (an open menu, a dialog)? UI Automation gives a
+   * dialog inside a page as a window in the window, and an open menu as Menu; a fixed menu bar is MenuBar.
+   */
+  public static bool Layer(string type) { return type == "Window" || type == "Menu"; }
+
+  /**
+   * The rows of one window in the order they are sent: the layers on top first, so that the most elements asked
+   * for (`room` are left) cuts the page below an open menu or dialog, never the menu or dialog.
+   */
+  public static List<Row> Order(List<Row> top, List<Row> rest, int room) {
+    var all = new List<Row>();
+    foreach (List<Row> list in new List<Row>[] { top, rest })
+      foreach (Row row in list) if (row.Always || all.Count < room) all.Add(row);
+    return all;
+  }
 
   /** Is a window blacked out whole instead of read? Not when we run as administrator too; not known: yes. */
   public static bool Cover(bool selfElevated, bool? windowElevated) {
