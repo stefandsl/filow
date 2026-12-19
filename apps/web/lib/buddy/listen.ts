@@ -17,9 +17,23 @@ export function describeMarked(marked: MarkedStroke[]): string {
   return `(While asking I marked this with a highlighter, drawn in the screenshot: ${boxes.join("; ")}, on the 0-1000 grid. "This" or "here" means the marked area.)`;
 }
 
+/** Speech starts this far above the room, and goes on (a soft last word) while it stays this far above it. */
+const OPEN = 2.5;
+const KEEP = 1.9;
+/** Speech rises and falls by more than this factor within a second; a fan or a hum does not. */
+const STEADY = 2;
+/** The same for a whole stretch that is judged afterwards; smaller, for the soft speaker (measured on replayed speech). */
+const VARIES = 1.5;
+
 /**
- * End-of-utterance detection for hands-free mode: speech is a level above `threshold`; once the user
- * has spoken for at least `minSpeechMs`, `silenceMs` of quiet ends the question.
+ * End-of-utterance detection for hands-free mode: speech is a level above `threshold` and above the
+ * room; once the user has spoken for at least `minSpeechMs`, `silenceMs` of quiet ends the question.
+ *
+ * The room is the lowest level heard, drifting up slowly. When it turns out to be lower than thought
+ * (the user spoke from the first instant, so their voice was taken for the room), the readings so far
+ * are judged again. A sound that starts during the question and stays (a fan) is never quiet: it ends
+ * the question too, once it has been steady and well below the speech for `silenceMs`. That last idea
+ * comes from freefall (MIT, audio/vad.py); the code is our own.
  */
 export function createVad(o: { threshold?: number; silenceMs?: number; minSpeechMs?: number; maxMs?: number } = {}) {
   const threshold = o.threshold ?? 0.06;
@@ -29,17 +43,45 @@ export function createVad(o: { threshold?: number; silenceMs?: number; minSpeech
   let start = -1;
   let speechStart = -1;
   let lastVoice = -1;
-  let noise = -1; // slow average of the quiet level
+  let peak = 0; // the loudest of the speech
+  let room = -1;
+  let steady = { since: -1, low: 0, high: 0 }; // the running stretch of even sound below the speech
+  let readings: Array<{ level: number; now: number }> = []; // the last `maxMs`
+
+  const judgeAgain = () => {
+    const open = readings.findIndex((r) => r.level >= Math.max(threshold, room * OPEN));
+    const voiced = open < 0 ? [] : readings.slice(open).filter((r) => r.level >= Math.max(threshold, room * KEEP));
+    const levels = voiced.map((r) => r.level);
+    // A fan that was switched off was not speech.
+    if (!voiced.length || (speechStart < 0 && Math.max(...levels) < Math.min(...levels) * VARIES)) return;
+    if (speechStart < 0) speechStart = voiced[0].now;
+    lastVoice = Math.max(lastVoice, voiced[voiced.length - 1].now);
+    peak = Math.max(peak, ...levels);
+  };
+
   return {
     /** Feed one level reading (0..1) at time `now` ms; true when the question is over. */
     push(level: number, now: number): boolean {
       if (start < 0) start = now;
-      if (noise < 0) noise = level;
-      const gate = Math.max(threshold, noise * 2.5);
+      if (room < 0) room = level;
+      if (level < room) {
+        room = level;
+        judgeAgain();
+      }
+      const gate = Math.max(threshold, room * (speechStart < 0 ? OPEN : KEEP));
       // Learn the room only from quiet moments, so speech does not raise its own bar.
-      if (level < gate) noise = noise * 0.97 + level * 0.03;
+      if (level < gate) room = room * 0.97 + level * 0.03;
+      readings.push({ level, now });
+      if (readings[0].now < now - maxMs) readings = readings.slice(1);
       if (level >= gate) {
         if (speechStart < 0) speechStart = now;
+        peak = Math.max(peak, level);
+        const low = Math.min(steady.low, level);
+        const high = Math.max(steady.high, level);
+        if (level * STEADY > peak) steady.since = -1; // as loud as the speech
+        else if (steady.since < 0 || high > low * STEADY) steady = { since: now, low: level, high: level };
+        else steady = { ...steady, low, high };
+        if (steady.since >= 0 && now - steady.since >= silenceMs) return lastVoice - speechStart >= minSpeechMs;
         lastVoice = now;
       }
       if (speechStart >= 0 && lastVoice - speechStart >= minSpeechMs && now - lastVoice >= silenceMs) return true;
