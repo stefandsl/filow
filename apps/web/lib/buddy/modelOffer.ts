@@ -1,0 +1,24 @@
+// "This model cannot answer, use that one", said before the first question instead of after it fails.
+// The server says what can work (app/api/buddy/ready), from keys and installed models only: nothing is sent.
+import type { AskRoute } from "./outbound";
+
+/** Why OK Filow cannot answer on this PC: too little memory, too little disk, or its model is not downloaded. */
+export type LocalLack = "memory" | "disk" | "download";
+/** What can answer. `local: null`: not known yet (Ollama is silent), so nothing is said about it. */
+export type Ready = { local: true | LocalLack | null; freellm: boolean; cloud: boolean };
+export type ModelOffer = { why: LocalLack | "freellm" | "cloud"; use: AskRoute | null };
+
+/** The offer for the route a question would take now; null when it can work, or when that is not known. `use: null`: nothing else works either. */
+export function modelOffer(route: AskRoute, ready: Ready | null, offline = false): ModelOffer | null {
+  if (!ready || ready[route] === true || ready[route] === null) return null;
+  const why = route === "local" ? ready.local as LocalLack : route;
+  // This PC first; what goes online is never offered while Offline is on.
+  const order: AskRoute[] = offline ? ["local"] : ["local", "freellm", "cloud"];
+  return { why, use: order.find((r) => r !== route && ready[r] === true) ?? null };
+}
+
+/** Is the model among Ollama's tags? A name without a tag means `:latest`. */
+export function isInstalled(model: string, installed: string[]): boolean {
+  const full = (n: string) => (n.includes(":") ? n : `${n}:latest`);
+  return installed.some((n) => full(n) === full(model));
+}

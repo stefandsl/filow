@@ -17,6 +17,7 @@ import { joinTranscript, okFilowBridge, type OkFilowBridge, type OkFilowCapture,
 import { drawingSvg, type BuddyModel } from "@/lib/buddy/visuals";
 import { createSpeaker } from "@/lib/buddy/voice";
 import { cloudVoiceAudio } from "@/lib/buddy/cloudVoice";
+import { modelOffer, type Ready } from "@/lib/buddy/modelOffer";
 import { createProblemReporter, plainError, practiceFailure, problemText, type ProviderProblem } from "@/lib/buddy/providerError";
 import { t as coreText } from "@filow/core";
 import { answerTarget, asksWhere, pointFromAnswer } from "@/lib/buddy/ground";
@@ -287,6 +288,29 @@ export default function OkFilowPanel() {
 
   // Unknown at the first read (Ollama still starting): asked again once the app has started.
   useEffect(() => { if (appStarted && localScreen === null) void readLocalScreen(); }, [appStarted, localScreen, readLocalScreen]);
+
+  // Can the chosen model answer at all? Read before the first question, and again when the choice changes or the
+  // user comes back (a key was added); while the offer is on screen also every 15 s (a download may have ended).
+  const [ready, setReady] = useState<Ready | null>(null);
+  const offer = status?.enabled ? modelOffer(askRoute(status), ready, status.offline) : null;
+  const offered = offer !== null;
+  useEffect(() => {
+    if (!appStarted || !status?.enabled) return;
+    let gone = false;
+    const read = async () => {
+      let got: Ready | null = null;
+      try {
+        const res = await fetch(`/api/buddy/ready?setup=${encodeURIComponent(getSetupPreference())}`, { headers: await engineHeadersRef.current() });
+        if (res.ok) got = (await res.json()) as Ready;
+      } catch { /* not known: nothing is said */ }
+      if (!gone) setReady(got);
+    };
+    void read();
+    const again = () => void read();
+    window.addEventListener("focus", again);
+    const timer = offered ? setInterval(again, 15_000) : undefined;
+    return () => { gone = true; window.removeEventListener("focus", again); clearInterval(timer); };
+  }, [appStarted, status?.enabled, status?.provider, status?.offline, offered]);
 
   useEffect(() => {
     if (!appStarted || !bridge || !status?.enabled || mode !== "idle" || localScreen === null || sttReady === null) return;
@@ -2010,6 +2034,19 @@ export default function OkFilowPanel() {
             <button type="button" onClick={() => bridge.hidePanel()}>{coreText("common.close", lang)}</button>
           </>}
       </div>}
+      {offer && !recovery && (
+        <div className="okf-controls" data-testid="okf-offer">
+          <p className="okf-warn" role="status">{t(`offer_${offer.why}`)}</p>
+          {offer.use
+            ? <button type="button" data-testid="okf-offer-use" onClick={async () => {
+              await configure({ provider: offer.use! });
+              setError(""); typeBox.current?.focus();
+            }}>{t("offerUse").replace("{choice}", t(offer.use === "local" ? "brainLocal" : offer.use === "freellm" ? "brainFree" : "brainCloud"))}</button>
+            : offer.why === "cloud" && bridge.openKeys
+              ? <button type="button" onClick={() => void bridge.openKeys?.()}>{t("providerFix")}</button>
+              : <a href="/settings/local" target="_blank" rel="noreferrer">{t("openSettings")}</a>}
+        </div>
+      )}
       {problem && (
         <p className="okf-warn" role="alert" data-testid="okf-problem">
           {problem}{" "}
@@ -2059,7 +2096,7 @@ export default function OkFilowPanel() {
           onChange={(next) => void configure({ seeScreen: next ? "on" : "off" })} />
       )}
       {bridge.showWhiteboard && <p className="okf-hint okf-board-link"><button type="button" onClick={() => { bridge.showWhiteboard?.(typed.trim()); setTyped(""); }}>{t("whiteboard")}</button> {t("whiteboardHint")}</p>}
-      {!lessonEntry && bridge.preparedBoard && <button type="button" disabled={capturing || answering} onClick={() => void bridge.preparedBoard?.()}>{lessonText("lesson.prepared", lang)}</button>}
+      {!lessonEntry && bridge.preparedBoard && <div className="okf-controls"><button type="button" disabled={capturing || answering} onClick={() => void bridge.preparedBoard?.()}>{lessonText("lesson.prepared", lang)}</button></div>}
 
       <section className="okf-jobs" aria-label={t("agentsTitle")}>
         <h2>{t("agentsTitle")}</h2>

@@ -117,13 +117,19 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 /* The warning surface: a tinted panel with an icon, so it stands out from the hints in both themes.
    A fixed amber, not the user's ink colour (a dark ink would fall under 4.5:1): about 10:1 on its surface. */
 .okf-warn { position: relative; margin: 0; padding: 6px 10px 6px 32px; border-radius: 8px; border: 1px solid rgba(255, 201, 77, 0.35); background: rgba(255, 201, 77, 0.1); font-size: 13px; line-height: 1.45; color: #ffc94d; }
-.okf-warn::before { content: "!"; position: absolute; left: 9px; top: 7px; width: 16px; height: 16px; border-radius: 50%; background: currentColor; color: var(--bg, #121212); font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; }
+.okf-warn::before { content: "!"; position: absolute; left: 9px; top: 7px; width: 16px; height: 16px; border-radius: 50%; background: #ffc94d; color: var(--bg, #121212); font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; }
 .okf-warn a { color: inherit; }
 /* Light theme: the amber ink and the light red are unreadable on a light panel (contrast 1.6 and 2.9); this brown is 9:1. */
 :root[data-theme="light"] .okf-warn { color: #5c3a00; background: #fff3d1; border-color: #e6b84a; }
-:root[data-theme="light"] .okf-warn::before { color: #fff3d1; }
+:root[data-theme="light"] .okf-warn::before { background: #5c3a00; color: #fff3d1; }
 :root[data-theme="light"] .okf-err { color: #b3261e; }
 .okf-err a { color: inherit; }
+/* A row of actions: the first talk button, a failure's way out, the offer of a model that can answer. */
+.okf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.okf-controls > p { flex: 1 0 100%; box-sizing: border-box; margin: 0; }
+.okf-controls > :is(button, a) { padding: 6px 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.okf-controls > button:disabled { opacity: 0.45; cursor: default; }
+.okf-controls > :is(button, a):focus-visible { outline: 2px solid var(--okf-ink); outline-offset: 2px; }
 .okf-type { display: flex; gap: 8px; }
 .okf-type input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, rgba(255, 255, 255, 0.14)); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
 .okf-type button { padding: 8px 14px; border: 0; border-radius: 10px; background: var(--okf-ink); color: #08090b; font-weight: 700; cursor: pointer; }
