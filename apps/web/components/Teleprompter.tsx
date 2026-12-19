@@ -622,6 +622,15 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
     stopTake("interruption");
   }, [outState.consent, eng.recording, outbound, pushLog, stopTake]);
 
+  // Offline switched on while the microphone goes to the cloud: that stream ends at once, also while a
+  // start is still opening it (`snap` changes when the stream begins). Cloud decisions fall back to this PC.
+  useEffect(() => {
+    if (!offline || !outbound.route("audio")) return;
+    pushLog("take stopped: Offline mode is on");
+    stopTake("interruption");
+    engine.setError(t("take.offlineStopped"));
+  }, [offline, outState.snap, outbound, pushLog, stopTake, engine, t]);
+
   // When the engine stops itself (cost cap), release the microphone too.
   useEffect(() => {
     if (!eng.recording && backendRef.current) {

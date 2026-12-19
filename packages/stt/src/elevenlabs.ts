@@ -27,6 +27,7 @@ export class ElevenLabsStt implements SttBackend {
     const tokenRes = await fetch(`${this.baseUrl}/api/stt/elevenlabs-token`, { method: "POST", headers: this.headers });
     if (!tokenRes.ok) throw new Error((await tokenRes.json()).error ?? "token request failed");
     const { token } = (await tokenRes.json()) as { token: string };
+    if (!this.running) throw new Error("stopped"); // stopped meanwhile: open nothing
 
     const url = new URL("wss://api.elevenlabs.io/v1/speech-to-text/realtime");
     url.searchParams.set("model_id", "scribe_v2_realtime");
@@ -84,7 +85,7 @@ export class ElevenLabsStt implements SttBackend {
               if (!this.running) return next.close(1000);
               this.ws = next;
             })
-            .catch((err) => h.onError(`ElevenLabs reconnect failed: ${(err as Error).message}`));
+            .catch((err) => { if (this.running) h.onError(`ElevenLabs reconnect failed: ${(err as Error).message}`); });
         }, 800 * this.reconnects);
       } else {
         h.onError(`ElevenLabs connection closed (${ev.code}) after ${MAX_RECONNECTS} reconnects; check the network or VPN`);
@@ -96,8 +97,10 @@ export class ElevenLabsStt implements SttBackend {
   async start(h: SttHandlers) {
     this.running = true;
     this.reconnects = 0;
-    this.ws = await this.connect(h);
-    this.mic = await startMic(
+    const opened = await this.connect(h);
+    if (!this.running) return opened.close(1000); // stopped while it opened
+    this.ws = opened;
+    const mic = await startMic(
       SAMPLE_RATE,
       (pcm) => {
         const ws = this.ws;
@@ -114,6 +117,8 @@ export class ElevenLabsStt implements SttBackend {
       h.onMicWarning,
       h.onLog,
     );
+    if (this.running) this.mic = mic;
+    else mic.stop();
   }
 
   stop() {

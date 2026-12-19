@@ -103,6 +103,7 @@ const en = {
   agentsTitle: "Agents",
   agentsHint: "Say or type \"agent, …\" and a background job does it for you, using Codex or Claude Code on this PC.",
   agentStarted: "On it. I started an agent: {title}.",
+  agentOffline: "Offline mode is on. An agent needs the internet, so I did not start it.",
   agentDone: "Your agent finished: {title}. {summary}",
   agentFailed: "The agent for {title} stopped: {summary}",
   agentRunning: "Working",

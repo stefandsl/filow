@@ -130,7 +130,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
        startupOffline: () => applyOffline(null), tunnels, stopTunnels, setRemoteShare, linkForPairing, dropInstallerChoices, setLog: text => { lastTakeLog = text; },
        setTakeLive, loadUpdater, installUpdate, setUpdateState, setMainWin: (win, shown = false) => { mainWin = win; mainWasShown = shown; }, setLang: lang => { settings.lang = lang; },
        guardNavigation, endTakeWithPage, APP_URL, publicSession: () => currentSession, setSlideShowRunning: running => { slideShow = { ...slideShow, running }; },
-       setTrackingSession: session => { sttSession = session; },
+       setTrackingSession: session => { sttSession = session; }, setOkFilow: value => { okFilow = value; },
        offerLocalAi, welcomeSetup, registerHotkey, permissionFor, copyText: text => clipboard.writeText(text), settings: () => settings, patchSettings: patch => Object.assign(settings, patch),
        onWelcomeReady, welcomeOfferForStep, chooseWelcomeSetup, setWelcomeWin: win => { welcomeWin = win; }, buildMenu, st, initializeUiPreferences,
        setLocalAiHardware: hw => { localAiHardware = Promise.resolve(hw); } });`, {
@@ -186,6 +186,20 @@ describe("Step 4 desktop offline seams", () => {
     expect(f.api.tunnels.procs).toHaveLength(0);
     expect(f.api.tunnels.web).toBe("");
     expect(f.api.tunnels.state).toBe("off");
+  });
+  it("offline stops OK Filow's running work and blocks requests before the web server has answered", async () => {
+    const f = fixture(); const seen: boolean[] = []; const sent: unknown[][] = [];
+    await f.api.applyOffline(null, false);
+    f.api.setOkFilow({ offlineChanged: () => seen.push(f.blocked("https://api.example.com/x")), status: () => ({}) });
+    const win = { webContents: { send: (...a: unknown[]) => sent.push(a) }, isDestroyed: () => false };
+    f.api.buildMenu = () => {};
+    const done = f.api.applyOffline(win, true);
+    expect(seen, "stopped at once, with requests already blocked").toEqual([true]);
+    expect(sent).toEqual([["offline", true]]);
+    await done;
+    await f.api.applyOffline(win, false);
+    expect(seen).toEqual([true, false]);
+    expect(sent.at(-1)).toEqual(["offline", false]);
   });
   // taskkill takes up to a second per process and the main process also serves the pages: a start whose
   // public link failed froze for about 2.5 s while it waited for two of them (measured on the package).

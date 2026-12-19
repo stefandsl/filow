@@ -2509,13 +2509,10 @@ const STARTUP_WATCHDOG_MS = 90000;
 let offline = process.env.FILOW_OFFLINE === "1";
 let changingOffline = false;
 async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
-  await changeWebEnv({ FILOW_OFFLINE: value ? "1" : "" });
+  // Offline holds from the press: new requests are refused and running work stops before the web server
+  // answers. Online only counts once the web server has followed.
+  if (!value) await changeWebEnv({ FILOW_OFFLINE: "" });
   offline = value;
-  if (offline) {
-    await stopTunnels();
-    remoteStatus("off");
-    if (win) buildMenu(win);
-  }
   const filter = { urls: ["*://*/*", "ws://*/*", "wss://*/*"] };
   session.defaultSession.webRequest.onBeforeRequest(filter, (details, callback) => {
     if (!offline) return callback({});
@@ -2530,7 +2527,13 @@ async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
     // (the HTTPS proxy on localhost:HTTPS_PORT is covered by "localhost")
     callback({ cancel: !local });
   });
-  win?.webContents.send("offline", offline);
+  win?.webContents.send("offline", offline); // the prompter page ends a take whose microphone goes to the cloud
+  okFilow?.offlineChanged();
+  if (!value) return;
+  await changeWebEnv({ FILOW_OFFLINE: "1" });
+  await stopTunnels();
+  remoteStatus("off");
+  if (win) buildMenu(win);
 }
 
 // ---- Diagnostics: crashes go to startup.log; "Report a problem" makes a file the user saves ----

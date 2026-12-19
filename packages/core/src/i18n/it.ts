@@ -210,6 +210,7 @@ export const it: Dictionary = {
   "state.waiting": "In attesa",
   "take.placeChanged": "La sessione è cambiata. Controlla il punto corrente e riprova.",
   "take.speechStopped": "Il riconoscimento vocale si è interrotto. Premi Avvia per continuare da questo punto.",
+  "take.offlineStopped": "La modalità offline è attiva, quindi il riconoscimento vocale nel cloud si è fermato. Premi di nuovo Avvia per usare quello di questo PC.",
   "take.placeError": "Filow non riesce ad accedere alla posizione salvata su questo computer.",
   "state.reopened": "Riaperto",
   "state.active": "In corso",

@@ -98,6 +98,7 @@ export const ja: Record<OkfKey, string> = {
   agentsTitle: "エージェント",
   agentsHint: "「エージェント、…」と話すか入力すると、このPCのCodexまたはClaude Codeを使って、バックグラウンドのジョブが代わりに実行します。",
   agentStarted: "了解しました。エージェントを開始しました：{title}。",
+  agentOffline: "オフラインモードがオンです。エージェントにはインターネットが必要なため、開始しませんでした。",
   agentDone: "エージェントが完了しました：{title}。{summary}",
   agentFailed: "{title}のエージェントが停止しました：{summary}",
   agentRunning: "作業中",

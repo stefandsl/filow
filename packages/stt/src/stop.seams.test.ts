@@ -207,5 +207,21 @@ describe("Step 4 stop seams", () => {
         : { message_type: "committed_transcript", text: "queued" });
       expect(transcript).toHaveBeenCalledWith({ committed: "queued ", partial: "" });
     });
+    it(`${kind}: a stop while it still connects leaves no open socket and no microphone`, async () => {
+      const make = () => kind === "openai" ? new OpenAiStt() : new ElevenLabsStt();
+      const handlers = { onTranscript: vi.fn(), onError: vi.fn() };
+      // Stopped while the token is on its way: no socket is opened at all.
+      const before = Socket.last; fakes.pcm = null;
+      const early = make(); const first = early.start(handlers); early.stop(); await first.catch(() => {});
+      expect(Socket.last).toBe(before);
+      expect(fakes.pcm).toBeNull();
+      // Stopped while the socket opens: it is closed again and the microphone stays off.
+      const late = make(); const second = late.start(handlers);
+      while (Socket.last === before) await Promise.resolve();
+      late.stop(); await second.catch(() => {});
+      expect(Socket.last.readyState).toBe(3);
+      expect(fakes.pcm).toBeNull();
+      expect(handlers.onError).not.toHaveBeenCalled();
+    });
   }
 });

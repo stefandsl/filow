@@ -210,6 +210,7 @@ export const en = {
   "state.waiting": "Waiting",
   "take.placeChanged": "The take changed. Check the current point and try again.",
   "take.speechStopped": "Speech recognition stopped. Start again to continue from this point.",
+  "take.offlineStopped": "Offline mode is on, so the cloud speech recognition stopped. Start again to use speech recognition on this PC.",
   "take.placeError": "Filow could not access your saved place on this computer.",
   "state.reopened": "Reopened",
   "state.active": "In progress",

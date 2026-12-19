@@ -98,6 +98,7 @@ export const it: Record<OkfKey, string> = {
   agentsTitle: "Agenti",
   agentsHint: "Di' o scrivi \"agente, …\" e un lavoro in background lo fa per te, con Codex o Claude Code su questo PC.",
   agentStarted: "Ci penso io. Ho avviato un agente: {title}.",
+  agentOffline: "La modalità offline è attiva. Un agente ha bisogno di internet, quindi non l'ho avviato.",
   agentDone: "Il tuo agente ha finito: {title}. {summary}",
   agentFailed: "L'agente per {title} si è fermato: {summary}",
   agentRunning: "In corso",

@@ -98,6 +98,7 @@ export const ru: Record<OkfKey, string> = {
   agentsTitle: "Агенты",
   agentsHint: "Скажите или напишите «агент, …», и фоновая задача сделает это за вас с помощью Codex или Claude Code на этом компьютере.",
   agentStarted: "Уже занимаюсь. Запущен агент: {title}.",
+  agentOffline: "Включён автономный режим. Агенту нужен интернет, поэтому я его не запускаю.",
   agentDone: "Ваш агент закончил работу: {title}. {summary}",
   agentFailed: "Агент для задачи «{title}» остановился: {summary}",
   agentRunning: "Работает",

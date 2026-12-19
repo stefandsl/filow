@@ -98,6 +98,7 @@ export const ro: Record<OkfKey, string> = {
   agentsTitle: "Agenți",
   agentsHint: "Spune sau scrie „agent, …” și o sarcină din fundal o rezolvă pentru tine, folosind Codex sau Claude Code pe acest PC.",
   agentStarted: "Mă ocup. Am pornit un agent: {title}.",
+  agentOffline: "Modul offline este activ. Un agent are nevoie de internet, așa că nu l-am pornit.",
   agentDone: "Agentul tău a terminat: {title}. {summary}",
   agentFailed: "Agentul pentru {title} s-a oprit: {summary}",
   agentRunning: "Lucrează",

@@ -210,6 +210,7 @@ export const ro: Dictionary = {
   "state.waiting": "În așteptare",
   "take.placeChanged": "Sesiunea s-a schimbat. Verifică punctul curent și încearcă din nou.",
   "take.speechStopped": "Recunoașterea vocală s-a oprit. Apasă pe Pornire pentru a continua de aici.",
+  "take.offlineStopped": "Modul offline este activ, așa că recunoașterea vocală din cloud s-a oprit. Apasă din nou pe Pornire pentru a o folosi pe cea de pe acest PC.",
   "take.placeError": "Filow nu a putut accesa poziția salvată pe acest computer.",
   "state.reopened": "Redeschis",
   "state.active": "În curs",

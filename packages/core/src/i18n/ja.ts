@@ -210,6 +210,7 @@ export const ja: Dictionary = {
   "state.waiting": "待機中",
   "take.placeChanged": "進行状況が変わりました。現在の項目を確認して、もう一度操作してください。",
   "take.speechStopped": "音声認識が停止しました。開始を押すと、この位置から再開できます。",
+  "take.offlineStopped": "オフラインモードがオンのため、クラウドの音声認識を停止しました。もう一度開始を押すと、このPCの音声認識を使います。",
   "take.placeError": "このコンピューターに保存した進行位置にアクセスできませんでした。",
   "state.reopened": "未完了に戻しました",
   "state.active": "進行中",

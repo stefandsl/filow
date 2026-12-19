@@ -254,8 +254,8 @@ export type OkFilowBridge = {
   typeText(text: string, language?: string, phrase?: boolean): Promise<DictationResult>;
   handsFreeOff(): void;
   agents: {
-    /** Starts a job when the text is an "agent, ..." request; resolves null otherwise, or needsConsent when the user must agree first. */
-    start(text: string, context?: string): Promise<OkFilowJob | OkFilowAgentConsent | null>;
+    /** Starts a job when the text is an "agent, ..." request; resolves null otherwise, offline in Offline mode, or needsConsent when the user must agree first. */
+    start(text: string, context?: string): Promise<OkFilowJob | OkFilowAgentConsent | { offline: true } | null>;
     list(): Promise<OkFilowJob[]>;
     stop(id: string): Promise<OkFilowJob[]>;
     remove(id: string): Promise<OkFilowJob[]>;

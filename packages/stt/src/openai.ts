@@ -16,11 +16,14 @@ export class OpenAiStt implements SttBackend {
   private ws: WebSocket | null = null;
   private mic: MicCapture | null = null;
   private commitTimer: number | null = null;
+  private running = false;
 
   async start(h: SttHandlers) {
+    this.running = true;
     const tokenRes = await fetch(`${this.baseUrl}/api/stt/openai-token`, { method: "POST", headers: this.headers });
     if (!tokenRes.ok) throw new Error((await tokenRes.json()).error ?? "token request failed");
     const { value } = (await tokenRes.json()) as { value: string };
+    if (!this.running) return; // stopped meanwhile: open nothing
 
     const ws = new WebSocket("wss://api.openai.com/v1/realtime?intent=transcription", [
       "realtime",
@@ -32,6 +35,7 @@ export class OpenAiStt implements SttBackend {
       ws.onopen = () => resolve();
       ws.onerror = () => reject(new Error("OpenAI WebSocket failed to open"));
     });
+    if (!this.running) return ws.close(1000); // stopped while it opened
 
     ws.send(
       JSON.stringify({
@@ -79,11 +83,13 @@ export class OpenAiStt implements SttBackend {
     };
 
     let sentSinceCommit = 0;
-    this.mic = await startMic(SAMPLE_RATE, (pcm) => {
+    const mic = await startMic(SAMPLE_RATE, (pcm) => {
       if (ws.readyState !== WebSocket.OPEN) return;
       ws.send(JSON.stringify({ type: "input_audio_buffer.append", audio: toBase64(pcm) }));
       sentSinceCommit += pcm.byteLength;
     }, h.onMicWarning, h.onLog);
+    if (!this.running) return mic.stop();
+    this.mic = mic;
     this.commitTimer = window.setInterval(() => {
       // Commit only if we actually sent audio (>= 100 ms) since the last commit.
       if (ws.readyState === WebSocket.OPEN && sentSinceCommit >= SAMPLE_RATE * 2 * 0.1) {
@@ -94,6 +100,7 @@ export class OpenAiStt implements SttBackend {
   }
 
   stop() {
+    this.running = false;
     if (this.commitTimer !== null) window.clearInterval(this.commitTimer);
     this.commitTimer = null;
     this.mic?.stop();

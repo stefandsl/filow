@@ -436,6 +436,41 @@ describe("computer-use panel IPC", () => {
     } finally { loader._load = load; }
   });
 
+  it("Offline stops the running app control and agent jobs, and refuses new ones", async () => {
+    const load = loader._load;
+    const observer = { inspectTarget: vi.fn(() => new Promise<object>(() => {})), abort: vi.fn() };
+    const jobs = { start: vi.fn(() => ({ id: "a", title: "x" })), dispose: vi.fn(), list: () => [], stop: vi.fn(), remove: vi.fn() };
+    const config = { enabled: true, computerUse: true, computerUseDriver: "filow", consent: { ...consent, "agent:openai": { state: "granted" }, "agent:codex": { state: "granted" } } };
+    let offline = false;
+    try {
+      const realDriver = require("./action-driver"), realAgents = require("./okfilow-agents"), realOut = require("./okfilow-outbound");
+      loader._load = function (request, ...rest) {
+        if (request === "./action-driver") return { ...realDriver, createWindowsActionDriver: () => observer };
+        if (request === "./agent-desktop-asset") return { agentDesktopAsset: () => ({}) };
+        if (request === "./okfilow-agents") return { ...realAgents, createAgents: () => jobs, resolveCli: () => "codex.exe" };
+        if (request === "./okfilow-outbound") return { ...realOut, agentGranted: () => true };
+        return load.call(this, request, ...rest);
+      };
+      const evt = initialize({ getSettings: () => ({ okFilow: config }), isOffline: () => offline, computerUsePlanner: {} });
+      const agent = (text: string) => ipcHandle.get("okfilow:agent:start")!(evt, text, "");
+      expect(await agent("agent, write a note")).toEqual({ id: "a", title: "x" });
+      void ipcHandle.get("okfilow:cu:start")!(evt, "Choose Next", 17);
+      expect(observer.inspectTarget).toHaveBeenCalledOnce();
+      offline = true;
+      (api as unknown as { offlineChanged: () => void }).offlineChanged();
+      expect(observer.abort).toHaveBeenCalledOnce();
+      expect(jobs.dispose).toHaveBeenCalledOnce();
+      expect(evt.sender.sent).toContain("okfilow:config");
+      expect(await agent("agent, write a note")).toEqual({ offline: true });
+      expect(await agent("what is this?")).toBeNull();
+      expect(jobs.start).toHaveBeenCalledOnce();
+      expect(await ipcHandle.get("okfilow:cu:start")!(evt, "Choose Next", 17)).toEqual({ ok: false, reason: "offline_mode" });
+      offline = false;
+      (api as unknown as { offlineChanged: () => void }).offlineChanged();
+      expect(jobs.dispose, "going online again stops nothing").toHaveBeenCalledOnce();
+    } finally { loader._load = load; }
+  });
+
   it("supersedes on the active controller and switches drivers once idle", async () => {
     const load = loader._load;
     const realDriver = require("./action-driver");

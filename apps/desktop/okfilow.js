@@ -2231,12 +2231,14 @@ function createOkFilow(deps) {
     for (const id of [...agentsOut]) if (!running.has(id)) { agentsOut.delete(id); outbound.end(`agent:${id}`); }
   }
   /**
-   * Returns the started job, null when the text is not an "agent, ..." request, or { needsConsent }
-   * when the user has not yet said yes to the maker of the CLI that would run it: nothing is started.
+   * Returns the started job, null when the text is not an "agent, ..." request, { offline } in Offline
+   * mode, or { needsConsent } when the user has not yet said yes to the maker of the CLI that would run
+   * it: nothing is started.
    */
   ipcMain.handle("okfilow:agent:start", guard((text, context) => {
     const task = agentTask(text);
     if (!task) return null;
+    if (isOffline()) return { offline: true }; // the CLI is a program of its own: the offline guard cannot hold it
     const cli = pickCli(cfg().agentCli, which);
     const to = agentRecipient(cli);
     // No CLI at all: agents.start says so itself, and nothing leaves.
@@ -2410,7 +2412,14 @@ function createOkFilow(deps) {
   /** The live "going outside" signal, for requests made outside OK Filow (the account's, main.js). */
   const outboundSignal = () => ({ begin: outbound.begin, end: outbound.end });
   const bindLessonSpeaker = controller => { lessonSpeaker = controller; };
-  return { start, dispose, togglePanel, showWhiteboard, status, updateInkProtection: ink.protection, applyConfig, releaseStt, voiceModel, sttLoaded, practice, clearPractice, askPractice, openAsk, openLessonAsk, bindLessonSpeaker, lessonWakeAvailable: () => wake.lessonAvailable(), clearLessonDraft, askFromPhone, phoneAskers, publishPhoneCount, micReport: () => micOpens.report(), wakeAction, wakeReconcile: () => wake.reconcile(), outboundSignal };
+  /** The Offline switch moved (main.js): what talks to the internet stops, and the windows show the new state. */
+  const offlineChanged = () => {
+    if (isOffline()) { cancelComputerUse("offline"); agents.dispose(); }
+    sendPanel("okfilow:config", status());
+    sendOverlays("okfilow:config", status());
+    if (boardWin && !boardWin.isDestroyed()) boardWin.webContents.send("okfilow:config", status());
+  };
+  return { start, dispose, togglePanel, showWhiteboard, status, updateInkProtection: ink.protection, applyConfig, releaseStt, voiceModel, sttLoaded, practice, clearPractice, askPractice, openAsk, openLessonAsk, bindLessonSpeaker, lessonWakeAvailable: () => wake.lessonAvailable(), clearLessonDraft, askFromPhone, phoneAskers, publishPhoneCount, micReport: () => micOpens.report(), wakeAction, wakeReconcile: () => wake.reconcile(), offlineChanged, outboundSignal };
 }
 
 /**

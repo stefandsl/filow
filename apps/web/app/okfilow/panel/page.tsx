@@ -682,7 +682,7 @@ export default function OkFilowPanel() {
       }
       if (job) {
         sendTimings(tm, "agent", b);
-        const said = t("agentStarted").replace("{title}", job.title);
+        const said = "offline" in job ? t("agentOffline") : t("agentStarted").replace("{title}", job.title);
         setHeard(question);
         setAnswer(said);
         b.text(said);
