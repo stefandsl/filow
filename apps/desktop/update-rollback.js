@@ -39,9 +39,9 @@ function checksum(file) {
 
 /**
  * dir: Filow's own folder for the copy; cacheFile: the installer the updater's folder holds ("" when there
- * is none); version: the one running now; run(file, args): starts the installer, true when it started.
+ * is none); version: the one running now; run(file, args): starts the installer, true when it is at work.
  */
-function createRollback({ dir, cacheFile, version, logLine = () => {}, run = start }) {
+function createRollback({ dir, cacheFile, version, logLine = () => {}, run = startInstaller }) {
   const copy = path.join(dir, "installer.exe"), note = path.join(dir, "update.json");
   const read = () => {
     try {
@@ -54,6 +54,7 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
     fs.renameSync(`${note}.tmp`, note);
   };
   const clear = () => {
+    try { fs.rmSync(note, { force: true }); } catch { /* the folder goes next */ }
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (err) { logLine(`update: the kept installer is still in use (${err.code || "error"})`); }
   };
   /** The version the user can go back to now, or "". */
@@ -84,7 +85,7 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
     /** At each start: the version to offer because the last start of this update did not finish, or "". */
     started() {
       const n = read();
-      if (!n) return "";
+      if (!n) { if (fs.existsSync(dir)) clear(); return ""; } // a copy that was still in use when it had to go
       if (n.to !== version) { clear(); return ""; } // went back, or the update was never installed
       try { write({ ...n, starts: n.starts + 1 }); } catch { /* a full disk: offered only from the error window */ }
       return n.starts > 0 ? previous() : "";
@@ -109,8 +110,9 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
       if (!previous()) return false;
       try {
         if (await checksum(copy) !== n.sha512) { logLine("update: the kept installer has changed, so it is not used"); return false; }
+        logLine(`update: going back to ${n.from}`); // now: the installer ends this Filow if it is still open
         const ok = await run(copy, ["--updated", "/S", "--force-run"]);
-        logLine(ok ? `update: going back to ${n.from}` : `update: the installer of ${n.from} did not start`);
+        if (!ok) logLine(`update: the installer of ${n.from} did not start`);
         return ok;
       } catch (err) {
         logLine(`update: could not go back (${err.code || err.name})`);
@@ -120,13 +122,26 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
   };
 }
 
-/** As electron-updater starts an installer: on its own, so it goes on when Filow quits. */
-function start(file, args) {
-  return new Promise((resolve) => {
-    const child = spawn(file, args, { detached: true, stdio: "ignore" });
-    child.once("error", () => resolve(false));
-    child.once("spawn", () => { child.unref(); resolve(true); });
-  });
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Starts an installer on its own, so it goes on when Filow quits; true when it is at work. Filow's installer
+ * leaves at once, without a word, while another one is open, and the one that brought the new version can
+ * still be closing. So: one that ends within holdMs did nothing and is started again. (One at work closes
+ * this Filow itself when it is still there.)
+ */
+async function startInstaller(file, args, { run = spawn, holdMs = 15_000, pauseMs = 1500, tries = 20 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    if (i) await wait(pauseMs);
+    const state = await new Promise((resolve) => {
+      const child = run(file, args, { detached: true, stdio: "ignore" });
+      const timer = setTimeout(() => { child.unref(); resolve("at work"); }, holdMs);
+      const ended = (how) => () => { clearTimeout(timer); resolve(how); };
+      child.once("error", ended("error"));
+      child.once("exit", ended("left"));
+    });
+    if (state !== "left") return state === "at work";
+  }
+  return false;
 }
 
 /** The installer in the updater's folder, named by the packaged app-update.yml; "" in other builds. */
@@ -138,4 +153,4 @@ function cachedInstaller({ resourcesPath, localAppData, platform = process.platf
   } catch { return ""; }
 }
 
-module.exports = { createRollback, programVersion, cachedInstaller };
+module.exports = { createRollback, startInstaller, programVersion, cachedInstaller };

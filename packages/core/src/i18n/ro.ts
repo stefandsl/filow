@@ -1275,6 +1275,7 @@ export const ro: Dictionary = {
   "menu.updateNoStart": "Data trecută, Filow {version} nu a terminat pornirea.",
   "menu.updateNoStartDetail": "Poți reveni la {version}, versiunea pe care o aveai înainte de actualizare. Setările și punctele discursului rămân.",
   "menu.goBackFailed": "Filow nu a putut reveni la {version}. Descarcă și instalează din nou acea versiune: setările rămân.",
+  "menu.goBackNote": "Revenirea durează cam un minut. Filow se închide și se deschide singur din nou.",
   "menu.updateUnconfirmed": "Actualizarea {version} nu a putut fi verificată pe serverul de actualizări, așa că nu a fost instalată.",
   "menu.tunnelDownload": "Descarcă",
   "menu.tunnelTitle": "Acces de pe un telefon din altă rețea",

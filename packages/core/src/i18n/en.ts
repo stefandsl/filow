@@ -1285,6 +1285,7 @@ export const en = {
   "menu.updateNoStart": "Filow {version} did not finish starting last time.",
   "menu.updateNoStartDetail": "You can go back to {version}, the version you had before the update. Your settings and your talking points stay.",
   "menu.goBackFailed": "Filow could not go back to {version}. Download and install that version again: your settings stay.",
+  "menu.goBackNote": "Going back takes about a minute. Filow closes and opens again by itself.",
   "menu.updateUnconfirmed": "Could not verify update {version} with the update server, so it was not installed.",
   "menu.tunnelDownload": "Download",
   "menu.tunnelTitle": "Share to a phone on another network",

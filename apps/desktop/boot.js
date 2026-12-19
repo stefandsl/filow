@@ -28,7 +28,7 @@ function cannotLoad(err) {
   void app.whenReady().then(async () => {
     const previous = rollback?.previous() ?? "";
     const buttons = [text("common.close", {}, "Close"), ...(previous ? [text("menu.goBack", { version: previous }, `Go back to ${previous}`)] : [])];
-    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: reason.slice(0, 2000), buttons, defaultId: 0, cancelId: 0, noLink: true });
+    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: reason.slice(0, 2000) + (previous ? `\n\n${text("menu.goBackNote", {}, "Going back takes about a minute. Filow closes and opens again by itself.")}` : ""), buttons, defaultId: 0, cancelId: 0, noLink: true });
     if (choice === 1 && !await rollback.goBack()) dialog.showErrorBox("Filow", text("menu.goBackFailed", { version: previous }, `Filow could not go back to ${previous}. Download and install that version again: your settings stay.`));
     app.exit(0);
   });

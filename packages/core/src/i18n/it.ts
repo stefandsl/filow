@@ -1275,6 +1275,7 @@ export const it: Dictionary = {
   "menu.updateNoStart": "L'ultima volta Filow {version} non ha completato l'avvio.",
   "menu.updateNoStartDetail": "Puoi tornare alla {version}, la versione che avevi prima dell'aggiornamento. Le impostazioni e i punti del discorso restano.",
   "menu.goBackFailed": "Filow non è riuscito a tornare alla {version}. Scarica e installa di nuovo quella versione: le impostazioni restano.",
+  "menu.goBackNote": "Tornare indietro richiede circa un minuto. Filow si chiude e si riapre da solo.",
   "menu.updateUnconfirmed": "Impossibile verificare l'aggiornamento {version} sul server degli aggiornamenti, quindi non è stato installato.",
   "menu.tunnelDownload": "Scarica",
   "menu.tunnelTitle": "Condividi con un telefono su un'altra rete",

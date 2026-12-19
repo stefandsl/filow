@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as i18n from "../../packages/core/src/i18n";
 
 const require = createRequire(import.meta.url);
-const { createRollback, programVersion, cachedInstaller } = require("./update-rollback.js");
+const { createRollback, startInstaller, programVersion, cachedInstaller } = require("./update-rollback.js");
 const { createUpdaterGuard } = require("./updater-policy.js");
 const roots: string[] = [];
 afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); });
@@ -71,6 +72,14 @@ describe("going back after an update", () => {
     expect(s.at("1.1.0").started()).toBe("1.0.0");
   });
 
+  it("removes a copy that was still in use when it had to go", async () => {
+    const s = setup();
+    await s.at("1.0.0").keep("1.1.0");
+    fs.rmSync(path.join(s.dir, "update.json"));
+    expect(s.at("1.0.0").started()).toBe("");
+    expect(fs.existsSync(s.dir)).toBe(false);
+  });
+
   it("never keeps the installer of another version, and never stops the update", async () => {
     const s = setup();
     expect(await s.at("0.9.0").keep("1.1.0")).toBe(false);
@@ -90,6 +99,8 @@ describe("going back after an update", () => {
     expect(await s.at("1.1.0").goBack()).toBe(false);
     expect(s.runs).toEqual([]);
     for (const bad of ["{", "null", JSON.stringify({ from: "../x", to: "1.1.0", sha512: "0".repeat(128) })]) {
+      fs.mkdirSync(s.dir, { recursive: true });
+      fs.writeFileSync(path.join(s.dir, "installer.exe"), program("1.0.0"));
       fs.writeFileSync(path.join(s.dir, "update.json"), bad);
       expect([s.at("1.1.0").previous(), s.at("1.1.0").started()]).toEqual(["", ""]);
     }
@@ -107,6 +118,30 @@ describe("going back after an update", () => {
     expect([find({ platform: "darwin" }), find({ localAppData: "" }), find({ resourcesPath: "nowhere" })]).toEqual(["", "", ""]);
     fs.writeFileSync(path.join(s.root, "app-update.yml"), "updaterCacheDirName: ../../evil\n");
     expect(find()).toBe("");
+  });
+});
+
+describe("starting the kept installer", () => {
+  /** lives: how long each start of the installer lives, in ms; -1: it cannot start. */
+  const go = async (lives: number[]) => {
+    const at: number[] = [], t0 = performance.now();
+    const run = () => {
+      const child = Object.assign(new EventEmitter(), { unref() {} }), ms = lives[Math.min(at.length, lives.length - 1)];
+      at.push(performance.now() - t0);
+      setTimeout(() => child.emit(ms < 0 ? "error" : "exit", new Error("x")), Math.abs(ms));
+      return child;
+    };
+    const ok = await startInstaller("i.exe", ["/S"], { run, holdMs: 120, pauseMs: 10, tries: 4 });
+    return { ok, starts: at.length, took: performance.now() - t0 };
+  };
+  it("starts it again while another installer is still closing, and stays until it is at work", async () => {
+    const a = await go([5, 5, 2000]);
+    expect([a.ok, a.starts]).toEqual([true, 3]);
+    expect(a.took).toBeGreaterThan(110);
+  });
+  it("gives up in the end, and at once when the file cannot run", async () => {
+    expect(await go([5])).toMatchObject({ ok: false, starts: 4 });
+    expect(await go([-5])).toMatchObject({ ok: false, starts: 1 });
   });
 });
 
@@ -200,6 +235,7 @@ describe("the desktop app", () => {
   it("offers the version before when a file of the new version is missing", async () => {
     const a = await boot(["./main.js"], 1);
     expect([a.boxes[0].buttons, a.ran, a.errors, a.log]).toEqual([["Chiudi", "Torna alla 1.0.0"], ["installer.exe"], [], true]);
+    expect(a.boxes[0].detail).toContain("Filow si chiude e si riapre da solo.");
     expect((await boot(["./main.js"], 0)).ran).toEqual([]);
     expect((await boot(["./main.js"], 0, "1.0.0")).boxes[0].buttons).toEqual(["Chiudi"]); // not after an update
   });

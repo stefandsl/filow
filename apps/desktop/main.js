@@ -1503,7 +1503,7 @@ async function offerGoBack() {
   if (!previous) return false;
   logLine("update: the last start did not finish, offering the version before");
   try { settings.lang = JSON.parse(fs.readFileSync(settingsFile, "utf8")).lang; } catch { /* the system's language; loadSettings comes later */ }
-  const { response } = await dialog.showMessageBox({ type: "warning", title: "Filow", message: mt("updateNoStart", { version: app.getVersion() }), detail: mt("updateNoStartDetail", { version: previous }), buttons: [mt("startAgain"), mt("goBack", { version: previous })], defaultId: 0, cancelId: 0, noLink: true });
+  const { response } = await dialog.showMessageBox({ type: "warning", title: "Filow", message: mt("updateNoStart", { version: app.getVersion() }), detail: `${mt("updateNoStartDetail", { version: previous })} ${mt("goBackNote")}`, buttons: [mt("startAgain"), mt("goBack", { version: previous })], defaultId: 0, cancelId: 0, noLink: true });
   if (response !== 1) return false;
   await goBackAndQuit(previous);
   return true;
@@ -3211,7 +3211,7 @@ function failStartup(err) {
   const previous = portWasTaken ? "" : rollback.previous();
   let report = false;
   try {
-    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: text, buttons: [...reportButtons(), ...(previous ? [mt("goBack", { version: previous })] : [])], defaultId: 0, cancelId: 0, noLink: true });
+    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: previous ? `${text}\n\n${mt("goBackNote")}` : text, buttons: [...reportButtons(), ...(previous ? [mt("goBack", { version: previous })] : [])], defaultId: 0, cancelId: 0, noLink: true });
     if (choice === 2) return void goBackAndQuit(previous);
     report = choice === 1;
   } catch (boxErr) {
