@@ -1509,6 +1509,7 @@ function loadUpdater() {
     updater.on("update-available", (info) => { if (!updaterGuard.isRechecking()) setUpdateState({ status: "downloading", version: info.version }); });
     updater.on("update-not-available", () => { if (!updaterGuard.isRechecking()) setUpdateState({ status: "none" }); });
     updater.on("error", (err) => { if (!updaterGuard.isRechecking()) setUpdateState({ status: "error", error: String((err && err.message) || err).slice(0, 200) }); });
+    updater.on("download-progress", () => {}); // electron-updater looks at the cancel token only while someone listens
     updater.on("update-downloaded", (info) => {
       updaterGuard.recordDownloaded(info);
       setUpdateState({ status: "downloaded", version: info.version });
@@ -1926,21 +1927,21 @@ function cancelSetup() {
 async function transferSetupItem(item, progress, signal) {
   signal.throwIfAborted();
   if (offline) throw Object.assign(Error("offline"), { key: "offline.downloadDisabled" });
-  activeTransfer = { name: item.name, progress };
+  const transfer = activeTransfer = { name: item.name, progress }; // a stopped step may end after the next one began
   if (item.name === "nemotron-streaming") {
     if (sttStatus().model === "ready") return;
-    activeTransfer.downloadId = "speech";
+    transfer.downloadId = "speech";
     await sttDownload().catch(error => { throw Object.assign(error, { key: sttJob?.errorKey || "speech.downloadFailed" }); });
     if (sttStatus().model !== "ready") throw Object.assign(Error("speech download interrupted"), { key: sttJob?.errorKey || "speech.downloadFailed" });
   } else if (item.name === CLEANUP_MODEL) {
-    activeTransfer.downloadId = "cleanup";
+    transfer.downloadId = "cleanup";
     if (!await s1Runtime().fetchModel()) throw Error("cleanup download interrupted");
     delete settings.cleanupModelWanted;
   } else {
     if (item.name !== "ollama-installer" && !(Object.hasOwn(localAi.CATALOG, item.name) && localAi.CATALOG[item.name].ollama)) throw Error("Invalid setup item");
-    activeTransfer.downloadId = "ollama-installer";
+    transfer.downloadId = "ollama-installer";
     await startOllamaInstall({ resume: true });
-    activeTransfer.downloadId = null;
+    transfer.downloadId = null;
     signal.throwIfAborted();
     if (localAiState.state !== "ready") {
       const { state, code, command } = localAiState;
@@ -1988,7 +1989,9 @@ async function resumeSetup(retry = false) {
     }
     signal.throwIfAborted();
     await setupDownloads.runQueue(queue, async (item, progress) => {
-      await transferSetupItem(item, bytes => { if (!signal.aborted) progress(bytes); }, signal);
+      // An installer that runs is left to finish, but Stop and Offline do not wait for it.
+      const stopped = new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+      await Promise.race([transferSetupItem(item, bytes => { if (!signal.aborted) progress(bytes); }, signal), stopped]);
       signal.throwIfAborted();
     }, () => saveSettings(), showSetupProgress);
     delete settings.setupQueue;

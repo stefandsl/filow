@@ -1,4 +1,6 @@
 // Whisper models that run in the browser / Electron through transformers.js.
+import { onOffline } from "./offline";
+
 export type WhisperModel = { id: string; label: string; downloadMb: number; note: string };
 
 // Sizes are what the worker actually fetches: int8 (q8) on WASM; on WebGPU the fp32 files, about 3-4x larger.
@@ -38,26 +40,30 @@ export function createWhisperWorker(): Worker {
  * Download (or warm from cache) a model and report progress; resolves with the device used.
  * `signal` is the user's Stop: the worker and its transfers end at once and the promise rejects with
  * an AbortError. The caller then removes the files that were already complete (removeCachedModel).
+ * Offline switched on meanwhile ends them too and loads again: that works from the cache, a download is refused.
  */
 export function preloadWhisper(model: string, onProgress: (p: WhisperProgress) => void, signal?: AbortSignal, makeWorker: () => Worker = createWhisperWorker): Promise<string> {
   return new Promise((resolve, reject) => {
     const aborted = () => new DOMException("download stopped by the user", "AbortError");
     if (signal?.aborted) return reject(aborted());
-    const w = makeWorker();
-    signal?.addEventListener("abort", () => { w.terminate(); reject(aborted()); }, { once: true });
-    w.onmessage = (ev: MessageEvent<{ type: string; status?: string; file?: string; progress?: number; loaded?: number; total?: number; device?: string; message?: string }>) => {
+    let w: Worker;
+    const end = () => { off(); w.terminate(); };
+    const off = onOffline(() => { w.terminate(); begin(); });
+    signal?.addEventListener("abort", () => { end(); reject(aborted()); }, { once: true });
+    const onMessage = (ev: MessageEvent<{ type: string; status?: string; file?: string; progress?: number; loaded?: number; total?: number; device?: string; message?: string }>) => {
       const m = ev.data;
       if (m.type === "progress") onProgress({ status: m.status ?? "", file: m.file, progress: m.progress, loaded: m.loaded, total: m.total });
       if (m.type === "ready") {
-        w.terminate();
+        end();
         resolve(m.device ?? "wasm");
       }
       if (m.type === "error") {
-        w.terminate();
+        end();
         reject(new Error(m.message));
       }
     };
-    w.postMessage({ type: "load", model });
+    const begin = () => { w = makeWorker(); w.onmessage = onMessage; w.postMessage({ type: "load", model }); };
+    begin();
   });
 }
 

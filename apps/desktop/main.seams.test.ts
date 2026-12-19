@@ -231,6 +231,35 @@ describe("Step 4 desktop offline seams", () => {
     await f.api.startupOffline();
     expect(f.blocked("https://cloud.invalid/upload")).toBe(true);
   });
+  it("listens to the update's progress: without a listener electron-updater does not look at the cancel token", async () => {
+    const f = fixture({}, { updateFeed: true }); await f.api.checkForUpdates({ manual: true });
+    expect(f.updaterHandlers).toHaveProperty("download-progress");
+  });
+  it.each(["goes online again", "presses Stop"])("a setup step that cannot be interrupted does not hold up Offline (the user %s)", async then => {
+    const f = fixture(); f.api.setLang("en"); const frame = { url: f.api.APP_URL };
+    const win = { webContents: { mainFrame: frame, isDestroyed: () => false, send: vi.fn(), getURL: () => f.api.APP_URL }, isDestroyed: () => false };
+    const event = { sender: win.webContents, senderFrame: frame };
+    f.api.setMainWin(win); f.api.wireScreenSense(); f.api.buildMenu(win);
+    let finish!: () => void; // an installer that runs to its end
+    const transfer = vi.fn(() => new Promise<void>(done => { finish = done; }));
+    f.api.interceptSetupTransfer({ cancel: vi.fn(), speech: transfer, cleanup: transfer });
+    f.api.patchSettings({ setupQueue: { items: [{ name: "nemotron-streaming", bytes: 10 }], checked: true, next: 0 } });
+    const running = f.api.resumeSetup();
+    await vi.waitFor(() => expect(transfer).toHaveBeenCalledOnce());
+    const first = finish;
+    await offlineItem(f).click({ checked: true }); await running;
+    expect(f.ipcHandlers["setup:status"](event)).toMatchObject({ errorKey: "offline.downloadDisabled" });
+    if (then === "presses Stop") {
+      await f.ipcHandlers["setup:cancel"](event); first(); await new Promise(r => setTimeout(r, 0));
+      expect(f.api.settings().setupQueue).toBeUndefined();
+      expect(f.ipcHandlers["setup:status"](event)).toBeNull();
+    } else {
+      await offlineItem(f).click({ checked: false });
+      await vi.waitFor(() => expect(transfer).toHaveBeenCalledTimes(2));
+      first(); await new Promise(r => setTimeout(r, 0));
+      expect(f.ipcHandlers["setup:status"](event), "the old step's end changes nothing").not.toMatchObject({ failed: true });
+    }
+  });
   it("offline stops every download that runs, and only then", async () => {
     const f = fixture(); const signals = ["speech", "voice", "ollama-installer"].map(id => f.api.modelDownloads.begin(id));
     await f.api.applyOffline(null, false);

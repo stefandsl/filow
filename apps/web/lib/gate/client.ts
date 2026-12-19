@@ -4,6 +4,7 @@
 import { GATE_MODEL, t, createDownloadProgress, embedPoints, gateCacheKey, type Bullet, type Embedder, type PointVectors } from "@filow/core";
 
 import { getLang } from "../prefs";
+import { desktopBridge } from "../sessionUrl";
 
 // Legacy mode preferences describe how to match points. Only the named download
 // prompt may authorize contacting the model repository.
@@ -38,39 +39,46 @@ export function loadGate(progress?: (p: GateProgress) => void): Promise<void> {
     pageGrant = true;
     try { localStorage.setItem(grantKey, "yes"); } catch { /* page-only grant */ }
   }
-  worker = new Worker(new URL("./embed.worker.ts", import.meta.url), { type: "module" });
   const total = createDownloadProgress();
+  let off = () => {};
   ready = new Promise<void>((resolve, reject) => {
     // Stop (stopGate) while the model downloads: the worker and its transfers end below, in ready.catch.
     cancelLoad = () => reject(new DOMException("download stopped by the user", "AbortError"));
-    worker!.onmessage = (ev: MessageEvent) => {
-      const m = ev.data as { type: string; id?: number; dims?: number; data?: Float32Array; message?: string; status?: string; file?: string; loaded?: number; total?: number };
-      if (m.type === "ready") { cancelLoad = null; resolve(); }
-      else if (m.type === "progress") onProgress?.({ percent: total.update(m) });
-      else if (m.type === "vectors" && m.id !== undefined && m.data && m.dims) {
-        const d = m.dims;
-        const n = m.data.length / d;
-        pending.get(m.id)?.resolve(Array.from({ length: n }, (_, i) => m.data!.slice(i * d, (i + 1) * d)));
-        pending.delete(m.id);
-      } else if (m.type === "error") {
-        if (m.id !== undefined) {
-          pending.get(m.id)?.reject(new Error(m.message));
+    const begin = () => {
+      worker = new Worker(new URL("./embed.worker.ts", import.meta.url), { type: "module" });
+      worker!.onmessage = (ev: MessageEvent) => {
+        const m = ev.data as { type: string; id?: number; dims?: number; data?: Float32Array; message?: string; status?: string; file?: string; loaded?: number; total?: number };
+        if (m.type === "ready") { cancelLoad = null; resolve(); }
+        else if (m.type === "progress") onProgress?.({ percent: total.update(m) });
+        else if (m.type === "vectors" && m.id !== undefined && m.data && m.dims) {
+          const d = m.dims;
+          const n = m.data.length / d;
+          pending.get(m.id)?.resolve(Array.from({ length: n }, (_, i) => m.data!.slice(i * d, (i + 1) * d)));
           pending.delete(m.id);
-        } else reject(new Error(m.message));
-      }
+        } else if (m.type === "error") {
+          if (m.id !== undefined) {
+            pending.get(m.id)?.reject(new Error(m.message));
+            pending.delete(m.id);
+          } else reject(new Error(m.message));
+        }
+      };
+      worker!.onerror = (e) => {
+        const err = new Error(e.message);
+        for (const p of pending.values()) p.reject(err);
+        pending.clear();
+        worker?.terminate();
+        worker = null;
+        ready = null;
+        reject(err);
+      };
+      worker!.postMessage({ type: "load", model: GATE_MODEL });
     };
-    worker!.onerror = (e) => {
-      const err = new Error(e.message);
-      for (const p of pending.values()) p.reject(err);
-      pending.clear();
-      worker?.terminate();
-      worker = null;
-      ready = null;
-      reject(err);
-    };
-    worker!.postMessage({ type: "load", model: GATE_MODEL });
+    // Offline switched on while it loads: its transfers end, and it loads again, from the cache or not at all.
+    off = desktopBridge()?.onOffline?.((on) => { if (on) { worker?.terminate(); begin(); } }) ?? off;
+    begin();
   });
-  ready.catch(() => {
+  ready.then(() => off(), () => {
+    off();
     cancelLoad = null;
     worker?.terminate();
     worker = null;

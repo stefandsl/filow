@@ -4,6 +4,7 @@
 import type { SttBackend, SttHandlers } from "./types";
 import { startMic, type MicCapture } from "./mic";
 import { createWhisperWorker, selectedWhisperModel } from "./whisperModels";
+import { onOffline } from "./offline";
 
 const SAMPLE_RATE = 16000;
 const WINDOW_S = 4;
@@ -26,15 +27,16 @@ export class LocalWhisperStt implements SttBackend {
   ) {}
 
   async start(h: SttHandlers): Promise<void> {
-    const worker = createWhisperWorker();
-    this.worker = worker;
-    await new Promise<void>((resolve, reject) => {
-      worker.onmessage = (ev: MessageEvent<{ type: string; status?: string; progress?: number; message?: string; id?: number; text?: string }>) => {
+    const worker = await new Promise<Worker>((resolve, reject) => {
+      // Offline switched on while the model loads: its transfers end, and it loads again, from the cache or not at all.
+      const off = onOffline(() => { if (!this.worker) return off(); this.worker.terminate(); begin(); });
+      const onMessage = (ev: MessageEvent<{ type: string; status?: string; progress?: number; message?: string; id?: number; text?: string }>) => {
         const m = ev.data;
-        if (m.type === "ready") resolve();
-        else if (m.type === "error" && m.id === undefined) reject(new Error(m.message));
+        if (m.type === "ready") { off(); resolve(this.worker!); }
+        else if (m.type === "error" && m.id === undefined) { off(); reject(new Error(m.message)); }
       };
-      worker.postMessage({ type: "load", model: this.model });
+      const begin = () => { this.worker = createWhisperWorker(); this.worker.onmessage = onMessage; this.worker.postMessage({ type: "load", model: this.model }); };
+      begin();
     });
     h.onReady?.();
 
