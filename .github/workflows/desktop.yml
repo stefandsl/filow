@@ -189,6 +189,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
+          node node_modules/electron/install.js; if (-not (Test-Path node_modules/electron/dist/electron.exe)) { throw 'no electron' }
           $p = Start-Process node_modules/electron/dist/electron.exe -ArgumentList 'tools/release/rollback-proof/try-click/main.js' -PassThru; $null = $p.Handle
           powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/rollback-proof/click.ps1 -Button 'Restart now' -Text 'Box one is ready.' -Seconds 40 -Shot "$PWD/shots/try1.png" -Process electron
           powershell -NoProfile -ExecutionPolicy Bypass -File tools/release/rollback-proof/click.ps1 -Button 'Go back to 1.0.0' -Text 'Box two failed' -Seconds 40 -Shot "$PWD/shots/try2.png" -Process electron
