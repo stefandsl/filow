@@ -44,14 +44,17 @@ const marks = () => log().length;
 const after = (mark, text, ms) => until(`log line "${text}"`, () => log().slice(mark).includes(text), ms);
 const check = (name, ok) => { say(ok ? "OK  " : "FAIL", name); if (!ok) process.exitCode = 1; };
 async function update(to, how) {
-  const m = marks(); start();
+  const m = marks(); if (!running()) start();
   await after(m, "main window shown"); await page("window.filow.checkForUpdates()");
   await after(m, `update: downloaded ${to}`, 240_000);
   if (how === "restart now") {
     await click("Restart now", `Filow ${to} is ready.`);
     const r = await ps("wizard.ps1", "-Shots", SHOTS); say("setup window:", (r.stdout || r.stderr).trim().replace(/\s*\r?\n\s*/g, " | "));
-    if (r.status !== 0) throw new Error("the setup window did not finish");
-    return;
+    check("the setup window can be clicked through", r.status === 0);
+    if (r.status === 0) return;
+    spawnSync("powershell.exe", ["-NoProfile", "-Command", "Get-Process | ? { $_.ProcessName -match '^(Filow|installer|Un_)' } | Stop-Process -Force"]);
+    await sleep(3000); if (version() !== A) throw new Error("the half install changed Filow");
+    return update(to, "at quit");
   }
   await click("Later", `Filow ${to} is ready.`); await sleep(1000);
   say("close Filow"); spawnSync("taskkill", ["/IM", "Filow.exe"]); // asks, does not force
