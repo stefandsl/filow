@@ -236,7 +236,7 @@ function loadSettings() {
   }
   // Offline stays on until the user switches it off. Set here, before anything can ask the network;
   // FILOW_OFFLINE=1 in the environment or the profile .env wins over a saved "off".
-  if (settings.offline === true) process.env.FILOW_OFFLINE = "1";
+  if (settings.offline === true) changeWebEnv({ FILOW_OFFLINE: "1" });
   offline = process.env.FILOW_OFFLINE === "1";
   // Older shells wrote true/true automatically. Each launch starts on the LAN.
   // Record an off choice in the old format so reopening with an older shell also stays local.
