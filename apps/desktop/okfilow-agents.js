@@ -372,7 +372,7 @@ function createAgents(o) {
     const spec = spawnSpec(programPath, args, { cwd: dir, env });
     const log = fs.createWriteStream(path.join(dir, "agent.log"));
     let out = "";
-    const child = runSpawn(spec.file, spec.args, spec.options);
+    const child = runSpawn(spec.file, spec.args, { ...spec.options, detached: process.platform !== "win32" }); // its own group, so stop() ends its tools too
     procs.set(id, child);
     child.stdout.on("data", (d) => { log.write(d); out = (out + d.toString()).slice(-20000); });
     child.stderr.on("data", (d) => log.write(d));
@@ -423,7 +423,9 @@ function createAgents(o) {
       if (process.platform === "win32") {
         const taskkill = path.win32.join(envGet(process.env, "SystemRoot") || "C:\\Windows", "System32", "taskkill.exe");
         spawn(taskkill, ["/PID", String(child.pid), "/T", "/F"], { shell: false, windowsHide: true, env: agentEnv(process.env) });
-      } else child.kill();
+      } else {
+        try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill(); }
+      }
     }
     save();
     return list();

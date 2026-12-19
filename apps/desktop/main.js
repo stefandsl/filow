@@ -2527,11 +2527,15 @@ async function applyOffline(win, value = process.env.FILOW_OFFLINE === "1") {
     // (the HTTPS proxy on localhost:HTTPS_PORT is covered by "localhost")
     callback({ cancel: !local });
   });
-  win?.webContents.send("offline", offline); // the prompter page ends a take whose microphone goes to the cloud
-  okFilow?.offlineChanged();
+  // On macOS the app goes on without its window; whatever fails here, the server and the public link still follow.
+  try {
+    if (win && !win.isDestroyed?.()) win.webContents.send("offline", offline); // the prompter page ends a take whose microphone goes to the cloud
+    okFilow?.offlineChanged();
+  } catch (err) {
+    logLine(`offline: a window did not follow: ${err && err.message}`);
+  }
   if (!value) return;
-  await changeWebEnv({ FILOW_OFFLINE: "1" });
-  await stopTunnels();
+  await Promise.all([changeWebEnv({ FILOW_OFFLINE: "1" }), stopTunnels()]);
   remoteStatus("off");
   if (win) buildMenu(win);
 }

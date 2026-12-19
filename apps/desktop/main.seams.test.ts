@@ -201,6 +201,16 @@ describe("Step 4 desktop offline seams", () => {
     expect(seen).toEqual([true, false]);
     expect(sent.at(-1)).toEqual(["offline", false]);
   });
+  it("offline reaches the server and the public link also when the window is gone or a stop fails", async () => {
+    const f = fixture(); const kill = vi.fn();
+    f.api.tunnels.procs.push({ kill }); f.api.tunnels.web = "https://fake.trycloudflare.com";
+    f.api.setOkFilow({ offlineChanged: () => { throw new Error("window gone"); }, status: () => ({}) });
+    const gone = { isDestroyed: () => true, get webContents(): never { throw new TypeError("Object has been destroyed"); } };
+    await f.api.applyOffline(gone, true);
+    expect(f.env.FILOW_OFFLINE).toBe("1");
+    expect(kill).toHaveBeenCalledOnce();
+    expect(f.api.tunnels.web).toBe("");
+  });
   // taskkill takes up to a second per process and the main process also serves the pages: a start whose
   // public link failed froze for about 2.5 s while it waited for two of them (measured on the package).
   it("stopping a tunnel while the app runs does not wait for taskkill; at quit it does", () => {

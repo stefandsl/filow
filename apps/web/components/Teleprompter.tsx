@@ -530,6 +530,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
       pushLog(`${mode === "local" ? t("start.local") : t("start.cloud")} · ${BACKEND_LABELS[backend]}`);
       // Web Speech owns its input and always uses the system default.
       if (backend !== "browser" && !(await attempt.wait(probeMic(attempt)))) {
+        endOutbound(); // nothing was sent
         setStarting(false);
         return;
       }

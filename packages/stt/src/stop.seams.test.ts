@@ -9,8 +9,8 @@ import { OpenAiStt } from "./openai";
 import { LocalWhisperStt } from "./whisper";
 import { SherpaStt } from "./sherpa";
 
-const fakes = vi.hoisted(() => ({ pcm: null as any, worker: null as any }));
-vi.mock("./mic", () => ({ startMic: async (_rate: number, fn: unknown) => { fakes.pcm = fn; return { stop: vi.fn() }; }, toBase64: () => "fake-pcm" }));
+const fakes = vi.hoisted(() => ({ pcm: null as any, worker: null as any, opening: null as Promise<void> | null, micStop: null as any }));
+vi.mock("./mic", () => ({ startMic: async (_rate: number, fn: unknown) => { fakes.pcm = fn; await fakes.opening; return { stop: (fakes.micStop = vi.fn()) }; }, toBase64: () => "fake-pcm" }));
 vi.mock("./whisperModels", () => ({ selectedWhisperModel: () => "fake", createWhisperWorker: () => fakes.worker }));
 class Socket {
   static OPEN = 1;
@@ -221,6 +221,12 @@ describe("Step 4 stop seams", () => {
       late.stop(); await second.catch(() => {});
       expect(Socket.last.readyState).toBe(3);
       expect(fakes.pcm).toBeNull();
+      // Stopped while the microphone opens: it is closed as soon as it is there.
+      let open!: () => void; fakes.opening = new Promise<void>((r) => { open = r; });
+      const mic = make(); const third = mic.start(handlers);
+      for (let i = 0; i < 50 && !fakes.pcm; i++) await Promise.resolve();
+      mic.stop(); fakes.micStop = null; open(); await third; fakes.opening = null;
+      expect(fakes.micStop).toHaveBeenCalledOnce();
       expect(handlers.onError).not.toHaveBeenCalled();
     });
   }
