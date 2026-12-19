@@ -2600,7 +2600,7 @@ app.on("child-process-gone", (_e, d) => logLine(`CRASH child ${d.type}${d.name ?
 
 let lastTakeLog = "";
 appOn("diag:takeLog", (_e, text) => {
-  lastTakeLog = String(text || "").slice(-4000);
+  lastTakeLog = diag.lastWholeLines(String(text || ""), 4000);
 });
 appOn("diag:report", () => void reportProblem());
 appOn("about:open", (_e, view) => void about().open(view === "report" ? "report" : "about"));
@@ -2895,7 +2895,7 @@ async function main() {
   mainWasShown = false;
   const watchdog = setTimeout(() => {
     if (win.isDestroyed() || win.isVisible()) return;
-    logLine(`startup watchdog: still at "${startupStage}" after ${STARTUP_WATCHDOG_MS / 1000} s, showing the window`);
+    logLine(`startup watchdog: still at ${startupStage} after ${STARTUP_WATCHDOG_MS / 1000} s, showing the window`);
     closeSplash();
     showAtStart(win);
   }, STARTUP_WATCHDOG_MS);
@@ -3125,7 +3125,7 @@ function failStartup(err) {
   startupFailureShown = true;
   web?.stop();
   const text = String(err && err.stack ? err.stack : err);
-  logLine(`startup failed at "${startupStage}": ${text}`);
+  logLine(`startup failed at ${startupStage}: ${text}`);
   // The box below blocks this thread and a window only closes once the thread is free: hide the splash
   // first, or it stays on screen behind the box, still saying that Filow is starting.
   if (splash && !splash.isDestroyed()) splash.hide();

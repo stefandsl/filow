@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { redact, reportLines, cutPersonal, reportable, LEFT_OUT } = require("./diag.js");
+const { redact, reportLines, cutPersonal, lastWholeLines, reportable, LEFT_OUT } = require("./diag.js");
 
 // Built from pieces so no key-shaped string sits in a tracked file (SUP-05 scans them).
 const KEY_SHAPED = "sk-or-v1-" + "0123456789abcdef".repeat(2);
@@ -38,6 +38,8 @@ describe("the log lines of a report", () => {
     'okfilow panel error: Unexpected token \'x\', "x"Anna Rossi asked"... is not valid JSON',
     'okfilow: provider problem: 400 {"error":"bad \\"Anna\\" prompt, Anna',
     'okfilow: provider problem: said "and then Anna',
+    'okfilow panel error: file:///home/Anna/plan.js', 'local AI: ~\\Clients\\Anna merger.txt', 'local AI: ~/Anna/x', 'local AI: open [/mnt/Anna/x]',
+    'stt error: `Anna` failed', 'stt error: ‹Anna› failed', 'stt error: ‚Anna‘ failed', 'stt error: ＂Anna＂ failed',
     'stt error: „Anna“ failed', 'stt error: «Anna» failed', 'stt error: 「Anna」 failed', 'stt error: ‘Anna’ failed', 'stt error: “Anna” failed',
   ])("cuts the line before the user's words: %s", (line) => {
     const out = reportLines(at + line, 6000);
@@ -57,6 +59,21 @@ describe("the log lines of a report", () => {
     expect(frames("    at Socket.emit (node:events:518:28)")).toBe("    at Socket.emit (node:events:518:28)");
     expect(frames("    at run (file:///D:/Anna/notes.js:1:2)")).toBe("    at <cut>");
     expect(frames("    at the office Anna said hello")).toBe("    at <cut>");
+  });
+
+  it("never starts in the middle of a line, and one endless line does not empty the report", () => {
+    expect(lastWholeLines('10:00 "meeting with Anna"\n10:01 ok', 12)).toBe("10:01 ok");
+    expect(lastWholeLines("a\nb", 10)).toBe("a\nb");
+    expect(lastWholeLines("ab\ncd", 2)).toBe("cd");
+    expect(lastWholeLines("x".repeat(50), 10)).toBe("");
+    expect(reportLines(`${at}startup: one (1 ms)\n${at}stt: ${"x ".repeat(9000)}`, 6000)).toContain("startup: one");
+  });
+
+  it("says where a start failed, and why", () => {
+    const main = require("node:fs").readFileSync(require("node:path").join(__dirname, "main.js"), "utf8");
+    const shapes = [...main.matchAll(/logLine\(`(startup (?:failed at|watchdog)[^`]*)`/g)].map((m) => m[1].replace(/\$\{[^}]*\}/g, "x"));
+    expect(shapes).toHaveLength(2);
+    for (const s of shapes) expect(cutPersonal(s)).toBe(s);
   });
 
   it("reads a long log quickly", () => {

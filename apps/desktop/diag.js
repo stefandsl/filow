@@ -41,17 +41,26 @@ const KNOWN = startsWith(KINDS), UNWANTED = startsWith(LEFT_OUT);
 const reportable = (line) => KNOWN.test(line) && !UNWANTED.test(line);
 
 const CUT = "<cut>";
+/** One endless line must not push every other line out of the report. */
+const LINE_MAX = 600;
 /**
  * Where somebody's own words or names can start in a line: a quote (an apostrophe inside a word is none)
- * or a folder path (C:\..., \\server\..., /home/...).
+ * or a folder path (C:\..., \\server\..., /home/..., ~/..., file:/...).
  */
-const PERSONAL = /["“”„«»「『‘]|(?<![\p{L}\p{N}])'|(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|(?<![^\s(=:,])\/(?=[^\s/])/u;
+const PERSONAL = /["“”„«»‹›「『‘‚＂`]|(?<![\p{L}\p{N}])'|(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\|~[\\/]|file:\/|(?<![\p{L}\p{N}/)])\/(?=[^\s/])/u;
 /**
  * Each line up to the first quote or path. The rest goes whole: quotes inside quotes, a quote that was cut
  * off and a folder name with spaces have no end that can be trusted.
  */
 function cutPersonal(text) {
   return text.split("\n").map((line) => { const at = line.search(PERSONAL); return at < 0 ? line : line.slice(0, at) + CUT; }).join("\n");
+}
+
+/** The end of a text from a whole line on: half a line can have lost the quote that says where to cut. */
+function lastWholeLines(text, max) {
+  if (text.length <= max) return text;
+  const at = text.indexOf("\n", text.length - max - 1);
+  return at < 0 ? "" : text.slice(at + 1);
 }
 
 /** A stack line: where in Filow's own code, without the folder it is installed in. Anything else is cut like a line. */
@@ -74,7 +83,7 @@ function reportLines(text, max) {
     const own = /^(\d{4}-\d\d-\d\dT[\d:.]+Z )(.*)$/.exec(line);
     stack = own ? reportable(own[2]) : stack && /^\s+at \S/.test(line);
     if (!stack) other += 1;
-    else kept.push(own ? own[1] + cutPersonal(own[2]) : stackLine(line));
+    else kept.push((own ? own[1] + cutPersonal(own[2]) : stackLine(line)).slice(0, LINE_MAX));
   }
   let from = kept.length, size = 0;
   while (from > 0 && size + kept[from - 1].length + 1 <= max) size += kept[--from].length + 1;
@@ -145,4 +154,4 @@ function sweepDiagnostics(profile, { clear = false } = {}) {
   if (errors.length) throw new AggregateError(errors, "Diagnostic cleanup incomplete");
 }
 
-module.exports = { redact, cutPersonal, reportLines, reportable, LEFT_OUT, sweepDiagnostics };
+module.exports = { redact, cutPersonal, lastWholeLines, reportLines, reportable, LEFT_OUT, sweepDiagnostics };
