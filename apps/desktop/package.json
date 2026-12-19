@@ -92,6 +92,7 @@
       "env-defaults.js",
       "freellm.js",
       "assistants.js",
+      "update-rollback.js",
       "qa.js",
       "qa-headless.js",
       "integrity.js",

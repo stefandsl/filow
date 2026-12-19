@@ -1469,6 +1469,35 @@ function updatesOff() {
 const updaterPolicy = require("./updater-policy.js");
 let updater = null;
 let updaterGuard = null;
+/** Going back after an update that does not start (update-rollback.js). */
+const rollback = require("./update-rollback").createRollback({
+  dir: path.join(userData, "previous-version"),
+  cacheFile: packaged ? require("./update-rollback").cachedInstaller({ resourcesPath: process.resourcesPath, localAppData: process.env.LOCALAPPDATA }) : "",
+  version: app.getVersion(),
+  logLine,
+});
+let mainStarted = false;
+/** The first page is on screen, and for a while nothing ended the start: the kept version can go. */
+function startedWell() {
+  mainStarted = true;
+  setTimeout(() => { if (!quitting) rollback.good(); }, 10_000);
+}
+/** Starts the kept installer and quits; a sentence when that was not possible. */
+async function goBackAndQuit(previous) {
+  startupTransition = true; // no window is open: that alone must not quit before the installer runs
+  if (!await rollback.goBack()) dialog.showErrorBox("Filow", mt("goBackFailed", { version: previous }));
+  app.quit();
+}
+/** The last start of a new version ended with nothing on screen: offer the version before it, first of all. */
+async function offerGoBack() {
+  const previous = rollback.started();
+  if (!previous) return false;
+  logLine("update: the last start did not finish, offering the version before");
+  const { response } = await dialog.showMessageBox({ type: "warning", title: "Filow", message: mt("updateNoStart", { version: app.getVersion() }), detail: mt("updateNoStartDetail", { version: previous }), buttons: [mt("startAgain"), mt("goBack", { version: previous })], defaultId: 0, cancelId: 0, noLink: true });
+  if (response !== 1) return false;
+  await goBackAndQuit(previous);
+  return true;
+}
 let updateState = { status: updatesEnabled ? "idle" : "disabled", version: "", error: "" };
 // An update never interrupts a talk (SIGN-04). The page reports when a take starts and stops. An
 // update that finishes downloading during a take, or while a PowerPoint slideshow runs, raises no
@@ -1522,6 +1551,7 @@ function loadUpdater() {
       app,
       isOffline: () => offline,
       fs,
+      beforeInstall: (info) => rollback.keep(info.version),
       onLog: logLine,
       onRecalled: (info, _offered, { onQuit }) => {
         setUpdateState({ status: "none", version: "", error: "" });
@@ -2848,6 +2878,7 @@ function installCsp() {
 }
 
 async function main() {
+  if (await offerGoBack()) return;
   killStaleTunnels();
   installCsp();
   // Before the first window (the welcome tests the microphone): the microphone (audio only), screen
@@ -3125,6 +3156,7 @@ async function loadFirstPage(win) {
     setTimeout(() => {
       closeSplash();
       if (!win.isDestroyed()) showAtStart(win);
+    startedWell();
       firstWindowShown.resolve();
       logLine(`main window shown (${Math.round(performance.now())} ms after process start)`);
     }, wait);
@@ -3161,9 +3193,12 @@ function failStartup(err) {
   // is the exception, and its sentence says what to do): next to closing, the box offers Report a problem, whose window has the
   // start-up log with this reason in it and the button that opens a GitHub issue. Filow quits when that
   // window closes. If the box or the window cannot be made, the plain error box and quit, as before.
+  // After an update the version before it is one click away (update-rollback.js).
+  const previous = rollback.previous();
   let report = false;
   try {
-    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: text, buttons: reportButtons(), defaultId: 0, cancelId: 0, noLink: true });
+    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: text, buttons: [...reportButtons(), ...(previous ? [mt("goBack", { version: previous })] : [])], defaultId: 0, cancelId: 0, noLink: true });
+    if (choice === 2) return void goBackAndQuit(previous);
     report = choice === 1;
   } catch (boxErr) {
     logLine(`startup failed: the report offer could not be shown: ${boxErr && boxErr.message ? boxErr.message : boxErr}`);
@@ -3211,6 +3246,7 @@ app.on("window-all-closed", () => { if (!startupTransition) app.quit(); });
 app.on("before-quit", (event) => {
   if (updaterGuard && updaterGuard.handleBeforeQuit(event)) return;
   quitting = true;
+  if (mainStarted) rollback.good(); // closed by the user after a good start
   web?.stop();
   void assistantServer?.stop();
   uiPreferences?.dispose();

@@ -108,6 +108,7 @@ function createUpdaterGuard({
   onRecalled,
   onUnconfirmed,
   onInstalled,
+  beforeInstall,
   onLog,
   fs: fsMod = fs,
 }) {
@@ -169,6 +170,7 @@ function createUpdaterGuard({
     }
     const run = (async () => {
       const outcome = await recheckFeed(current);
+      if (outcome.status === "confirmed") await beforeInstall?.(current); // a quit meanwhile waits for this, like for the recheck
       const shouldQuit = onQuit || quitAfterPending;
       if (outcome.status === "confirmed") {
         installing = true;

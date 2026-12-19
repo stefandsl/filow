@@ -79,6 +79,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     "./local-ownership": { ownership: () => ({ beginRuntime() {}, completeRuntime() {} }) },
     "./package.json": { updates, sourceSha: "0123456789abcdef0123456789abcdef01234567" }, // what CI writes into the packed package.json
     "./self-test": { prepare: () => null },
+    "./update-rollback": { cachedInstaller: () => "", createRollback: () => ({ previous: () => "", started: () => "", good() {}, keep: async () => false, goBack: async () => false }) },
     "./qa.js": { isQaBuild: (app: { isPackaged: boolean }) => qaBuild || !app.isPackaged }, // a packaged build, without the QA marker unless qaBuild
     "./points-window": { createFloatingWindow() {}, createPointsWindow: () => ({ isOpen: () => false, owns: () => false, webContents: () => null, reload() {}, set() {}, hide() {}, show() {} }) },
   };
