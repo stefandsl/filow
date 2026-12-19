@@ -1476,15 +1476,16 @@ const rollback = require("./update-rollback").createRollback({
   version: app.getVersion(),
   logLine,
 });
-let mainStarted = false;
+let mainStarted = false, startedTimer;
 /** The first page is on screen, and for a while nothing ended the start: the kept version can go. */
 function startedWell() {
   mainStarted = true;
-  setTimeout(() => { if (!quitting) rollback.good(); }, 10_000);
+  startedTimer = setTimeout(() => { if (mainStarted && !quitting) rollback.good(); }, 10_000);
 }
 /** Starts the kept installer and quits; a sentence when that was not possible. */
 async function goBackAndQuit(previous) {
   startupTransition = true; // no window is open: that alone must not quit before the installer runs
+  startupFailureShown = true; // and this start stays counted as a failed one
   if (!await rollback.goBack()) dialog.showErrorBox("Filow", mt("goBackFailed", { version: previous }));
   app.quit();
 }
@@ -1493,6 +1494,7 @@ async function offerGoBack() {
   const previous = rollback.started();
   if (!previous) return false;
   logLine("update: the last start did not finish, offering the version before");
+  try { settings.lang = JSON.parse(fs.readFileSync(settingsFile, "utf8")).lang; } catch { /* the system's language; loadSettings comes later */ }
   const { response } = await dialog.showMessageBox({ type: "warning", title: "Filow", message: mt("updateNoStart", { version: app.getVersion() }), detail: mt("updateNoStartDetail", { version: previous }), buttons: [mt("startAgain"), mt("goBack", { version: previous })], defaultId: 0, cancelId: 0, noLink: true });
   if (response !== 1) return false;
   await goBackAndQuit(previous);
@@ -3156,7 +3158,7 @@ async function loadFirstPage(win) {
     setTimeout(() => {
       closeSplash();
       if (!win.isDestroyed()) showAtStart(win);
-    startedWell();
+      startedWell();
       firstWindowShown.resolve();
       logLine(`main window shown (${Math.round(performance.now())} ms after process start)`);
     }, wait);
@@ -3182,6 +3184,8 @@ function failStartup(err) {
   if (SELF_TEST) return logLine(`self-test: ${err && err.stack ? err.stack : err}`); // no box: its check of the servers fails
   if (quitting || startupFailureShown) return;
   startupFailureShown = true;
+  mainStarted = false; // whatever was on screen: this start did not go well, so the version before stays at hand
+  clearTimeout(startedTimer);
   web?.stop();
   const text = String(err && err.stack ? err.stack : err);
   logLine(`startup failed at ${startupStage}: ${text}`);
@@ -3193,8 +3197,9 @@ function failStartup(err) {
   // is the exception, and its sentence says what to do): next to closing, the box offers Report a problem, whose window has the
   // start-up log with this reason in it and the button that opens a GitHub issue. Filow quits when that
   // window closes. If the box or the window cannot be made, the plain error box and quit, as before.
-  // After an update the version before it is one click away (update-rollback.js).
-  const previous = rollback.previous();
+  // After an update the version before it is one click away (update-rollback.js); not for a taken port (a ready
+  // sentence, not an error), which another version would find taken too.
+  const previous = typeof err === "string" ? "" : rollback.previous();
   let report = false;
   try {
     const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: text, buttons: [...reportButtons(), ...(previous ? [mt("goBack", { version: previous })] : [])], defaultId: 0, cancelId: 0, noLink: true });
@@ -3247,6 +3252,7 @@ app.on("before-quit", (event) => {
   if (updaterGuard && updaterGuard.handleBeforeQuit(event)) return;
   quitting = true;
   if (mainStarted) rollback.good(); // closed by the user after a good start
+  else if (!startupFailureShown) rollback.closedEarly();
   web?.stop();
   void assistantServer?.stop();
   uiPreferences?.dispose();

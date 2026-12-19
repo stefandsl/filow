@@ -6,7 +6,7 @@
   "author": "VoidExploit",
   "license": "GPL-3.0-or-later",
   "homepage": "https://github.com/stefandsl/filow",
-  "main": "main.js",
+  "main": "boot.js",
   "desktopName": "Filow.desktop",
   "scripts": {
     "start": "electron .",
@@ -93,6 +93,7 @@
       "freellm.js",
       "assistants.js",
       "update-rollback.js",
+      "boot.js",
       "qa.js",
       "qa-headless.js",
       "integrity.js",

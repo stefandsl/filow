@@ -2,7 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as i18n from "../../packages/core/src/i18n";
 
 const require = createRequire(import.meta.url);
 const { createRollback, programVersion, cachedInstaller } = require("./update-rollback.js");
@@ -49,6 +50,25 @@ describe("going back after an update", () => {
     await s.at("1.0.0").keep("1.1.0");
     expect(s.at("1.0.0").started()).toBe("");
     expect(fs.existsSync(s.dir)).toBe(false);
+  });
+
+  it("stays when the old version quits to install the update, which looks like a good start", async () => {
+    const s = setup();
+    const old = s.at("1.0.0");
+    await old.keep("1.1.0");
+    old.good(); // before-quit, and the timer of a Filow opened seconds ago
+    old.closedEarly();
+    expect(s.at("1.1.0").previous()).toBe("1.0.0");
+    expect(await s.at("1.1.0").goBack()).toBe(true);
+  });
+
+  it("does not count a start the user ended", async () => {
+    const s = setup();
+    await s.at("1.0.0").keep("1.1.0");
+    s.at("1.1.0").started();
+    s.at("1.1.0").closedEarly();
+    expect(s.at("1.1.0").started()).toBe("");
+    expect(s.at("1.1.0").started()).toBe("1.0.0");
   });
 
   it("never keeps the installer of another version, and never stops the update", async () => {
@@ -114,8 +134,74 @@ describe("the desktop app", () => {
   it("offers it before anything else can fail, from the error window too, and forgets it only after a good start", () => {
     expect(main).toContain("async function main() {\n  if (await offerGoBack()) return;\n");
     expect(main).toContain("if (choice === 2) return void goBackAndQuit(previous);");
-    expect(main).toContain("if (mainStarted) rollback.good();");
-    expect(main).toMatch(/showAtStart\(win\);\n {4}startedWell\(\);/);
+    expect(main).toContain("if (mainStarted) rollback.good(); // closed by the user after a good start\n  else if (!startupFailureShown) rollback.closedEarly();");
+    expect(main).toMatch(/showAtStart\(win\);\n {6}startedWell\(\);/);
     expect(main.match(/rollback\.good\(\)/g)).toHaveLength(2);
+  });
+
+  /** The real lines of main.js that end a start, in one small world. */
+  const world = () => {
+    const part = (from: string, to: string) => { const a = main.indexOf(from); expect(a, from).toBeGreaterThan(0); return main.slice(a, main.indexOf(to, a) + to.length); };
+    const body = `let startupFailureShown = false, quitting = false, mainStarted = false, startedTimer;
+      ${part("function startedWell() {", "\n}\n")}
+      const fail = () => { ${part("  startupFailureShown = true;\n  mainStarted = false;", "clearTimeout(startedTimer);")} };
+      const quit = () => { quitting = true; ${part("  if (mainStarted) rollback.good();", "rollback.closedEarly();")} };
+      return { startedWell, fail, quit };`;
+    const told: string[] = [], timers = new Map<number, () => void>();
+    let n = 0;
+    const rollback = { good: () => told.push("good"), closedEarly: () => told.push("closed early") };
+    const w = new Function("rollback", "setTimeout", "clearTimeout", body)(rollback, (f: () => void) => { timers.set(++n, f); return n; }, (id: number) => timers.delete(id));
+    return { ...w, told, later: () => { for (const f of [...timers.values()]) f(); } };
+  };
+  it("keeps the copy when the start fails after the window was shown, also when the timer is overdue", () => {
+    const a = world(); a.startedWell(); a.later(); expect(a.told).toEqual(["good"]);
+    const b = world(); b.startedWell(); b.fail(); b.later(); b.quit(); expect(b.told).toEqual([]);
+    const c = world(); c.quit(); expect(c.told).toEqual(["closed early"]);
+    const d = world(); d.startedWell(); d.quit(); expect(d.told).toEqual(["good"]);
+  });
+
+  /** boot.js itself, in a package where these files are missing. */
+  const boot = async (missing: string[], choice: number, version = "1.1.0") => {
+    const s = setup();
+    await s.at("1.0.0").keep("1.1.0");
+    const boxes: { detail: string; buttons: string[] }[] = [], errors: string[] = [], exits: number[] = [], ran: string[] = [];
+    const app = { isPackaged: true, getVersion: () => version, getPath: () => s.root, getLocale: () => "it-IT", setPath() {}, exit: (c: number) => exits.push(c), whenReady: async () => {} };
+    const dialog = { showMessageBoxSync: (o: { detail: string; buttons: string[] }) => { boxes.push(o); return choice; }, showErrorBox: (_: string, text: string) => errors.push(text) };
+    const real = require("./update-rollback.js");
+    const load = (name: string) => {
+      if (missing.includes(name)) throw new Error(`Cannot find module '${name}'`);
+      if (name === "electron") return { app, dialog };
+      if (name === "./update-rollback") return { ...real, createRollback: (o: object) => real.createRollback({ ...o, run: async (f: string) => { ran.push(path.basename(f)); return true; } }) };
+      if (name === "./vendor/i18n") return i18n; // the source: the built file is not in git
+      return name.startsWith("node:") ? require(name) : name === "./main.js" ? {} : require(name);
+    };
+    const code = fs.readFileSync(require.resolve("./boot.js"), "utf8");
+    new Function("require", "process", "console", code)(load, { argv: [], env: {} }, { error() {} });
+    if (missing.length) await vi.waitFor(() => expect(exits).toHaveLength(1));
+    return { boxes, errors, exits, ran, log: fs.existsSync(path.join(s.root, "startup.log")) };
+  };
+  it("offers the version before when a file of the new version is missing", async () => {
+    const a = await boot(["./main.js"], 1);
+    expect([a.boxes[0].buttons, a.ran, a.errors, a.log]).toEqual([["Chiudi", "Torna alla 1.0.0"], ["installer.exe"], [], true]);
+    expect((await boot(["./main.js"], 0)).ran).toEqual([]);
+    expect((await boot(["./main.js"], 0, "1.0.0")).boxes[0].buttons).toEqual(["Chiudi"]); // not after an update
+  });
+  it("still says what happened when its own helpers are missing too, and says nothing on a good start", async () => {
+    const a = await boot(["./main.js", "./vendor/i18n", "./qa.js"], 1);
+    expect([a.boxes[0].buttons, a.ran]).toEqual([["Close", "Go back to 1.0.0"], ["installer.exe"]]);
+    const b = await boot(["./main.js", "./update-rollback"], 0);
+    expect([b.boxes[0].buttons, b.boxes[0].detail.includes("./main.js")]).toEqual([["Chiudi"], true]);
+    const c = await boot([], 0);
+    expect([c.boxes, c.exits]).toEqual([[], []]);
+  });
+
+  it("starts through boot.js, which needs nothing that may be missing", () => {
+    const pkg = JSON.parse(fs.readFileSync(require.resolve("./package.json"), "utf8"));
+    expect(pkg.main).toBe("boot.js");
+    for (const f of ["boot.js", "main.js", "update-rollback.js"]) expect(pkg.build.files).toContain(f);
+    const text = fs.readFileSync(require.resolve("./boot.js"), "utf8");
+    const needs = (s: string) => [...s.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]).filter((n) => !n.startsWith("node:"));
+    expect(needs(text).sort()).toEqual(["./main.js", "./qa.js", "./update-rollback", "./vendor/i18n", "electron"]);
+    expect(needs(fs.readFileSync(require.resolve("./update-rollback.js"), "utf8"))).toEqual([]);
   });
 });

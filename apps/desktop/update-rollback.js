@@ -89,8 +89,20 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
       try { write({ ...n, starts: n.starts + 1 }); } catch { /* a full disk: offered only from the error window */ }
       return n.starts > 0 ? previous() : "";
     },
-    /** This version has started well: nothing to go back to any more. */
-    good() { if (read()) { clear(); logLine(`update: ${version} started well`); } },
+    /**
+     * This version has started well: nothing to go back to any more. The version before calls it too, as it
+     * quits for the update: then the copy has only just been made, and it stays.
+     */
+    good() {
+      if (read()?.to !== version) return;
+      clear();
+      logLine(`update: ${version} started well`);
+    },
+    /** The user closed Filow while it was starting: that start says nothing about the version. */
+    closedEarly() {
+      const n = read();
+      if (n?.to === version && n.starts > 0) try { write({ ...n, starts: n.starts - 1 }); } catch { /* offered once too often */ }
+    },
     /** Starts the kept installer; the caller then quits. False when it is not the one that was kept, or did not start. */
     async goBack() {
       const n = read();
