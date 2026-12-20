@@ -931,7 +931,6 @@ export const ru: Dictionary = {
   "settings.online.answers": "Ответы об экране",
   "settings.online.draw2d": "Рисунки",
   "settings.online.draw3d": "3D-модели",
-  "settings.online.illustration": "Иллюстрации",
   "settings.online.decisions": "Следование за выступлением",
   "settings.online.screen": "Screen Sense",
   "settings.online.scriptText": "Текст по слайдам (только текст) и перевод текста",

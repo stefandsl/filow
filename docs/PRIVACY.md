@@ -103,7 +103,7 @@ OK Filow's settings. Cloud features use your own account with that company.
 
 | Feature | What is sent | To whom |
 |---|---|---|
-| OK Filow, cloud answers | your question, selected text and earlier turns in the conversation, plus pictures when screen sharing is on. The app omits its LAN address from the referral header | OpenRouter, then the maker of the model in use: OpenAI by default, Google for 3D models and illustrations |
+| OK Filow, cloud answers | your question, selected text and earlier turns in the conversation, plus pictures when screen sharing is on. The app omits its LAN address from the referral header | OpenRouter, then the maker of the model in use: OpenAI by default, Google for 3D models |
 | Whiteboard, online lessons | your question and, for a follow-up, the lesson so far; never a picture of your screen | OpenRouter, then the maker of the model chosen for the whiteboard: Anthropic by default (Claude Sonnet 5.5) |
 | OK Filow, cloud voice | the text of each answer | ElevenLabs |
 | OK Filow, pictures on answer cards | the name of the card's subject | Wikipedia |
@@ -111,8 +111,8 @@ OK Filow's settings. Cloud features use your own account with that company.
 | Assistants on this PC (off by default) | the talking points, only with that switch on; the answer to a question the assistant asked and you said yes to | the assistant you connected, on this PC; it may send them to its own maker (Anthropic for Claude Code, OpenAI for Codex) |
 | Take, cloud speech-to-text | live microphone audio | ElevenLabs or OpenAI |
 | Take, "browser" speech-to-text | live microphone audio | the browser's maker (Google for Chrome and Filow's window, Microsoft for Edge, Apple for Safari); the browser sends it, so Filow can warn you but cannot block it |
-| Take, cloud tracking | the words you spoke, with names, numbers and addresses masked first | OpenRouter then the model's maker (Anthropic by default), or Cloudflare |
-| Take, Screen Sense, and the browser extension while it watches your slides | pictures of the screen or the tab you share | OpenRouter, then the model's maker (Anthropic by default) |
+| Take, cloud tracking | the words you spoke and the points of the current section of your script, with names, numbers and addresses masked first | OpenRouter then the model's maker (Anthropic by default), or Cloudflare |
+| Take, Screen Sense, and the browser extension while it watches your slides | pictures of the screen or the tab you share, with the title and points of the current section, or the slide's title | OpenRouter, then the model's maker (Anthropic by default) |
 | Script translation | your script | OpenRouter, then the model's maker (Anthropic by default) |
 | Script from slides (PowerPoint add-in, browser extension) | slide text and pictures | OpenRouter, then the model's maker (Anthropic by default) |
 | Model check in Settings (no notice: nothing of yours is in it) | a fixed sample request, to see which cloud model answers | OpenRouter, then the model's maker |

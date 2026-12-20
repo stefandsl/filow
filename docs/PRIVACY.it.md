@@ -109,7 +109,7 @@ sì nelle impostazioni di OK Filow. Le funzioni cloud usano il tuo account press
 
 | Funzione | Cosa viene inviato | A chi |
 |---|---|---|
-| OK Filow, risposte cloud | domanda, testo selezionato e scambi precedenti della conversazione, più le immagini con la condivisione dello schermo attiva. L’app omette il proprio indirizzo LAN dall’intestazione di provenienza | OpenRouter, poi il produttore del modello in uso: OpenAI per impostazione predefinita, Google per i modelli 3D e le illustrazioni |
+| OK Filow, risposte cloud | domanda, testo selezionato e scambi precedenti della conversazione, più le immagini con la condivisione dello schermo attiva. L’app omette il proprio indirizzo LAN dall’intestazione di provenienza | OpenRouter, poi il produttore del modello in uso: OpenAI per impostazione predefinita, Google per i modelli 3D |
 | Lavagna, lezioni online | la tua domanda e, per una domanda successiva, la lezione fatta finora; mai un'immagine del tuo schermo | OpenRouter, poi il produttore del modello scelto per la lavagna: Anthropic per impostazione predefinita (Claude Sonnet 5.5) |
 | OK Filow, voce cloud | il testo di ogni risposta | ElevenLabs |
 | OK Filow, immagini nelle schede | il nome del soggetto della scheda | Wikipedia |
@@ -117,8 +117,8 @@ sì nelle impostazioni di OK Filow. Le funzioni cloud usano il tuo account press
 | Assistenti su questo PC (spento all'inizio) | i punti del discorso, solo con quell'opzione accesa; la risposta a una domanda dell'assistente a cui hai detto sì | l'assistente che hai collegato, su questo PC; può inviarli a chi lo produce (Anthropic per Claude Code, OpenAI per Codex) |
 | Sessione, riconoscimento vocale cloud | l'audio del microfono dal vivo | ElevenLabs o OpenAI |
 | Sessione, riconoscimento vocale "browser" | l'audio del microfono dal vivo | il produttore del browser (Google per Chrome e per la finestra di Filow, Microsoft per Edge, Apple per Safari); lo invia il browser, quindi Filow può avvisarti ma non bloccarlo |
-| Sessione, tracciamento cloud | le parole che hai detto, con nomi, numeri e indirizzi prima mascherati | OpenRouter e poi il produttore del modello (Anthropic per impostazione predefinita), oppure Cloudflare |
-| Sessione, Screen Sense, e l'estensione del browser mentre guarda le tue slide | le immagini dello schermo o della scheda che condividi | OpenRouter, poi il produttore del modello (Anthropic per impostazione predefinita) |
+| Sessione, tracciamento cloud | le parole che hai detto e i punti della sezione corrente del tuo copione, con nomi, numeri e indirizzi prima mascherati | OpenRouter e poi il produttore del modello (Anthropic per impostazione predefinita), oppure Cloudflare |
+| Sessione, Screen Sense, e l'estensione del browser mentre guarda le tue slide | le immagini dello schermo o della scheda che condividi, con il titolo e i punti della sezione corrente, o il titolo della slide | OpenRouter, poi il produttore del modello (Anthropic per impostazione predefinita) |
 | Traduzione del copione | il tuo copione | OpenRouter, poi il produttore del modello (Anthropic per impostazione predefinita) |
 | Copione dalle slide (componente PowerPoint, estensione del browser) | testo e immagini delle slide | OpenRouter, poi il produttore del modello (Anthropic per impostazione predefinita) |
 | Controllo del modello nelle Impostazioni (senza avviso: non contiene nulla di tuo) | una richiesta di prova fissa, per vedere quale modello cloud risponde | OpenRouter, poi il produttore del modello |

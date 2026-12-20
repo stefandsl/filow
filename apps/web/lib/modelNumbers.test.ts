@@ -11,7 +11,7 @@ describe("the measured numbers of the online models", () => {
     vi.stubEnv("OPENROUTER_FALLBACK_MODELS", undefined);
     const defaults = [...onlineModels().map((m) => m.model), ...DRAW_TASKS.map((t) => DRAW_MODELS[t][0]), WHITEBOARD_MODELS[0], ...fallbackModels()];
     vi.unstubAllEnvs();
-    expect(defaults).toHaveLength(14);
+    expect(defaults).toHaveLength(13);
     expect(defaults.every((m) => /^[a-z]+\/\S+$/.test(m))).toBe(true);
     // an unmeasured model is not a default either; the picture maker writes no text, so it has no such check
     expect([...new Set(defaults.filter((m) => failedSafety(m) || !MODEL_SAFETY[m]))]).toEqual(["google/gemini-nano-banana-2.1"]);

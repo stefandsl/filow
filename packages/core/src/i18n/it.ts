@@ -933,7 +933,6 @@ export const it: Dictionary = {
   "settings.online.answers": "Risposte sullo schermo",
   "settings.online.draw2d": "Disegni",
   "settings.online.draw3d": "Modelli 3D",
-  "settings.online.illustration": "Illustrazioni",
   "settings.online.decisions": "Seguire il tuo discorso",
   "settings.online.screen": "Screen Sense",
   "settings.online.scriptText": "Testo dalle slide (solo testo) e traduzione del testo",

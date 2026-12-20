@@ -941,7 +941,6 @@ export const en = {
   "settings.online.answers": "Answers about the screen",
   "settings.online.draw2d": "Drawings",
   "settings.online.draw3d": "3D models",
-  "settings.online.illustration": "Illustrations",
   "settings.online.decisions": "Following your talk",
   "settings.online.screen": "Screen Sense",
   "settings.online.scriptText": "Script from slides (text) and script translation",

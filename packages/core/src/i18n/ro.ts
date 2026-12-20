@@ -931,7 +931,6 @@ export const ro: Dictionary = {
   "settings.online.answers": "Răspunsuri despre ecran",
   "settings.online.draw2d": "Desene",
   "settings.online.draw3d": "Modele 3D",
-  "settings.online.illustration": "Ilustrații",
   "settings.online.decisions": "Urmărirea discursului tău",
   "settings.online.screen": "Screen Sense",
   "settings.online.scriptText": "Text din slide-uri (doar text) și traducerea textului",

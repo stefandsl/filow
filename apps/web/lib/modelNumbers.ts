@@ -2,7 +2,7 @@
 // own prompts: the model run of 14/11/2026 (answers, 3D, lessons), the blind drawing run of the same day
 // (lib/buddy/drawModels.ts), and the run of 20/12/2026 (following the talk, safety). Small sets, so the number of test tasks is always shown.
 // Pure: Settings and the tests share it. A model or task that is not here was not measured.
-export type OnlineTask = "answers" | "draw2d" | "draw3d" | "illustration" | "lessons" | "decisions" | "screen" | "scriptText" | "scriptPictures";
+export type OnlineTask = "answers" | "draw2d" | "draw3d" | "lessons" | "decisions" | "screen" | "scriptText" | "scriptPictures";
 
 /** The tasks listed in Settings; a whiteboard lesson has its own chooser there, with its numbers. */
 export type ListedTask = Exclude<OnlineTask, "lessons">;

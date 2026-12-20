@@ -941,7 +941,6 @@ export const ja: Dictionary = {
   "settings.online.answers": "画面についての回答",
   "settings.online.draw2d": "図",
   "settings.online.draw3d": "3Dモデル",
-  "settings.online.illustration": "イラスト",
   "settings.online.decisions": "トークの追跡",
   "settings.online.screen": "Screen Sense",
   "settings.online.scriptText": "スライドからの原稿（文字）と原稿の翻訳",
