@@ -111,7 +111,7 @@ OK Filow's settings. Cloud features use your own account with that company.
 | Assistants on this PC (off by default) | the talking points, only with that switch on; the answer to a question the assistant asked and you said yes to | the assistant you connected, on this PC; it may send them to its own maker (Anthropic for Claude Code, OpenAI for Codex) |
 | Take, cloud speech-to-text | live microphone audio | ElevenLabs or OpenAI |
 | Take, "browser" speech-to-text | live microphone audio | the browser's maker (Google for Chrome and Filow's window, Microsoft for Edge, Apple for Safari); the browser sends it, so Filow can warn you but cannot block it |
-| Take, cloud tracking | the words you spoke and the points of the current section of your script, with names, numbers and addresses masked first | OpenRouter then the model's maker (Anthropic by default), or Cloudflare |
+| Take, cloud tracking | the words you spoke and the points of the current and the next section of your script, with names, numbers and addresses masked first | OpenRouter then the model's maker (Anthropic by default), or Cloudflare |
 | Take, Screen Sense, and the browser extension while it watches your slides | pictures of the screen or the tab you share, with the title and points of the current section, or the slide's title | OpenRouter, then the model's maker (Anthropic by default) |
 | Script translation | your script | OpenRouter, then the model's maker (Anthropic by default) |
 | Script from slides (PowerPoint add-in, browser extension) | slide text and pictures | OpenRouter, then the model's maker (Anthropic by default) |
