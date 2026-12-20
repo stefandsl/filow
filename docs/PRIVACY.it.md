@@ -109,7 +109,7 @@ sì nelle impostazioni di OK Filow. Le funzioni cloud usano il tuo account press
 
 | Funzione | Cosa viene inviato | A chi |
 |---|---|---|
-| OK Filow, risposte cloud | domanda, testo selezionato e scambi precedenti della conversazione, più le immagini con la condivisione dello schermo attiva. L’app omette il proprio indirizzo LAN dall’intestazione di provenienza | OpenRouter, poi il produttore del modello che hai scelto (per esempio Google) |
+| OK Filow, risposte cloud | domanda, testo selezionato e scambi precedenti della conversazione, più le immagini con la condivisione dello schermo attiva. L’app omette il proprio indirizzo LAN dall’intestazione di provenienza | OpenRouter, poi il produttore del modello in uso: OpenAI per impostazione predefinita, Google per i modelli 3D e le illustrazioni |
 | Lavagna, lezioni online | la tua domanda e, per una domanda successiva, la lezione fatta finora; mai un'immagine del tuo schermo | OpenRouter, poi il produttore del modello scelto per la lavagna: Anthropic per impostazione predefinita (Claude Sonnet 5.5) |
 | OK Filow, voce cloud | il testo di ogni risposta | ElevenLabs |
 | OK Filow, immagini nelle schede | il nome del soggetto della scheda | Wikipedia |
@@ -117,10 +117,10 @@ sì nelle impostazioni di OK Filow. Le funzioni cloud usano il tuo account press
 | Assistenti su questo PC (spento all'inizio) | i punti del discorso, solo con quell'opzione accesa; la risposta a una domanda dell'assistente a cui hai detto sì | l'assistente che hai collegato, su questo PC; può inviarli a chi lo produce (Anthropic per Claude Code, OpenAI per Codex) |
 | Sessione, riconoscimento vocale cloud | l'audio del microfono dal vivo | ElevenLabs o OpenAI |
 | Sessione, riconoscimento vocale "browser" | l'audio del microfono dal vivo | il produttore del browser (Google per Chrome e per la finestra di Filow, Microsoft per Edge, Apple per Safari); lo invia il browser, quindi Filow può avvisarti ma non bloccarlo |
-| Sessione, tracciamento cloud | le parole che hai detto, con nomi, numeri e indirizzi prima mascherati | OpenRouter e poi il produttore del modello, oppure Cloudflare |
-| Sessione, Screen Sense | le immagini dello schermo che condividi | OpenRouter, poi il produttore del modello |
-| Traduzione del copione | il tuo copione | OpenRouter, poi il produttore del modello |
-| Copione dalle slide (componente PowerPoint, estensione del browser) | testo e immagini delle slide | OpenRouter, poi il produttore del modello. Questi due non mostrano ancora l'avviso, quindi le loro richieste cloud vengono rifiutate e funziona solo la modalità locale |
+| Sessione, tracciamento cloud | le parole che hai detto, con nomi, numeri e indirizzi prima mascherati | OpenRouter e poi il produttore del modello (Anthropic per impostazione predefinita), oppure Cloudflare |
+| Sessione, Screen Sense, e l'estensione del browser mentre guarda le tue slide | le immagini dello schermo o della scheda che condividi | OpenRouter, poi il produttore del modello (Anthropic per impostazione predefinita) |
+| Traduzione del copione | il tuo copione | OpenRouter, poi il produttore del modello (Anthropic per impostazione predefinita) |
+| Copione dalle slide (componente PowerPoint, estensione del browser) | testo e immagini delle slide | OpenRouter, poi il produttore del modello (Anthropic per impostazione predefinita) |
 | Controllo del modello nelle Impostazioni (senza avviso: non contiene nulla di tuo) | una richiesta di prova fissa, per vedere quale modello cloud risponde | OpenRouter, poi il produttore del modello |
 | Segnala un problema, "Apri una segnalazione su GitHub" (l'avviso è accanto al pulsante, ogni volta; niente parte prima del tuo clic) | quello che hai scritto, la versione di Filow, il tuo sistema e la fine del registro dell'ultima sessione e di quello di avvio, mascherati come descritto sopra | GitHub, nel tuo browser; una volta pubblicata la segnalazione, chiunque (le segnalazioni sono pubbliche) |
 | Verifica online delle dimensioni dopo aver accettato il download della configurazione | nomi dei modelli e richieste per conoscere la dimensione del programma di installazione | registry.ollama.ai per i manifesti dei modelli, ollama.com e il suo host di download su GitHub per il programma di installazione |
@@ -131,8 +131,9 @@ sì nelle impostazioni di OK Filow. Le funzioni cloud usano il tuo account press
 
 Il modello di confronto richiede i file mancanti a Hugging Face solo con il tuo consenso.
 
-OpenRouter passa la tua richiesta a un'azienda che fa girare il modello. Per i modelli di Google è
-Google; per altri modelli può essere un'altra azienda scelta da OpenRouter.
+OpenRouter passa la tua richiesta a un'azienda che fa girare il modello. Per i modelli di Google,
+OpenAI e Anthropic è il produttore stesso; per altri modelli, e per i modelli aperti di Google e OpenAI,
+può essere un'altra azienda scelta da OpenRouter.
 
 **FreeLLMAPI** è un'app gratuita separata (github.com/tashfeenahmed/freellmapi) che installi e avvii
 tu, su questo computer o su un altro della tua rete; Filow non la installa. È pensata per un computer

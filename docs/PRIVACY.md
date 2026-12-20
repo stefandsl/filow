@@ -103,7 +103,7 @@ OK Filow's settings. Cloud features use your own account with that company.
 
 | Feature | What is sent | To whom |
 |---|---|---|
-| OK Filow, cloud answers | your question, selected text and earlier turns in the conversation, plus pictures when screen sharing is on. The app omits its LAN address from the referral header | OpenRouter, then the maker of the model you chose (for example Google) |
+| OK Filow, cloud answers | your question, selected text and earlier turns in the conversation, plus pictures when screen sharing is on. The app omits its LAN address from the referral header | OpenRouter, then the maker of the model in use: OpenAI by default, Google for 3D models and illustrations |
 | Whiteboard, online lessons | your question and, for a follow-up, the lesson so far; never a picture of your screen | OpenRouter, then the maker of the model chosen for the whiteboard: Anthropic by default (Claude Sonnet 5.5) |
 | OK Filow, cloud voice | the text of each answer | ElevenLabs |
 | OK Filow, pictures on answer cards | the name of the card's subject | Wikipedia |
@@ -111,10 +111,10 @@ OK Filow's settings. Cloud features use your own account with that company.
 | Assistants on this PC (off by default) | the talking points, only with that switch on; the answer to a question the assistant asked and you said yes to | the assistant you connected, on this PC; it may send them to its own maker (Anthropic for Claude Code, OpenAI for Codex) |
 | Take, cloud speech-to-text | live microphone audio | ElevenLabs or OpenAI |
 | Take, "browser" speech-to-text | live microphone audio | the browser's maker (Google for Chrome and Filow's window, Microsoft for Edge, Apple for Safari); the browser sends it, so Filow can warn you but cannot block it |
-| Take, cloud tracking | the words you spoke, with names, numbers and addresses masked first | OpenRouter then the model's maker, or Cloudflare |
-| Take, Screen Sense | pictures of the screen you share | OpenRouter, then the model's maker |
-| Script translation | your script | OpenRouter, then the model's maker |
-| Script from slides (PowerPoint add-in, browser extension) | slide text and pictures | OpenRouter, then the model's maker. These two do not show the notice yet, so their cloud requests are refused and only their local mode works |
+| Take, cloud tracking | the words you spoke, with names, numbers and addresses masked first | OpenRouter then the model's maker (Anthropic by default), or Cloudflare |
+| Take, Screen Sense, and the browser extension while it watches your slides | pictures of the screen or the tab you share | OpenRouter, then the model's maker (Anthropic by default) |
+| Script translation | your script | OpenRouter, then the model's maker (Anthropic by default) |
+| Script from slides (PowerPoint add-in, browser extension) | slide text and pictures | OpenRouter, then the model's maker (Anthropic by default) |
 | Model check in Settings (no notice: nothing of yours is in it) | a fixed sample request, to see which cloud model answers | OpenRouter, then the model's maker |
 | Report a problem, "Open an issue on GitHub" (the notice is next to the button, every time; nothing is sent before your click) | what you wrote, the Filow version, your system and the end of the last take's log and of the start-up log, masked as described above | GitHub, in your own browser; once you post the issue, anyone (issues are public) |
 | Online setup size check after you accept a setup download | model names and requests for installer size | registry.ollama.ai for model manifests, ollama.com and its GitHub download host for the installer |
@@ -125,8 +125,9 @@ OK Filow's settings. Cloud features use your own account with that company.
 
 The matching model requests missing files from Hugging Face only with your permission.
 
-OpenRouter passes your request to a company that runs the model. For Google's models that is Google;
-for other models it can be another company that OpenRouter picks.
+OpenRouter passes your request to a company that runs the model. For the models of Google,
+OpenAI and Anthropic that is the maker itself; for other models, and for the open models of Google and
+OpenAI, it can be another company that OpenRouter picks.
 
 **FreeLLMAPI** is a separate free app (github.com/tashfeenahmed/freellmapi) that you install and run
 yourself, on this computer or another one on your network; Filow does not install it. It is meant for
