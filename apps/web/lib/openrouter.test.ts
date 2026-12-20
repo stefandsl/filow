@@ -16,7 +16,7 @@ describe("openRouterChat", () => {
     const receiver = createServer((req, res) => {
       received.push(req.headers);
       req.resume();
-      res.end(received.length === 3 ? "data: [DONE]\n\n" : '{"choices":[]}');
+      res.end(received.length === 2 ? "data: [DONE]\n\n" : '{"choices":[]}');
     });
     try {
       await new Promise<void>((resolve, reject) => receiver.once("error", reject).listen(0, "127.0.0.1", resolve));
@@ -25,10 +25,10 @@ describe("openRouterChat", () => {
       vi.stubEnv("OPENROUTER_BASE_URL", `http://127.0.0.1:${address.port}`);
       vi.stubEnv("OPENROUTER_API_KEY", "fixture");
       vi.stubEnv("PUBLIC_ORIGIN", "http://192.168.71.26:5314");
-      for (const kind of ["text", "vision"] as const) await openRouterChat("openai/model", kind, {});
+      await openRouterChat("openai/model", {});
       const consent = consentKey("ask", buddyCloudRecipient());
       for await (const part of askBuddy("cloud", { question: "q", images: [], screens: [], consent })) void part;
-      expect(received).toHaveLength(3);
+      expect(received).toHaveLength(2);
       for (const headers of received) {
         expect(JSON.stringify(headers)).not.toContain("192.168.71.26");
         expect(Object.keys(headers)).not.toEqual(expect.arrayContaining(["http-referer"]));
