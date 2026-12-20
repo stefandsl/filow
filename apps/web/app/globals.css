@@ -724,3 +724,5 @@ dialog.modal-bg.accessible-dialog:has(> .display-panel-sidebar) { justify-conten
 .online-models { display: grid; gap: 10px; margin: 8px 0 0; }
 .online-models dt { color: var(--muted); font-size: var(--type-sm); }
 .online-models dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.online-models strong { display: block; }
+.strip[data-setting="whiteboard-model"] label { margin-right: 8px; }
