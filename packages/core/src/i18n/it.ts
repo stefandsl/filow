@@ -940,7 +940,7 @@ export const it: Dictionary = {
   "settings.online.scriptPictures": "Testo dalle slide, con immagini",
   "settings.online.numbers": "{good} prove utilizzabili su {of}, circa {seconds} s e {price} ciascuna.",
   "settings.online.decisionNumbers": "{good} punti del discorso seguiti correttamente su {of}. Un controllo del discorso richiede circa {seconds} s e costa {price}.",
-  "settings.online.notMeasured": "Non misurato da Filow.",
+  "settings.online.notMeasured": "Qualità non ancora misurata.",
   "settings.online.safety": "Controlli di sicurezza: {passed} superati su {checks}.",
   "settings.online.noSafety": "Sicurezza non ancora misurata.",
   "settings.notConfigured": "non configurato sul server, oppure modalità offline",

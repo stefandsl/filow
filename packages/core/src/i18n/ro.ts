@@ -938,7 +938,7 @@ export const ro: Dictionary = {
   "settings.online.scriptPictures": "Text din slide-uri, cu imagini",
   "settings.online.numbers": "{good} din {of} teste utilizabile, aproximativ {seconds} s și {price} fiecare.",
   "settings.online.decisionNumbers": "{good} din {of} puncte ale discursului urmărite corect. O verificare a discursului durează aproximativ {seconds} s și costă {price}.",
-  "settings.online.notMeasured": "Nemăsurat de Filow.",
+  "settings.online.notMeasured": "Calitatea nu a fost măsurată încă.",
   "settings.online.safety": "Verificări de siguranță: {passed} din {checks} trecute.",
   "settings.online.noSafety": "Siguranța nu a fost măsurată încă.",
   "settings.notConfigured": "neconfigurat pe server sau mod offline",

@@ -938,7 +938,7 @@ export const ru: Dictionary = {
   "settings.online.scriptPictures": "Текст по слайдам, с изображениями",
   "settings.online.numbers": "Пригодно {good} из {of} заданий, около {seconds} с и {price} за каждое.",
   "settings.online.decisionNumbers": "Правильно отслежено {good} из {of} пунктов выступления. Одна проверка занимает около {seconds} с и стоит {price}.",
-  "settings.online.notMeasured": "Filow не измерял.",
+  "settings.online.notMeasured": "Качество ещё не измерено.",
   "settings.online.safety": "Проверки безопасности: пройдено {passed} из {checks}.",
   "settings.online.noSafety": "Безопасность ещё не измерена.",
   "settings.notConfigured": "не настроено на сервере или включён автономный режим",

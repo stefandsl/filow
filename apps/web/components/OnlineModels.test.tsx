@@ -14,7 +14,7 @@ it("each task shows its own model, what was measured for that task, and the safe
     ["Answers about the screen", "GPT-6 Luna 10 of 10 test tasks usable, about 2.4 s and $0.00014 each. Safety checks: 12 of 12 passed."],
     // a check covers several talk points, so its time and price are not "each" point's
     ["Following your talk", "Gemini 3.1 Flash Lite 90 of 127 talk points followed correctly. One check of your talk takes about 1.6 s and costs $0.00036. Safety checks: 8 of 12 passed."],
-    ["Screen Sense", "Claude Haiku 5.5 Not measured by Filow. Safety checks: 12 of 12 passed."],
-    ["Illustrations", "New Model Not measured by Filow. Safety not measured yet."],
+    ["Screen Sense", "Claude Haiku 5.5 Quality not measured yet. Safety checks: 12 of 12 passed."],
+    ["Illustrations", "New Model Quality not measured yet. Safety not measured yet."],
   ]);
 });

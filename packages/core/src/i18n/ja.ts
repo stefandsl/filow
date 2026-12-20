@@ -948,7 +948,7 @@ export const ja: Dictionary = {
   "settings.online.scriptPictures": "スライドからの原稿（画像）",
   "settings.online.numbers": "テスト課題{of}件中{good}件が使用可能、1件あたり約{seconds}秒、{price}。",
   "settings.online.decisionNumbers": "トークの要点{of}件中{good}件を正しく追跡。1回の確認に約{seconds}秒、{price}かかります。",
-  "settings.online.notMeasured": "Filowでは未測定です。",
+  "settings.online.notMeasured": "品質はまだ測定していません。",
   "settings.online.safety": "安全性チェック: {checks}件中{passed}件合格。",
   "settings.online.noSafety": "安全性はまだ測定していません。",
   "settings.notConfigured": "サーバーで未設定、またはオフラインモード",

@@ -948,7 +948,7 @@ export const en = {
   "settings.online.scriptPictures": "Script from slides, pictures",
   "settings.online.numbers": "{good} of {of} test tasks usable, about {seconds} s and {price} each.",
   "settings.online.decisionNumbers": "{good} of {of} talk points followed correctly. One check of your talk takes about {seconds} s and costs {price}.",
-  "settings.online.notMeasured": "Not measured by Filow.",
+  "settings.online.notMeasured": "Quality not measured yet.",
   "settings.online.safety": "Safety checks: {passed} of {checks} passed.",
   "settings.online.noSafety": "Safety not measured yet.",
   "settings.notConfigured": "not configured on the server, or offline mode",
