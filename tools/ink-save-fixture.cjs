@@ -113,7 +113,8 @@ app.whenReady().then(async () => {
     }
     assert.equal(status,black ? "savedBlack" : "saved");
     assert.equal(await wc.executeJavaScript('document.documentElement.classList.contains("saving-picture")'), false);
-    const screenshot = await device("Page.captureScreenshot", {format:"png", captureBeyondViewport:true,
+    // Not captureBeyondViewport: it makes the window 1x1 for a moment, and the toolbar moves away with it.
+    const screenshot = await device("Page.captureScreenshot", {format:"png",
       clip:{x:0, y:0, width:display.bounds.width, height:display.bounds.height, scale:1}});
     const frame = nativeImage.createFromBuffer(Buffer.from(screenshot.data,"base64"));
     assert.deepEqual(frame.getSize(), size);

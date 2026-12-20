@@ -147,6 +147,13 @@ describe("starting the kept installer", () => {
     expect(Number(/holdMs = ([\d_]+)/.exec(startInstaller.toString())![1].replace(/_/g, ""))).toBeGreaterThan(120_000);
   });
 
+  it("waits a minute for the installer of the update, from both places that offer to go back", () => {
+    const [, pause, tries] = /pauseMs = (\d+), tries = (\d+)/.exec(createRollback.toString())!;
+    expect(Number(pause) * Number(tries)).toBeGreaterThanOrEqual(60_000);
+    for (const file of ["main.js", "boot.js"]) {
+      expect(fs.readFileSync(path.join(__dirname, file), "utf8"), file).toMatch(/cacheFile: [^\n]*cachedInstaller\(\{ resourcesPath: process\.resourcesPath, localAppData: process\.env\.LOCALAPPDATA \}\)/);
+    }
+  });
   it.runIf(process.platform === "win32")("waits while the installer of the update is still open, and gives up without starting a second one", async () => {
     const s = setup();
     await s.at("1.0.0").keep("1.1.0");
