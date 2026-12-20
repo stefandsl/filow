@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -19,7 +20,7 @@ function setup() {
   roots.push(root);
   const cacheFile = path.join(root, "installer.exe"), dir = path.join(root, "previous-version"), logs: string[] = [], runs: unknown[] = [];
   fs.writeFileSync(cacheFile, program("1.0.0"));
-  const at = (version: string, ok = true) => createRollback({ dir, cacheFile, version, logLine: (l: string) => logs.push(l), run: async (f: string, a: string[]) => { runs.push([path.basename(f), fs.readFileSync(f).equals(program("1.0.0")), a]); return ok; } });
+  const at = (version: string, ok = true, waits = {}) => createRollback({ ...waits, dir, cacheFile, version, logLine: (l: string) => logs.push(l), run: async (f: string, a: string[]) => { runs.push([path.basename(f), fs.readFileSync(f).equals(program("1.0.0")), a]); return ok; } });
   return { root, cacheFile, dir, logs, runs, at };
 }
 
@@ -122,26 +123,49 @@ describe("going back after an update", () => {
 });
 
 describe("starting the kept installer", () => {
-  /** lives: how long each start of the installer lives, in ms; -1: it cannot start. */
-  const go = async (lives: number[]) => {
-    const at: number[] = [], t0 = performance.now();
+  const go = async (after: number, how: "exit" | "error", code = 0) => {
+    let starts = 0;
     const run = () => {
-      const child = Object.assign(new EventEmitter(), { unref() {} }), ms = lives[Math.min(at.length, lives.length - 1)];
-      at.push(performance.now() - t0);
-      setTimeout(() => child.emit(ms < 0 ? "error" : "exit", new Error("x")), Math.abs(ms));
+      starts++;
+      const child = Object.assign(new EventEmitter(), { unref() {} });
+      setTimeout(() => child.emit(how, how === "exit" ? code : new Error("x")), after);
       return child;
     };
-    const ok = await startInstaller("i.exe", ["/S"], { run, holdMs: 120, pauseMs: 10, tries: 4 });
-    return { ok, starts: at.length, took: performance.now() - t0 };
+    const t0 = performance.now(), ok = await startInstaller("i.exe", ["/S"], { run, holdMs: 120 });
+    await new Promise((r) => setTimeout(r, 60));
+    return { ok, starts, long: performance.now() - t0 > 160 };
   };
-  it("starts it again while another installer is still closing, and stays until it is at work", async () => {
-    const a = await go([5, 5, 2000]);
-    expect([a.ok, a.starts]).toEqual([true, 3]);
-    expect(a.took).toBeGreaterThan(110);
+  it("stays until it is at work", async () => {
+    expect(await go(2000, "exit")).toEqual({ ok: true, starts: 1, long: true });
+    expect(await go(5, "exit", 0)).toEqual({ ok: true, starts: 1, long: false });
   });
-  it("gives up in the end, and at once when the file cannot run", async () => {
-    expect(await go([5])).toMatchObject({ ok: false, starts: 4 });
-    expect(await go([-5])).toMatchObject({ ok: false, starts: 1 });
+  it("starts it once: a refused administrator question does not come back", async () => {
+    expect(await go(5, "exit", 2)).toEqual({ ok: false, starts: 1, long: false });
+    expect(await go(5, "error")).toEqual({ ok: false, starts: 1, long: false });
+  });
+  it("waits longer than Windows waits for an answer to that question", () => {
+    expect(Number(/holdMs = ([\d_]+)/.exec(startInstaller.toString())![1].replace(/_/g, ""))).toBeGreaterThan(120_000);
+  });
+
+  it.runIf(process.platform === "win32")("waits while the installer of the update is still open, and gives up without starting a second one", async () => {
+    const s = setup();
+    await s.at("1.0.0").keep("1.1.0");
+    const pending = path.join(s.root, "pending"), update = path.join(pending, "Filow-1.1.0-win-x64.exe");
+    fs.mkdirSync(pending);
+    fs.copyFileSync(path.join(process.env.SystemRoot!, "System32", "PING.EXE"), update);
+    const child = spawn(update, ["-n", "30", "127.0.0.1"], { stdio: "ignore", windowsHide: true });
+    const ended = new Promise((r) => child.once("exit", r));
+    await new Promise((r) => child.once("spawn", r));
+    let done = false;
+    try {
+      expect(await s.at("1.1.0", true, { pauseMs: 10, tries: 3 }).goBack()).toBe(false);
+      expect([s.runs.length, s.logs.at(-1), s.at("1.1.0").previous()]).toEqual([0, "update: the installer of the update is still open", "1.0.0"]);
+      const back = s.at("1.1.0", true, { pauseMs: 10, tries: 500 }).goBack().then((ok: boolean) => { done = true; return ok; });
+      await new Promise((r) => setTimeout(r, 150));
+      expect([done, s.runs.length]).toEqual([false, 0]);
+      child.kill();
+      expect([await back, s.runs.length]).toEqual([true, 1]);
+    } finally { child.kill(); await ended; }
   });
 });
 

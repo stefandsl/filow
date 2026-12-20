@@ -1285,7 +1285,7 @@ export const ja: Dictionary = {
   "menu.updateNoStart": "前回、Filow {version}は起動を完了できませんでした。",
   "menu.updateNoStartDetail": "アップデート前のバージョン{version}に戻せます。設定とトークのポイントはそのまま残ります。",
   "menu.goBackFailed": "Filowは{version}に戻せませんでした。そのバージョンをもう一度ダウンロードしてインストールしてください。設定は残ります。",
-  "menu.goBackNote": "戻すには1分ほどかかります。Filowは自動的に終了し、もう一度起動します。",
+  "menu.goBackNote": "戻すには1分ほどかかります。Filowは自動的に終了し、もう一度起動します。Windowsから許可を求められたら「はい」を選んでください。",
   "menu.updateUnconfirmed": "アップデートサーバーでアップデート{version}を確認できなかったため、インストールされませんでした。",
   "menu.tunnelDownload": "ダウンロード",
   "menu.tunnelTitle": "別のネットワークのスマートフォンに共有",

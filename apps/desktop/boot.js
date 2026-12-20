@@ -18,7 +18,10 @@ function cannotLoad(err) {
   const logLine = (line) => { try { fs.appendFileSync(path.join(userData, "startup.log"), `${new Date().toISOString()} ${line}\n`); } catch { /* the box still says it */ } };
   logLine(`startup failed before the app was loaded: ${reason}`);
   let rollback = null;
-  try { rollback = require("./update-rollback").createRollback({ dir: path.join(userData, "previous-version"), cacheFile: "", version: app.getVersion(), logLine }); } catch { /* that file may be the missing one */ }
+  try {
+    const { createRollback, cachedInstaller } = require("./update-rollback");
+    rollback = createRollback({ dir: path.join(userData, "previous-version"), cacheFile: cachedInstaller({ resourcesPath: process.resourcesPath, localAppData: process.env.LOCALAPPDATA }), version: app.getVersion(), logLine });
+  } catch { /* that file may be the missing one */ }
   const text = (key, vars, english) => {
     try {
       const { t, langFromLocale } = require("./vendor/i18n");
@@ -28,7 +31,7 @@ function cannotLoad(err) {
   void app.whenReady().then(async () => {
     const previous = rollback?.previous() ?? "";
     const buttons = [text("common.close", {}, "Close"), ...(previous ? [text("menu.goBack", { version: previous }, `Go back to ${previous}`)] : [])];
-    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: reason.slice(0, 2000) + (previous ? `\n\n${text("menu.goBackNote", {}, "Going back takes about a minute. Filow closes and opens again by itself.")}` : ""), buttons, defaultId: 0, cancelId: 0, noLink: true });
+    const choice = dialog.showMessageBoxSync({ type: "error", title: "Filow", message: "Filow failed to start", detail: reason.slice(0, 2000) + (previous ? `\n\n${text("menu.goBackNote", {}, "Going back takes about a minute. Filow closes and opens again by itself. If Windows asks for permission, choose Yes.")}` : ""), buttons, defaultId: 0, cancelId: 0, noLink: true });
     if (choice === 1 && !await rollback.goBack()) dialog.showErrorBox("Filow", text("menu.goBackFailed", { version: previous }, `Filow could not go back to ${previous}. Download and install that version again: your settings stay.`));
     app.exit(0);
   });

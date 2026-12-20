@@ -11,6 +11,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
 
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const HEAD_BYTES = 8 * 1024 * 1024;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
@@ -40,8 +41,9 @@ function checksum(file) {
 /**
  * dir: Filow's own folder for the copy; cacheFile: the installer the updater's folder holds ("" when there
  * is none); version: the one running now; run(file, args): starts the installer, true when it is at work.
+ * pauseMs, tries: how long going back waits for the installer of the update to close.
  */
-function createRollback({ dir, cacheFile, version, logLine = () => {}, run = startInstaller }) {
+function createRollback({ dir, cacheFile, version, logLine = () => {}, run = startInstaller, pauseMs = 500, tries = 120 }) {
   const copy = path.join(dir, "installer.exe"), note = path.join(dir, "update.json");
   const read = () => {
     try {
@@ -61,6 +63,19 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
   const previous = () => {
     const n = read();
     return n && n.to === version && fs.existsSync(copy) ? n.from : "";
+  };
+  /** The installer that brought this version can still be closing; Filow's installer leaves at once, without a word, while another one is open. */
+  const updateClosed = async () => {
+    if (!cacheFile) return true;
+    const folder = path.join(path.dirname(cacheFile), "pending"); // where the updater starts it
+    const open = () => {
+      try { return fs.readdirSync(folder).some((f) => /\.exe$/i.test(f) && inUse(path.join(folder, f))); } catch { return false; }
+    };
+    for (let i = 0; i < tries; i++) {
+      if (!open()) return true;
+      await wait(pauseMs);
+    }
+    return !open();
   };
   return {
     previous,
@@ -110,9 +125,10 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
       if (!previous()) return false;
       try {
         if (await checksum(copy) !== n.sha512) { logLine("update: the kept installer has changed, so it is not used"); return false; }
+        if (!await updateClosed()) { logLine("update: the installer of the update is still open"); return false; }
         logLine(`update: going back to ${n.from}`); // now: the installer ends this Filow if it is still open
         const ok = await run(copy, ["--updated", "/S", "--force-run"]);
-        if (!ok) logLine(`update: the installer of ${n.from} did not start`);
+        if (!ok) logLine(`update: the installer of ${n.from} did not start, or ended without doing its work`);
         return ok;
       } catch (err) {
         logLine(`update: could not go back (${err.code || err.name})`);
@@ -122,26 +138,24 @@ function createRollback({ dir, cacheFile, version, logLine = () => {}, run = sta
   };
 }
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Windows lets nobody write to a program that is running. */
+function inUse(file) {
+  try { fs.closeSync(fs.openSync(file, "r+")); return false; } catch (err) { return err.code === "EBUSY"; }
+}
+
 /**
- * Starts an installer on its own, so it goes on when Filow quits; true when it is at work. Filow's installer
- * leaves at once, without a word, while another one is open, and the one that brought the new version can
- * still be closing. So: one that ends within holdMs did nothing and is started again. (One at work closes
- * this Filow itself when it is still there.)
+ * Starts an installer on its own, so it goes on when Filow quits; true when it is at work. It is started once:
+ * one that ends without doing its work may have asked for an administrator and got a no, and must not ask again.
+ * One at work closes this Filow itself, so holdMs only has to be longer than Windows' own question (2 minutes).
  */
-async function startInstaller(file, args, { run = spawn, holdMs = 15_000, pauseMs = 1500, tries = 20 } = {}) {
-  for (let i = 0; i < tries; i++) {
-    if (i) await wait(pauseMs);
-    const state = await new Promise((resolve) => {
-      const child = run(file, args, { detached: true, stdio: "ignore" });
-      const timer = setTimeout(() => { child.unref(); resolve("at work"); }, holdMs);
-      const ended = (how) => () => { clearTimeout(timer); resolve(how); };
-      child.once("error", ended("error"));
-      child.once("exit", ended("left"));
-    });
-    if (state !== "left") return state === "at work";
-  }
-  return false;
+function startInstaller(file, args, { run = spawn, holdMs = 150_000 } = {}) {
+  return new Promise((resolve) => {
+    const child = run(file, args, { detached: true, stdio: "ignore" });
+    const timer = setTimeout(() => { child.unref(); resolve(true); }, holdMs);
+    const ended = (ok) => { clearTimeout(timer); resolve(ok); };
+    child.once("error", () => ended(false));
+    child.once("exit", (code) => ended(code === 0));
+  });
 }
 
 /** The installer in the updater's folder, named by the packaged app-update.yml; "" in other builds. */
