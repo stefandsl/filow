@@ -1,7 +1,7 @@
 "use client";
 // The online model of the whiteboard, chosen in the whiteboard itself and in Settings. Both read
-// and write the same place, so a choice made in one shows in the other. Each model has its own
-// maker, so each asks for its own yes the first time a question is about to be sent to it.
+// and write the same place, so a choice made in one shows in the other. A model of another maker
+// asks for its own yes the first time a question is about to be sent to it.
 import { useEffect, useId, useState } from "react";
 import { useLang } from "@filow/ui";
 import { WHITEBOARD_MODELS, WHITEBOARD_MODEL_KEY, chosenWhiteboardModel, type WhiteboardModel } from "@/lib/whiteboard/models";
@@ -9,7 +9,7 @@ import { wbText, type WbKey } from "@/lib/whiteboard/text";
 import { ModelNumbers } from "@/components/OnlineModels";
 import { measured } from "@/lib/modelNumbers";
 
-const LABEL: Record<WhiteboardModel, WbKey> = { "anthropic/claude-sonnet-5.5": "model_sonnet", "anthropic/claude-haiku-5.5": "model_haiku", "google/gemini-2.5-flash": "model_flash" };
+const LABEL: Record<WhiteboardModel, WbKey> = { "anthropic/claude-sonnet-5.5": "model_sonnet", "anthropic/claude-haiku-5.5": "model_haiku" };
 
 /** The choice kept in this profile, and how to change it. */
 export function useWhiteboardModel(): [WhiteboardModel, (next: WhiteboardModel) => void] {

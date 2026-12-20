@@ -3,8 +3,8 @@
 import { buildVisionUserPrompt, parseScreenSummary, VISION_SYSTEM_PROMPT, type VisionRequest, type VisionResponse } from "@filow/core";
 import { openRouterChat } from "@/lib/openrouter";
 
-// Gemini 2.5 Flash is rerouted by Google from 2026-12-01: its successor of the same maker, so the yes for Google still holds.
-export const DEFAULT_VISION_MODEL = "google/gemini-3.1-flash-lite";
+// It keeps to its task when the picture itself gives orders (lib/modelNumbers.ts). Another maker than before, so Filow asks again.
+export const DEFAULT_VISION_MODEL = "anthropic/claude-haiku-5.5";
 /** The model Screen Sense frames go to. The notice names its maker (lib/buddy/outbound.ts). */
 export const VISION_MODEL = () => process.env.OPENROUTER_VISION_MODEL || DEFAULT_VISION_MODEL;
 
@@ -23,7 +23,7 @@ export async function describeFrame(body: VisionRequest): Promise<VisionResponse
   const model = VISION_MODEL();
   const started = Date.now();
   const text = buildVisionUserPrompt(body.context) + (body.question ? `\n\nPRESENTER'S QUESTION: ${body.question}` : "");
-  const { content, cost, model: used } = await openRouterChat(model, "vision", {
+  const { content, cost, model: used } = await openRouterChat(model, {
     temperature: 0,
     max_tokens: 600,
     response_format: { type: "json_object" },

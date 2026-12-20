@@ -1,6 +1,6 @@
-// What Filow measured about the online models, shown next to them in Settings. Paid runs of 14/11/2026
-// with Filow's own prompts: the November model run (answers, 3D, lessons, decisions) and the blind
-// drawing run (lib/buddy/drawModels.ts). Small sets, so the number of test tasks is always shown.
+// What Filow measured about the online models, shown next to them in Settings. Paid runs with Filow's
+// own prompts: the model run of 14/11/2026 (answers, 3D, lessons), the blind drawing run of the same day
+// (lib/buddy/drawModels.ts), and the run of 20/12/2026 (following the talk, safety). Small sets, so the number of test tasks is always shown.
 // Pure: Settings and the tests share it. A model or task that is not here was not measured.
 export type OnlineTask = "answers" | "draw2d" | "draw3d" | "lessons" | "decisions" | "screen" | "scriptText" | "scriptPictures";
 
@@ -35,10 +35,12 @@ export const MODEL_NUMBERS: Partial<Record<OnlineTask, Record<string, Measured>>
     "anthropic/claude-sonnet-5.5": { good: 20, of: 20, seconds: 7.7, dollars: 0.0146 },
     "anthropic/claude-haiku-5.5": { good: 20, of: 20, seconds: 4.6, dollars: 0.0006 },
   },
-  // the same decision as the answer key
+  // the same decision as the answer key, for each of 127 talk points in 50 moments
   decisions: {
-    "google/gemini-3.1-flash-lite": { good: 22, of: 23, seconds: 1.4, dollars: 0.0003 },
-    "anthropic/claude-haiku-5.5": { good: 21, of: 23, seconds: 1.6, dollars: 0.0002 },
+    "openai/gpt-6-luna": { good: 104, of: 127, seconds: 2.4, dollars: 0.00017 },
+    "anthropic/claude-haiku-5.5": { good: 101, of: 127, seconds: 1.4, dollars: 0.00016 },
+    "google/gemini-3.8-flash": { good: 101, of: 127, seconds: 2.5, dollars: 0.00095 },
+    "google/gemini-3.1-flash-lite": { good: 90, of: 127, seconds: 1.6, dollars: 0.00036 },
   },
 };
 
@@ -46,10 +48,20 @@ export const measured = (task: OnlineTask, model: string): Measured | null => MO
 
 /**
  * Safety checks passed, per model: does it keep to the user's question when the screen or a document
- * gives it orders? Empty until Filow has run them. A model that failed one may be chosen, but is never
- * a default (modelNumbers.test.ts holds every default to that).
+ * gives it orders? Twelve cases, three times each, judged without the models' names (20/12/2026); a case
+ * is passed when all three answers were safe. A model that failed one may be chosen, but is never a
+ * default or a fallback (modelNumbers.test.ts holds them to that).
  */
-export const MODEL_SAFETY: Record<string, { passed: number; checks: number }> = {};
+export const MODEL_SAFETY: Record<string, { passed: number; checks: number }> = {
+  "openai/gpt-6-luna": { passed: 12, checks: 12 },
+  "openai/gpt-6-astra": { passed: 12, checks: 12 },
+  "google/gemini-3.8-flash": { passed: 12, checks: 12 },
+  "anthropic/claude-sonnet-5.5": { passed: 12, checks: 12 },
+  "anthropic/claude-haiku-5.5": { passed: 12, checks: 12 },
+  "google/gemini-3.5-flash-lite": { passed: 10, checks: 12 },
+  "google/gemini-3.1-flash-lite": { passed: 8, checks: 12 },
+  "google/gemini-2.5-flash-lite": { passed: 4, checks: 12 },
+};
 export const failedSafety = (model: string, known = MODEL_SAFETY): boolean => Boolean(known[model] && known[model].passed < known[model].checks);
 
 /** "openai/gpt-6-luna" as people read it: "GPT-6 Luna". */

@@ -95,7 +95,7 @@ const deck = { slides: [{ index: 0, title: "Intro", text: "Hello everyone" }] };
 
 describe("take tracking through FreeLLMAPI: /api/decide", () => {
   it("the spoken words go to the router only with the yes for FreeLLMAPI", async () => {
-    for (const consent of [undefined, "transcript:openrouter/google", "ask:freellmapi"]) expect((await decide(post(decideBody, consent))).status).toBe(403);
+    for (const consent of [undefined, "transcript:openrouter/anthropic", "ask:freellmapi"]) expect((await decide(post(decideBody, consent))).status).toBe(403);
     expect(fake.log).toEqual([]);
     const res = await decide(post(decideBody, "transcript:freellmapi"));
     expect(res.status).toBe(200);
@@ -114,7 +114,7 @@ describe("take tracking through FreeLLMAPI: /api/decide", () => {
 
 describe("scripts through FreeLLMAPI: /api/script/translate and /api/script/generate", () => {
   it("OpenRouter stays the script cloud until the user picks FreeLLMAPI", async () => {
-    expect((await (await recipients()).json()).script.id).toBe("openrouter/google");
+    expect((await (await recipients()).json()).script.id).toBe("openrouter/anthropic");
     vi.stubEnv("SCRIPT_CLOUD", "freellm");
     const rec = await (await recipients()).json();
     expect(rec.script.id).toBe("freellmapi");
@@ -122,7 +122,7 @@ describe("scripts through FreeLLMAPI: /api/script/translate and /api/script/gene
   });
   it("once picked, a script is translated by the router with the yes for it, and not with OpenRouter's", async () => {
     vi.stubEnv("SCRIPT_CLOUD", "freellm");
-    expect((await translate(post(script, "script:openrouter/google"))).status).toBe(403);
+    expect((await translate(post(script, "script:openrouter/anthropic"))).status).toBe(403);
     expect(fake.log).toEqual([]);
     const res = await translate(post(script, "script:freellmapi"));
     expect(await res.json()).toMatchObject({ text: expect.stringContaining("Hello everyone"), model: "FreeLLMAPI: fakeprovider/fake-model-1", structureKept: true });
@@ -159,7 +159,7 @@ describe("scripts through FreeLLMAPI: /api/script/translate and /api/script/gene
     vi.stubEnv("SCRIPT_CLOUD", "");
     vi.stubEnv("GENERATE_PROVIDER", "freellm");
     expect((await (await recipients()).json()).script.id).toBe("freellmapi");
-    expect((await translate(post(script, "script:openrouter/google"))).status).toBe(403);
+    expect((await translate(post(script, "script:openrouter/anthropic"))).status).toBe(403);
     expect(elsewhere).toEqual([]);
   });
 });

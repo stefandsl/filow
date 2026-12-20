@@ -9,8 +9,8 @@ import { isOfflineError } from "@/lib/offlineError";
 
 export type SlideResult = { generated: GeneratedSlide; cost: number | null; model: string };
 
-export const GENERATE_TEXT_MODEL = () => process.env.OPENROUTER_GENERATE_MODEL || "google/gemini-2.5-flash-lite";
-export const GENERATE_VISION_MODEL = () => process.env.OPENROUTER_GENERATE_VISION_MODEL || "google/gemini-3.1-flash-lite";
+export const GENERATE_TEXT_MODEL = () => process.env.OPENROUTER_GENERATE_MODEL || "anthropic/claude-haiku-5.5";
+export const GENERATE_VISION_MODEL = () => process.env.OPENROUTER_GENERATE_VISION_MODEL || "anthropic/claude-haiku-5.5";
 /**
  * Who receives a script that is written or translated outside this PC: OpenRouter and the makers of
  * both models, or FreeLLMAPI when the user chose it for scripts (SCRIPT_CLOUD=freellm, Settings).
@@ -33,7 +33,7 @@ export async function generateSlideOpenRouter(slide: SlideInput, opts: { languag
         { type: "image_url", image_url: { url: `data:image/jpeg;base64,${slide.imageBase64}` } },
       ]
     : text;
-  const { content: answer, cost, model: used } = await openRouterChat(model, slide.imageBase64 ? "vision" : "text", {
+  const { content: answer, cost, model: used } = await openRouterChat(model, {
     temperature: 0.3,
     max_tokens: 500,
     response_format: { type: "json_object" },

@@ -203,7 +203,7 @@ describe("server-process offline guard", () => {
 
     const pending = translate(new Request("http://127.0.0.1:4799/api/script/translate", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-filow-consent": "script:openrouter/google" },
+      headers: { "Content-Type": "application/json", "x-filow-consent": "script:openrouter/anthropic" },
       body: JSON.stringify({ text: "# Intro\n- Hello everyone", to: "it", provider: "cloud" }),
     }));
 
@@ -274,7 +274,7 @@ describe("server-process offline guard", () => {
     vi.stubEnv("FILOW_OFFLINE", "1");
     const blocked = await translate(new Request("http://127.0.0.1:4799/api/script/translate", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-filow-consent": "script:openrouter/google" },
+      headers: { "Content-Type": "application/json", "x-filow-consent": "script:openrouter/anthropic" },
       body: JSON.stringify({ text: "# Intro\n- Hello everyone", to: "it", provider: "cloud" }),
     }));
     expect(await blocked.json()).toEqual({ unavailable: "disabled", model: "offline", cost: 0 });
@@ -283,7 +283,7 @@ describe("server-process offline guard", () => {
     vi.stubEnv("FILOW_OFFLINE", "");
     const ok = await translate(new Request("http://127.0.0.1:4799/api/script/translate", {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-filow-consent": "script:openrouter/google" },
+      headers: { "Content-Type": "application/json", "x-filow-consent": "script:openrouter/anthropic" },
       body: JSON.stringify({ text: "# Intro\n- Hello everyone", to: "it", provider: "cloud" }),
     }));
     expect(ok.status).toBe(200);

@@ -4,6 +4,7 @@
 const RETIRED_DEFAULTS = {
   OPENROUTER_DECISION_MODEL: "google/gemini-2.5-flash-lite",
   OPENROUTER_VISION_MODEL: "google/gemini-2.5-flash",
+  OPENROUTER_GENERATE_MODEL: "google/gemini-2.5-flash-lite",
   OPENROUTER_GENERATE_VISION_MODEL: "google/gemini-2.5-flash",
 };
 

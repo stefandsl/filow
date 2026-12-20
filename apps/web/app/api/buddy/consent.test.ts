@@ -222,14 +222,14 @@ describe("recipient names: /api/buddy/recipients", () => {
       freellm: { id: "freellmapi", names: ["FreeLLMAPI (a free provider it chooses)"] },
       voice: { id: "elevenlabs", names: ["ElevenLabs"] },
       photo: { id: "wikipedia", names: ["Wikipedia"] },
-      screen: { id: "openrouter/google", names: ["OpenRouter", "Google"] },
-      script: { id: "openrouter/google", names: ["OpenRouter", "Google"] },
-      decision: { openrouter: "google/gemini-3.1-flash-lite", cloudflare: "@cf/cloudflare/clef-flash" },
+      screen: { id: "openrouter/anthropic", names: ["OpenRouter", "Anthropic"] },
+      script: { id: "openrouter/anthropic", names: ["OpenRouter", "Anthropic"] },
+      decision: { openrouter: "anthropic/claude-haiku-5.5", cloudflare: "@cf/cloudflare/clef-flash" },
       defaults: { decide: "openrouter", generate: "openrouter" },
     });
     // A script that is written by one maker and read by another names both.
     vi.stubEnv("OPENROUTER_VISION_MODEL", "openai/gpt-4o-mini");
-    vi.stubEnv("OPENROUTER_GENERATE_VISION_MODEL", "anthropic/claude-sonnet-4");
+    vi.stubEnv("OPENROUTER_GENERATE_VISION_MODEL", "google/gemini-3.8-flash");
     expect(await (await recipients()).json()).toMatchObject({
       screen: { id: "openrouter/openai", names: ["OpenRouter", "OpenAI"] },
       script: { id: "openrouter/anthropic+google", names: ["OpenRouter", "Anthropic", "Google"] },

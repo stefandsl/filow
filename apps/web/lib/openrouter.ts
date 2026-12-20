@@ -10,11 +10,14 @@ export function openRouterHeaders(apiKey: string) {
   return { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "X-Title": "Filow" };
 }
 
-/** Extra models tried after the configured one. Override with OPENROUTER_FALLBACK_MODELS (comma list). */
-export function fallbackModels(kind: "text" | "vision"): string[] {
+/**
+ * Extra models tried after the configured one: only models that passed every safety check
+ * (lib/modelNumbers.ts). Override with OPENROUTER_FALLBACK_MODELS (comma list).
+ */
+export function fallbackModels(): string[] {
   const env = process.env.OPENROUTER_FALLBACK_MODELS;
   if (env !== undefined) return env.split(",").map((s) => s.trim()).filter(Boolean);
-  return kind === "vision" ? ["google/gemini-3.1-flash-lite", "openai/gpt-4o-mini"] : ["google/gemini-2.0-flash-001", "openai/gpt-4o-mini"];
+  return ["google/gemini-3.8-flash", "openai/gpt-6-luna"];
 }
 
 /**
@@ -45,10 +48,10 @@ export function reasoningFor(model: string): { reasoning?: Record<string, unknow
  * would send their content to a company the notice never named.
  * OpenRouter accepts at most 3 entries (primary + 2 fallbacks); more is a 400.
  */
-export function routedModels(model: string, kind: "text" | "vision"): string[] {
+export function routedModels(model: string): string[] {
   // A fallback is also run the same way: by the maker when the configured model is, else by a host OpenRouter picks.
   const pinned = Boolean(makerHosts(model));
-  return [model, ...fallbackModels(kind).filter((m) => m !== model && sameMaker(m, model) && Boolean(makerHosts(m)) === pinned)].slice(0, 3);
+  return [model, ...fallbackModels().filter((m) => m !== model && sameMaker(m, model) && Boolean(makerHosts(m)) === pinned)].slice(0, 3);
 }
 
 /**
@@ -90,10 +93,10 @@ export type OpenRouterResult ={ json: Record<string, unknown>; content: string; 
  * POST /chat/completions with `models: [model, ...fallbacks]`, retrying once or twice on 429 and 5xx
  * (0.8 s, 2 s). Returns the model that actually answered.
  */
-export async function openRouterChat(model: string, kind: "text" | "vision", payload: Record<string, unknown>, opts: { retries?: number; signal?: AbortSignal } = {}): Promise<OpenRouterResult> {
+export async function openRouterChat(model: string, payload: Record<string, unknown>, opts: { retries?: number; signal?: AbortSignal } = {}): Promise<OpenRouterResult> {
   const apiKey = process.env.OPENROUTER_API_KEY;
   if (!apiKey) throw new Error("OPENROUTER_API_KEY is not set.");
-  const models = routedModels(model, kind);
+  const models = routedModels(model);
   const retries = opts.retries ?? 2;
   let lastError = "";
   for (let attempt = 0; attempt <= retries; attempt++) {

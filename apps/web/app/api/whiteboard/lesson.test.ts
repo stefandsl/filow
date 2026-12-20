@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "./lesson/route";
 import { POST as editPost } from "./edit/route";
-import { WHITEBOARD_MODELS } from "@/lib/whiteboard/models";
+import { WHITEBOARD_MODELS, chosenWhiteboardModel } from "@/lib/whiteboard/models";
 import { CHECKS, RETRY, StallError, TIMEOUTS, boardShows, generateLocal, missingNames, orphanBoxes, placeNotes, readArrowVerdicts, readVerdicts, texOk, validatePlan, type Ask, type LessonEvent } from "@/lib/whiteboard/generate";
 import { validateLesson } from "@/lib/whiteboard/lesson";
 import * as sysinfo from "@/lib/sysinfo";
@@ -977,8 +977,8 @@ describe("whiteboard lesson, cloud model", () => {
     const board = async (query = "") => (await (await forBoard.GET(new Request(`http://unit.invalid/api/whiteboard/recipients${query}`))).json()).ask;
     expect(await board()).toMatchObject({ id: "openrouter/anthropic", names: ["OpenRouter", "Anthropic"] });
     expect((await (await forBuddy.GET()).json()).ask.id).toBe("openrouter/openai");
-    // Quality (the default), Speed, and the model chosen before Speed existed
-    expect(WHITEBOARD_MODELS).toEqual(["anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5", "google/gemini-2.5-flash"]);
+    // Quality (the default), Speed
+    expect(WHITEBOARD_MODELS).toEqual(["anthropic/claude-sonnet-5.5", "anthropic/claude-haiku-5.5"]);
   });
 
   it("Speed is Claude Haiku 5.5: the same maker as the default, so the same yes; sent with thinking off", async () => {
@@ -1019,16 +1019,13 @@ describe("whiteboard lesson, cloud model", () => {
     expect(formatted.filter((c) => !saysJson(c)).map((c) => String(c.body.messages[0].content).slice(0, 60))).toEqual([]);
   });
 
-  it("lets the user pick the other measured model, with that maker's yes, and never calls a model that is not on its list", async () => {
+  it("never calls a model that is not on its list, the one OpenRouter stopped serving included", async () => {
     const forBoard = await import("./recipients/route");
-    expect((await (await forBoard.GET(new Request("http://unit.invalid/api/whiteboard/recipients?model=google/gemini-2.5-flash"))).json()).ask.id).toBe("openrouter/google");
-    // Flash chosen: Anthropic's yes does not count for it, Google's does
-    expect((await post({ question: "Ohm's law", provider: "cloud", model: "google/gemini-2.5-flash" }, "ask:openrouter/anthropic")).status).toBe(403);
-    expect(calls).toEqual([]);
-    cloudAnswers = [CLOUD];
-    const flash = await events(await post({ question: "Ohm's law", provider: "cloud", model: "google/gemini-2.5-flash" }, "ask:openrouter/google"));
-    expect(flash[0]).toMatchObject({ model: "google/gemini-2.5-flash" });
-    expect(outside()[0].body.model).toBe("google/gemini-2.5-flash");
+    expect((await (await forBoard.GET(new Request("http://unit.invalid/api/whiteboard/recipients?model=google/gemini-2.5-flash"))).json()).ask.id).toBe("openrouter/anthropic");
+    expect((await post({ question: "Ohm's law", provider: "cloud", model: "google/gemini-2.5-flash" }, "ask:openrouter/google")).status).toBe(403);
+    // whoever had chosen it gets the cheap model that is served; any other unknown name, the default
+    expect([chosenWhiteboardModel(() => "google/gemini-2.5-flash"), chosenWhiteboardModel(() => "someone/else"), chosenWhiteboardModel(() => null)])
+      .toEqual(["anthropic/claude-haiku-5.5", "anthropic/claude-sonnet-5.5", "anthropic/claude-sonnet-5.5"]);
     // a name from outside the list is not a choice: the default is used, under the default's yes
     calls = [];
     expect((await post({ question: "Ohm's law", provider: "cloud", model: "someone/else" }, "ask:openrouter/someone")).status).toBe(403);
@@ -1040,7 +1037,7 @@ describe("whiteboard lesson, cloud model", () => {
     // for a measured run the environment names the model, whatever the page chose
     vi.stubEnv("WHITEBOARD_CLOUD_MODEL", "openai/test-model");
     cloudAnswers = [CLOUD];
-    const measured = await events(await post({ question: "Ohm's law", provider: "cloud", model: "google/gemini-2.5-flash" }, "ask:openrouter/openai"));
+    const measured = await events(await post({ question: "Ohm's law", provider: "cloud", model: "anthropic/claude-haiku-5.5" }, "ask:openrouter/openai"));
     expect(measured[0]).toMatchObject({ model: "openai/test-model" });
   });
   it("without the user's yes nothing is sent", async () => {

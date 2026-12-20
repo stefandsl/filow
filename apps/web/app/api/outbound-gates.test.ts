@@ -35,11 +35,22 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
+it("the defaults moved from Google to Anthropic: the yes given to Google sends nothing, for the talk, the screen or a script", async () => {
+  const google = [
+    await decide(post({ ...decideBody, provider: "openrouter" }, "transcript:openrouter/google")),
+    await vision(post(frame, "screen:openrouter/google")),
+    await translate(post(script, "script:openrouter/google")),
+    await generate(post({ ...deck, provider: "openrouter" }, "script:openrouter/google")),
+  ];
+  for (const res of google) expect([res.status, (await res.json()).recipient.id]).toEqual([403, "openrouter/anthropic"]);
+  expect(net).not.toHaveBeenCalled();
+});
+
 describe("spoken words: /api/decide", () => {
   it("without the user's yes the words are not forwarded", async () => {
     const res = await decide(post({ ...decideBody, provider: "openrouter" }));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual(refusal("transcript", "openrouter/google", ["OpenRouter", "Google"]));
+    expect(await res.json()).toEqual(refusal("transcript", "openrouter/anthropic", ["OpenRouter", "Anthropic"]));
     expect(net).not.toHaveBeenCalled();
   });
   it("a yes for another maker or another kind does not count, on OpenRouter or on Cloudflare", async () => {
@@ -50,7 +61,7 @@ describe("spoken words: /api/decide", () => {
     expect(net).not.toHaveBeenCalled();
   });
   it("with the yes for the recipient in use the words go to OpenRouter, once", async () => {
-    await decide(post({ ...decideBody, provider: "openrouter" }, "transcript:openrouter/google"));
+    await decide(post({ ...decideBody, provider: "openrouter" }, "transcript:openrouter/anthropic"));
     expect(outside()).toEqual([ROUTER]);
   });
   it("the decider on this PC needs no consent and sends nothing outside", async () => {
@@ -65,7 +76,7 @@ describe("pictures of the shared screen: /api/vision", () => {
   it("without the user's yes the picture is not forwarded", async () => {
     const res = await vision(post(frame));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual(refusal("screen", "openrouter/google", ["OpenRouter", "Google"]));
+    expect(await res.json()).toEqual(refusal("screen", "openrouter/anthropic", ["OpenRouter", "Anthropic"]));
     expect(net).not.toHaveBeenCalled();
   });
   it("a yes given for questions, or for another maker, does not cover the screen", async () => {
@@ -74,7 +85,7 @@ describe("pictures of the shared screen: /api/vision", () => {
     expect(net).not.toHaveBeenCalled();
   });
   it("with the yes the picture goes to OpenRouter, once", async () => {
-    await vision(post(frame, "screen:openrouter/google"));
+    await vision(post(frame, "screen:openrouter/anthropic"));
     expect(outside()).toEqual([ROUTER]);
   });
   it("offline the feature is off and nothing is asked or sent", async () => {
@@ -89,27 +100,27 @@ describe("the script: /api/script/translate and /api/script/generate", () => {
   it("without the user's yes the script is not translated in the cloud", async () => {
     const res = await translate(post(script));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual(refusal("script", "openrouter/google", ["OpenRouter", "Google"]));
+    expect(await res.json()).toEqual(refusal("script", "openrouter/anthropic", ["OpenRouter", "Anthropic"]));
     expect(net).not.toHaveBeenCalled();
   });
   it("with the yes the script goes to OpenRouter, once", async () => {
-    await translate(post(script, "script:openrouter/google"));
+    await translate(post(script, "script:openrouter/anthropic"));
     expect(outside()).toEqual([ROUTER]);
   });
   it("without the user's yes no slide is sent to be written up", async () => {
     const res = await generate(post({ ...deck, provider: "openrouter" }));
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual(refusal("script", "openrouter/google", ["OpenRouter", "Google"]));
+    expect(await res.json()).toEqual(refusal("script", "openrouter/anthropic", ["OpenRouter", "Anthropic"]));
     expect(net).not.toHaveBeenCalled();
   });
   it("the yes must name every maker that will read the slides", async () => {
-    vi.stubEnv("OPENROUTER_GENERATE_VISION_MODEL", "anthropic/claude-sonnet-4");
-    const res = await generate(post({ ...deck, provider: "openrouter" }, "script:openrouter/google"));
+    vi.stubEnv("OPENROUTER_GENERATE_VISION_MODEL", "google/gemini-3.8-flash");
+    const res = await generate(post({ ...deck, provider: "openrouter" }, "script:openrouter/anthropic"));
     expect(await res.json()).toEqual(refusal("script", "openrouter/anthropic+google", ["OpenRouter", "Anthropic", "Google"]));
     expect(net).not.toHaveBeenCalled();
   });
   it("with the yes each slide goes to OpenRouter and nowhere else", async () => {
-    const res = await generate(post({ ...deck, provider: "openrouter" }, "script:openrouter/google"));
+    const res = await generate(post({ ...deck, provider: "openrouter" }, "script:openrouter/anthropic"));
     await res.text();
     expect(outside()).toEqual([ROUTER]);
   });

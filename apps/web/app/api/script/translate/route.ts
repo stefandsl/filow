@@ -115,7 +115,7 @@ export async function POST(req: Request) {
       ],
     };
     // Never one instead of the other: a FreeLLMAPI failure comes back as its own reason.
-    const { content, cost, model } = cloud === "freellm" ? { ...(await freellmChat(payload)), cost: 0 } : await openRouterChat(GENERATE_TEXT_MODEL(), "text", payload);
+    const { content, cost, model } = cloud === "freellm" ? { ...(await freellmChat(payload)), cost: 0 } : await openRouterChat(GENERATE_TEXT_MODEL(), payload);
     const cleaned = restore(content, map).replace(/^```(?:markdown|md)?\s*/i, "").replace(/```\s*$/, "").trim();
     const out = parseScript(cleaned);
     const got = lineCount(out);

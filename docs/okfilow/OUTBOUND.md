@@ -142,12 +142,12 @@ of 10, Gemini 2.5 Flash 6 and 6 (`docs/whiteboard/PROOF.md`). The owner chose Cl
 as the default.
 
 - Default: `anthropic/claude-sonnet-5.5`. The user can pick `anthropic/claude-haiku-5.5` (Speed,
-  added 14/11/2026: same maker, so the same yes) or `google/gemini-2.5-flash` in the
-  whiteboard (when Cloud is chosen) or in Settings > Local models; the choice is kept in the
-  profile. The labels say what was measured: "best measured quality", "faster, almost as good" and
-  "cheaper, less reliable".
+  added 14/11/2026: same maker, so the same yes) in the whiteboard (when Cloud is chosen) or in
+  Settings > Local models; the choice is kept in the profile. The labels say what was measured:
+  "best measured quality" and "faster, almost as good". `google/gemini-2.5-flash` left the list in
+  December 2026, when OpenRouter stopped serving it; whoever had chosen it gets Claude Haiku 5.5.
 - The recipient is derived from the model, as everywhere: OpenRouter and Anthropic
-  (`openrouter/anthropic`), or OpenRouter and Google. Each is its own yes. Someone who has said
+  (`openrouter/anthropic`). Someone who has said
   yes to Google for OK Filow is asked once for Anthropic the first time a whiteboard question is
   about to go online; before that yes nothing is sent (tested at the route).
 - The server accepts only a model on the whiteboard's list (`lib/whiteboard/models.ts`); any
@@ -176,6 +176,23 @@ existing installs; the file is not changed.
   `app/api/buddy/consent.test.ts` and `lib/buddy/outbound.test.ts`). The pill names OpenRouter and OpenAI.
 - Every new default is pinned to its maker's own hosts (`MAKER_HOSTS`: OpenAI, Google, Anthropic).
 - Thinking is off or minimal for them, as P0 ran them (`reasoningFor` in `lib/openrouter.ts`).
+
+## Online default models (owner decision, 20/12/2026)
+
+A safety run (twelve cases where the screen or a document gives orders, three times each) found that
+two Google defaults obeyed some of them. The owner chose Claude Haiku 5.5, which passed all twelve.
+Again only the defaults changed, and the seeded `OPENROUTER_GENERATE_MODEL` is now read as unset too.
+
+| Inventory | What | Default before | Default now | Recipient |
+|------|------|----------------|-------------|-----------|
+| rows 7, 11 | take decisions (`OPENROUTER_DECISION_MODEL`) | `google/gemini-3.1-flash-lite` | `anthropic/claude-haiku-5.5` | **OpenRouter and Anthropic** (was Google) |
+| rows 8, 12 | Screen Sense (`OPENROUTER_VISION_MODEL`) | `google/gemini-3.1-flash-lite` | `anthropic/claude-haiku-5.5` | **OpenRouter and Anthropic** (was Google) |
+| row 10 | script from slides, text, and script translation (`OPENROUTER_GENERATE_MODEL`) | `google/gemini-2.5-flash-lite` | `anthropic/claude-haiku-5.5` | **OpenRouter and Anthropic** (was Google) |
+| row 10 | script from slide pictures (`OPENROUTER_GENERATE_VISION_MODEL`) | `google/gemini-3.1-flash-lite` | `anthropic/claude-haiku-5.5` | **OpenRouter and Anthropic** (was Google) |
+
+- The maker changes for all of them, so a yes given to Google does not cover them: Filow asks again,
+  and the server refuses until then (`app/api/outbound-gates.test.ts`).
+- Fallbacks are only models that passed every safety case, and still only of the same maker.
 ## Names in whiteboard questions and OK Filow visuals (owner decisions)
 
 The owner's OpenRouter account hides personal data in every prompt before a model sees it: "the

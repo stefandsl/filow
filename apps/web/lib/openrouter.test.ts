@@ -46,15 +46,15 @@ describe("openRouterChat", () => {
     const calls: Array<Record<string, unknown>> = [];
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       calls.push(JSON.parse(String(init.body)));
-      return calls.length === 1 ? new Response('{"error":{"code":429}}', { status: 429 }) : ok("google/gemini-2.0-flash-001");
+      return calls.length === 1 ? new Response('{"error":{"code":429}}', { status: 429 }) : ok("google/gemini-3.8-flash");
     });
     vi.stubGlobal("fetch", fetchMock);
-    const r = await openRouterChat("google/gemini-2.5-flash-lite", "text", { messages: [] });
+    const r = await openRouterChat("google/gemini-2.5-flash-lite", { messages: [] });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     // The OpenAI fallback is left out: the user said yes to Google, not to OpenAI.
-    expect(fallbackModels("text")).toContain("openai/gpt-4o-mini");
-    expect(calls[0].models).toEqual(["google/gemini-2.5-flash-lite", "google/gemini-2.0-flash-001"]);
-    expect(r.model).toBe("google/gemini-2.0-flash-001");
+    expect(fallbackModels()).toContain("openai/gpt-6-luna");
+    expect(calls[0].models).toEqual(["google/gemini-2.5-flash-lite", "google/gemini-3.8-flash"]);
+    expect(r.model).toBe("google/gemini-3.8-flash");
     expect(r.cost).toBe(0.001);
   });
 
@@ -62,7 +62,7 @@ describe("openRouterChat", () => {
     process.env.OPENROUTER_API_KEY = "k";
     const fetchMock = vi.fn(async () => new Response("bad request", { status: 400 }));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(openRouterChat("m", "text", { messages: [] })).rejects.toThrow("OpenRouter 400: bad request");
+    await expect(openRouterChat("m", { messages: [] })).rejects.toThrow("OpenRouter 400: bad request");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -74,31 +74,31 @@ describe("openRouterChat", () => {
       calls.push(JSON.parse(String(init.body)));
       return ok("m/2");
     }));
-    await openRouterChat("m/1", "text", { messages: [] });
+    await openRouterChat("m/1", { messages: [] });
     expect(calls[0].models).toEqual(["m/1", "m/2", "m/3"]);
     delete process.env.OPENROUTER_FALLBACK_MODELS;
   });
 
   it("never falls back to a model from another maker, whatever the fallback list says", () => {
     process.env.OPENROUTER_FALLBACK_MODELS = "openai/gpt-4o-mini,anthropic/claude-haiku,google/gemini-2.0-flash-001";
-    expect(routedModels("google/gemini-2.5-flash", "vision")).toEqual(["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"]);
-    expect(routedModels("openai/gpt-4o", "text")).toEqual(["openai/gpt-4o", "openai/gpt-4o-mini"]);
-    expect(routedModels("no-maker", "text")).toEqual(["no-maker"]);
+    expect(routedModels("google/gemini-2.5-flash")).toEqual(["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"]);
+    expect(routedModels("openai/gpt-4o")).toEqual(["openai/gpt-4o", "openai/gpt-4o-mini"]);
+    expect(routedModels("no-maker")).toEqual(["no-maker"]);
     delete process.env.OPENROUTER_FALLBACK_MODELS;
   });
 
   it("never mixes an open-weight model (run by another company) into a maker-run model's fallbacks", () => {
     process.env.OPENROUTER_FALLBACK_MODELS = "google/gemma-3-27b-it,google/gemini-2.0-flash-001";
-    expect(routedModels("google/gemini-2.5-flash", "text")).toEqual(["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"]);
-    expect(routedModels("google/gemma-3-12b-it", "text")).toEqual(["google/gemma-3-12b-it", "google/gemma-3-27b-it"]);
+    expect(routedModels("google/gemini-2.5-flash")).toEqual(["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"]);
+    expect(routedModels("google/gemma-3-12b-it")).toEqual(["google/gemma-3-12b-it", "google/gemma-3-27b-it"]);
     delete process.env.OPENROUTER_FALLBACK_MODELS;
   });
 
   it("honours OPENROUTER_FALLBACK_MODELS, including an empty list", () => {
     process.env.OPENROUTER_FALLBACK_MODELS = "";
-    expect(fallbackModels("vision")).toEqual([]);
+    expect(fallbackModels()).toEqual([]);
     process.env.OPENROUTER_FALLBACK_MODELS = "a/b, c/d";
-    expect(fallbackModels("text")).toEqual(["a/b", "c/d"]);
+    expect(fallbackModels()).toEqual(["a/b", "c/d"]);
     delete process.env.OPENROUTER_FALLBACK_MODELS;
   });
 });
@@ -123,7 +123,7 @@ describe("the host that runs the model is the one the notice names", () => {
   it("pins a Google model to Google's own hosts, and no other company, whatever the payload says", async () => {
     process.env.OPENROUTER_API_KEY = "k";
     const calls = capture();
-    await openRouterChat("google/gemini-2.5-flash", "vision", { messages: [], provider: { only: ["deepinfra"], allow_fallbacks: true } });
+    await openRouterChat("google/gemini-2.5-flash", { messages: [], provider: { only: ["deepinfra"], allow_fallbacks: true } });
     expect(calls[0].provider).toEqual({ only: ["google-vertex", "google-ai-studio"], sort: "throughput" });
     expect(askRecipient("google/gemini-2.5-flash")).toEqual({ id: "openrouter/google", names: ["OpenRouter", "Google"] });
   });
@@ -138,7 +138,7 @@ describe("the host that runs the model is the one the notice names", () => {
     process.env.OPENROUTER_API_KEY = "k";
     process.env.OPENROUTER_FALLBACK_MODELS = "";
     const calls = capture();
-    await openRouterChat("meta-llama/llama-3.3-70b-instruct", "text", { messages: [] });
+    await openRouterChat("meta-llama/llama-3.3-70b-instruct", { messages: [] });
     expect(calls[0].provider).toEqual({ sort: "throughput" });
     for (const model of ["meta-llama/llama-3.3-70b-instruct", "google/gemma-3-27b-it", "openai/gpt-oss-120b", "qwen/qwen3-32b"]) {
       expect(openRouterProvider([model])).not.toHaveProperty("only");
@@ -196,7 +196,7 @@ describe("the host that runs the model is the one the notice names", () => {
       calls.push(JSON.parse(String(init.body)));
       return Response.json({ choices: [{ message: { content: "{}" } }] });
     }));
-    await openRouterChat(OPENROUTER_DECISION_MODEL(), "text", { messages: [] });
-    expect(calls[0]).toMatchObject({ model: "google/gemini-3.1-flash-lite", reasoning: { effort: "minimal" }, provider: { only: ["google-vertex", "google-ai-studio"] } });
+    await openRouterChat(OPENROUTER_DECISION_MODEL(), { messages: [] });
+    expect(calls[0]).toMatchObject({ model: "anthropic/claude-haiku-5.5", models: ["anthropic/claude-haiku-5.5"], reasoning: { enabled: false }, provider: { only: ["anthropic"] } });
   });
 });

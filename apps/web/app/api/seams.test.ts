@@ -17,7 +17,7 @@ import { GET as buddyPhoto } from "./buddy/photo/route";
 const request = (body: unknown, consent?: string) =>
   new Request("http://unit.invalid/api", { method: "POST", body: JSON.stringify(body), headers: consent ? { "x-filow-consent": consent } : {} });
 // The user's recorded yes for the default models: these tests look at what happens after it.
-const YES = { script: "script:openrouter/google", screen: "screen:openrouter/google", transcript: "transcript:openrouter/google" };
+const YES = { script: "script:openrouter/anthropic", screen: "screen:openrouter/anthropic", transcript: "transcript:openrouter/anthropic" };
 const privateText = "Contact audit@example.invalid";
 let outbound: ReturnType<typeof vi.fn>;
 beforeEach(() => {

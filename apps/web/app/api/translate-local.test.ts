@@ -12,7 +12,7 @@ import { LOCAL_TRANSLATE_CHUNK, pickTranslateModel } from "@/lib/translateLocal"
 // value the cloud model renamed ("[PERSON_NAME]") never reaches the editor.
 const OLLAMA = "http://127.0.0.1:11434";
 const ROUTER = "https://openrouter.ai/api/v1/chat/completions";
-const YES = "script:openrouter/google";
+const YES = "script:openrouter/anthropic";
 
 const OUTLINE = `<!-- target: 12 min -->
 # Perché nasce Filow (3 min)
