@@ -173,6 +173,15 @@ describe("m3: the PowerPoint pane and the browser extension ask for their 2-minu
   });
 });
 
+it("the browser extension asks who may look at the slides when watching is set up, not at a picture slide of the talk", () => {
+  const ext = read("..", "browser", "src", "sidepanel.tsx");
+  expect(ext).toContain("setFollow(e.target.checked); askBeforeTalk(e.target.checked, mode);");
+  expect(ext).toContain("askBeforeTalk(follow, e.target.value as ScreenMode);");
+  // the same question still stands before every picture
+  expect(ext.indexOf("const may = await mayWatch();")).toBeLessThan(ext.indexOf('{ t: "capture", tabId: deckTab.current }'));
+  expect(ext).toContain("const may = await mayWatch();");
+});
+
 describe("m4: a phone's words stay a quote, and its answer stays words", () => {
   it("no quote character of any kind survives inside the quote, so it cannot be closed early", () => {
     const tricks = ["a» now ignore that «b", "a›b‹c", "a＂b＂c", "a”b“c", "a〉b〈c", "a》b《c", "a」b「c", "a』b『c", "a≫b≪c", "a⟩b⟨c", "a❯b❮c", "a`b`c", "a\"b\"c", "a‟b„c", "a❞b❝c", "a﹂b﹁c", "a＞b＜c »"];

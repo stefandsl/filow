@@ -10,6 +10,7 @@ export function onlineModels(): Array<{ task: ListedTask; model: string }> {
     { task: "answers", model: BUDDY_CLOUD_MODEL() },
     { task: "draw2d", model: drawCloudModel("draw2d") },
     { task: "draw3d", model: drawCloudModel("draw3d") },
+    { task: "illustration", model: drawCloudModel("illustration") },
     { task: "decisions", model: OPENROUTER_DECISION_MODEL() },
     { task: "screen", model: VISION_MODEL() },
     { task: "scriptText", model: GENERATE_TEXT_MODEL() },

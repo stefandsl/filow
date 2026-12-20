@@ -828,7 +828,7 @@ A task pane for PowerPoint lives in [apps/powerpoint](apps/powerpoint/README.md)
 
 ### Script from slides without notes
 
-In the pane, **Generate script from slides** reads every slide (titles, text, tables, alt text, notes where the host exposes them) and asks the server for 3–5 spoken points per slide; slides with notes keep the notes. Slides with little text or a picture also send a small slide image so charts and numbers are read. You review the result in an editor before it replaces the script. Online it uses Gemini through OpenRouter (text through the PII guard); with Offline mode or `GENERATE_PROVIDER=ollama` it uses Gemma 4 E2B through Ollama (pull it in Settings > Local models; E4B on 16 GB, Qwen3-VL 2B as the light option). On this PC the pane joins the desktop app's session by itself; on another computer enter the pairing code.
+In the pane, **Generate script from slides** reads every slide (titles, text, tables, alt text, notes where the host exposes them) and asks the server for 3–5 spoken points per slide; slides with notes keep the notes. Slides with little text or a picture also send a small slide image so charts and numbers are read. You review the result in an editor before it replaces the script. Online it uses Claude Haiku 5.5 through OpenRouter (text through the PII guard); with Offline mode or `GENERATE_PROVIDER=ollama` it uses Gemma 4 E2B through Ollama (pull it in Settings > Local models; E4B on 16 GB, Qwen3-VL 2B as the light option). On this PC the pane joins the desktop app's session by itself; on another computer enter the pairing code.
 
 ## Browser extension (HTML slide decks)
 

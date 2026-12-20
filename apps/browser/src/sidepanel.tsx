@@ -161,19 +161,31 @@ function Panel({ lang, onLang }: { lang: Lang; onLang: (l: Lang) => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
+  /** Who would look at the slides, and a yes. A no stops watching. */
+  const mayWatch = async (): Promise<{ to: ReturnType<typeof screenOut> } | null> => {
+    const known = await outbound.recipients();
+    if (!known) return null;
+    const to = screenOut(known);
+    if (to && (await outbound.allow("screen", to)) !== "granted") {
+      setMode("off");
+      void storage.set("mode", "off");
+      return null;
+    }
+    return { to };
+  };
+  /** Asked while the user sets this up: the first picture slide may come in the middle of a talk. */
+  const askBeforeTalk = (following: boolean, watching: ScreenMode) => {
+    if (following && watching !== "off") void mayWatch().catch(() => { /* asked again before the first picture */ });
+  };
+
   const visionForCurrentTab = async (info: SlideInfo) => {
     const cl = clientRef.current;
     if (!cl) return;
     try {
-      // Before the tab is even captured: who would look at it, and a yes. A no stops watching.
-      const known = await outbound.recipients();
-      if (!known) return;
-      const to = screenOut(known);
-      if (to && (await outbound.allow("screen", to)) !== "granted") {
-        setMode("off");
-        void storage.set("mode", "off");
-        return;
-      }
+      // Before the tab is even captured.
+      const may = await mayWatch();
+      if (!may) return;
+      const { to } = may;
       // The notice may have stayed open while the deck moved on: a frame of another slide would carry the wrong title.
       if (lastSlide.current !== info.index) return;
       const cap =await bg<{ ok: boolean; dataUrl?: string }>({ t: "capture", tabId: deckTab.current });
@@ -344,7 +356,7 @@ function Panel({ lang, onLang }: { lang: Lang; onLang: (l: Lang) => void }) {
                   {t("ext.generate")}
                 </button>
                 <label className={`btn choice ${follow ? "primary" : ""}`}>
-                  <input type="checkbox" checked={follow} disabled={!attached} onChange={(e) => setFollow(e.target.checked)} /> {t("ext.follow")}
+                  <input type="checkbox" checked={follow} disabled={!attached} onChange={(e) => { setFollow(e.target.checked); askBeforeTalk(e.target.checked, mode); }} /> {t("ext.follow")}
                 </label>
                 <select
                   className="btn"
@@ -352,6 +364,7 @@ function Panel({ lang, onLang }: { lang: Lang; onLang: (l: Lang) => void }) {
                   onChange={(e) => {
                     setMode(e.target.value as ScreenMode);
                     void storage.set("mode", e.target.value);
+                    askBeforeTalk(follow, e.target.value as ScreenMode);
                   }}
                   title={t("ext.visionTitle")}
                   aria-label={t("ext.visionTitle")}

@@ -839,7 +839,7 @@ Un riquadro attività per PowerPoint vive in [apps/powerpoint](apps/powerpoint/R
 
 ### Script dalle slide senza note
 
-Nel riquadro, **Genera script dalle slide** legge ogni slide (titoli, testo, tabelle, testo alternativo, note dove l'host le espone) e chiede al server 3–5 punti parlati per slide; le slide con note mantengono le note. Le slide con poco testo o con un'immagine inviano anche una piccola immagine della slide così grafici e numeri vengono letti. Rivedi il risultato in un editor prima che sostituisca lo script. Online usa Gemini tramite OpenRouter (testo attraverso il filtro PII); con la Modalità offline o `GENERATE_PROVIDER=ollama` usa Gemma 4 E2B tramite Ollama (scaricalo in Impostazioni > Modelli locali; E4B su 16 GB, Qwen3-VL 2B come opzione leggera). Su questo PC il riquadro entra da solo nella sessione dell'app desktop; su un altro computer inserisci il codice di abbinamento.
+Nel riquadro, **Genera script dalle slide** legge ogni slide (titoli, testo, tabelle, testo alternativo, note dove l'host le espone) e chiede al server 3–5 punti parlati per slide; le slide con note mantengono le note. Le slide con poco testo o con un'immagine inviano anche una piccola immagine della slide così grafici e numeri vengono letti. Rivedi il risultato in un editor prima che sostituisca lo script. Online usa Claude Haiku 5.5 tramite OpenRouter (testo attraverso il filtro PII); con la Modalità offline o `GENERATE_PROVIDER=ollama` usa Gemma 4 E2B tramite Ollama (scaricalo in Impostazioni > Modelli locali; E4B su 16 GB, Qwen3-VL 2B come opzione leggera). Su questo PC il riquadro entra da solo nella sessione dell'app desktop; su un altro computer inserisci il codice di abbinamento.
 
 ## Estensione per il browser (deck di slide HTML)
 

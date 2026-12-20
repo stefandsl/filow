@@ -11,10 +11,10 @@ describe("the measured numbers of the online models", () => {
     vi.stubEnv("OPENROUTER_FALLBACK_MODELS", undefined);
     const defaults = [...onlineModels().map((m) => m.model), ...DRAW_TASKS.map((t) => DRAW_MODELS[t][0]), WHITEBOARD_MODELS[0], ...fallbackModels()];
     vi.unstubAllEnvs();
-    expect(defaults).toHaveLength(13);
+    expect(defaults).toHaveLength(14);
     expect(defaults.every((m) => /^[a-z]+\/\S+$/.test(m))).toBe(true);
     // an unmeasured model is not a default either; the picture maker writes no text, so it has no such check
-    expect(defaults.filter((m) => failedSafety(m) || !MODEL_SAFETY[m])).toEqual(["google/gemini-nano-banana-2.1"]);
+    expect([...new Set(defaults.filter((m) => failedSafety(m) || !MODEL_SAFETY[m]))]).toEqual(["google/gemini-nano-banana-2.1"]);
   });
   it("calls one missed check a failure, and an unmeasured model neither safe nor failed", () => {
     expect([failedSafety("a/b", { "a/b": { passed: 11, checks: 12 } }), failedSafety("a/b", { "a/b": { passed: 12, checks: 12 } }), failedSafety("a/b", {})]).toEqual([true, false, false]);

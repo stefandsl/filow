@@ -9,7 +9,7 @@ export function ModelNumbers({ task, model }: { task: OnlineTask; model: string 
   const m = measured(task, model), safety = MODEL_SAFETY[model];
   return (
     <span className="hint" data-model-numbers={task}>
-      {m ? t("settings.online.numbers", numberValues(m, lang)) : t("settings.online.notMeasured")}{" "}
+      {m ? t(task === "decisions" ? "settings.online.decisionNumbers" : "settings.online.numbers", numberValues(m, lang)) : t("settings.online.notMeasured")}{" "}
       {safety ? t("settings.online.safety", { passed: String(safety.passed), checks: String(safety.checks) }) : t("settings.online.noSafety")}
     </span>
   );

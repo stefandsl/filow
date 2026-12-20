@@ -213,7 +213,7 @@ The React component becomes a thin `useEngine()` hook; all logic now in `Telepro
 
 The classifier receives four lists: OPEN POINTS (decided on), COVERED POINTS (context), UPCOMING POINTS (context), and, when Screen Sense is on, ON SCREEN FACTS (context, see §6.4). It has a confidence rubric (0.70 = started), rules for announcements ("I will talk about X" is not a start), shared-keyword false positives, and multilingual speech.
 
-Cost model, measured with `google/gemini-2.5-flash-lite` (the default then; today's `anthropic/claude-haiku-5.5` costs about the same per call): about 700 input and 60 output tokens per call, 1 to 2 calls per second while speaking, roughly $0.03 to $0.06 per 30-minute talk. Shown live in the footer. A **cost cap** per session (default $1) stops the loop with a visible error. Where the provider does not report `usage.cost`, the cap uses a token-based estimate and the footer says "est.".
+Cost model, measured with `anthropic/claude-haiku-5.5` on 20/12/2026: $0.00016 per call, 1 to 2 calls per second while speaking, so at most $0.29 to $0.58 for 30 minutes of speech without a pause. Shown live in the footer. A **cost cap** per session (default $1) stops the loop with a visible error. Where the provider does not report `usage.cost`, the cap uses a token-based estimate and the footer says "est.".
 
 Model routing (later): the cheap model handles every call; when a point sits at 0.40 to 0.69 for three consecutive calls, that single point is re-asked to a stronger model. Section auto-advance needs its own output field (`upcomingHit: string[]`), because the prompt forbids deciding on upcoming points; it only *suggests* advancing (phone vibrates, Next button highlights). It never advances by itself.
 

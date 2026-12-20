@@ -2,12 +2,13 @@
 // own prompts: the model run of 14/11/2026 (answers, 3D, lessons), the blind drawing run of the same day
 // (lib/buddy/drawModels.ts), and the run of 20/12/2026 (following the talk, safety). Small sets, so the number of test tasks is always shown.
 // Pure: Settings and the tests share it. A model or task that is not here was not measured.
-export type OnlineTask = "answers" | "draw2d" | "draw3d" | "lessons" | "decisions" | "screen" | "scriptText" | "scriptPictures";
+export type OnlineTask = "answers" | "draw2d" | "draw3d" | "illustration" | "lessons" | "decisions" | "screen" | "scriptText" | "scriptPictures";
 
-/** The tasks listed in Settings; the whiteboard shows its numbers in its own chooser. */
+/** The tasks listed in Settings; a whiteboard lesson has its own chooser there, with its numbers. */
 export type ListedTask = Exclude<OnlineTask, "lessons">;
 
-/** good of: answers that could be used; seconds: the middle time of a whole answer; dollars: the mean price of one. */
+/** good of: answers that could be used; seconds: the middle time of a whole answer; dollars: the mean price of one.
+ *  decisions: good of are talk points; seconds and dollars are for one check of the talk, which covers several points. */
 export type Measured = { good: number; of: number; seconds: number; dollars: number };
 
 export const MODEL_NUMBERS: Partial<Record<OnlineTask, Record<string, Measured>>> = {
