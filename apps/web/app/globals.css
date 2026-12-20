@@ -719,3 +719,8 @@ dialog.modal-bg.accessible-dialog:has(> .display-panel-sidebar) { justify-conten
 .paired-device-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 10px; margin-left: auto; }
 .paired-device-actions .btn { white-space: nowrap; }
 .paired-device-ask { display: inline-flex; align-items: center; gap: 6px; font-size: var(--type-sm); cursor: pointer; white-space: nowrap; }
+
+/* Settings: the online model of each task and its measured numbers */
+.online-models { display: grid; gap: 10px; margin: 8px 0 0; }
+.online-models dt { color: var(--muted); font-size: var(--type-sm); }
+.online-models dd { margin: 2px 0 0; overflow-wrap: anywhere; }

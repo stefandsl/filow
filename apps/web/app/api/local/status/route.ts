@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { onlineModels } from "@/lib/onlineModels";
 import os from "node:os";
 import { CLEF_LOCAL_MODEL, OLLAMA_URL } from "@/lib/decide/clef";
 import { LOCAL_MODELS, fits, versionAtLeast } from "@/lib/localModels";
@@ -95,6 +96,7 @@ export async function GET(req: Request) {
     machine: { ramGb, platform: process.platform, arch: process.arch },
     offline: process.env.FILOW_OFFLINE === "1",
     defaultProvider: process.env.DECISION_PROVIDER || "openrouter",
+    onlineModels: onlineModels(),
     openrouterKey: Boolean(process.env.OPENROUTER_API_KEY),
     freellmReady: freellmConfigured(),
     cloudflareKey: Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),

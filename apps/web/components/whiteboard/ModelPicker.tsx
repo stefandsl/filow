@@ -6,6 +6,8 @@ import { useEffect, useId, useState } from "react";
 import { useLang } from "@filow/ui";
 import { WHITEBOARD_MODELS, WHITEBOARD_MODEL_KEY, chosenWhiteboardModel, type WhiteboardModel } from "@/lib/whiteboard/models";
 import { wbText, type WbKey } from "@/lib/whiteboard/text";
+import { ModelNumbers } from "@/components/OnlineModels";
+import { measured } from "@/lib/modelNumbers";
 
 const LABEL: Record<WhiteboardModel, WbKey> = { "anthropic/claude-sonnet-5.5": "model_sonnet", "anthropic/claude-haiku-5.5": "model_haiku", "google/gemini-2.5-flash": "model_flash" };
 
@@ -35,6 +37,7 @@ export function ModelPicker({ value, onChange, className, note }: { value: White
       <select id={id} value={value} onChange={(ev) => onChange(ev.target.value as WhiteboardModel)}>
         {WHITEBOARD_MODELS.map((m) => <option key={m} value={m}>{wbText(lang, LABEL[m])}</option>)}
       </select>
+      {note && measured("lessons", value) && <p><ModelNumbers task="lessons" model={value} /></p>}
       {note && <p className="hint">{wbText(lang, "modelNote")}</p>}
     </div>
   );

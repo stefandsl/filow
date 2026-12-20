@@ -28,6 +28,8 @@ import { SetupPicker } from "./SetupPicker";
 import { AssistantSettings } from "./AssistantSettings";
 import { FreeLlmSettings } from "./FreeLlmSettings";
 import { WhiteboardModelSetting } from "@/components/whiteboard/ModelPicker";
+import { OnlineModels } from "@/components/OnlineModels";
+import type { ListedTask } from "@/lib/modelNumbers";
 import { AboutPrivacyLink } from "@/components/AboutPrivacyLink";
 import { DownloadLabel } from "@/components/DownloadLabel";
 
@@ -37,6 +39,7 @@ type Status = {
   machine: { ramGb: number; platform: string; arch: string };
   offline: boolean;
   defaultProvider: string;
+  onlineModels?: Array<{ task: ListedTask; model: string }>;
   openrouterKey: boolean;
   /** FreeLLMAPI has an address and a key (not whether the router is running) */
   freellmReady?: boolean;
@@ -727,6 +730,7 @@ function SettingsInner({ lang, onLang, theme, onTheme }: { lang: Lang; onLang: (
 
           <FreeLlmSettings onChange={() => void refresh()} />
           <WhiteboardModelSetting />
+          {status.onlineModels && <OnlineModels models={status.onlineModels} />}
 
           <section className="strip">
             <div className="label">Ollama</div>
