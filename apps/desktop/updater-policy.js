@@ -11,6 +11,31 @@ const UPDATER_POLICY = Object.freeze({
 
 const RECHECK_TIMEOUT_MS = 10_000;
 
+const RETRY_DELAYS_MS = [2_000, 5_000];
+/** A silent network takes about 20 s per try: no new try starts after this, so the answer comes within a minute. */
+const RETRY_UNTIL_MS = 30_000;
+
+/** The feed was not reached at all (no route, no answer, VPN, firewall), unlike an answer that is wrong. */
+function isNetworkError(err) {
+  return /net::ERR_(?!CERT_|ABORTED|HTTP|FILE|INVALID|UNKNOWN)[A-Z_]+|\b(ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONN[A-Z]+|ENETUNREACH|EHOSTUNREACH)\b/.test(
+    `${err?.code || ""} ${err?.message || err || ""}`
+  );
+}
+
+/** One short break in the network is not a failed check. `stopped`: Offline mode was switched on meanwhile. */
+async function checkWithRetry(check, { stopped = () => false, now = Date.now } = {}) {
+  const started = now();
+  for (let i = 0; ; i += 1) {
+    try {
+      return await check();
+    } catch (err) {
+      if (i >= RETRY_DELAYS_MS.length || !isNetworkError(err) || stopped() || now() - started > RETRY_UNTIL_MS) throw err;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[i]));
+      if (stopped()) throw err;
+    }
+  }
+}
+
 function configureUpdater(updater) {
   updater.allowDowngrade = UPDATER_POLICY.allowDowngrade;
   updater.autoDownload = UPDATER_POLICY.autoDownload;
@@ -235,6 +260,8 @@ function createUpdaterGuard({
 module.exports = {
   UPDATER_POLICY,
   RECHECK_TIMEOUT_MS,
+  isNetworkError,
+  checkWithRetry,
   configureUpdater,
   extractDownloadedInfo,
   matchesOfferedUpdate,

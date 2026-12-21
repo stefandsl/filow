@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 // Load the candidate's dictionaries when the disposable checkout shares its dependency install.
 import { DICTIONARIES, isLang, langFromLocale, t } from "../../packages/core/src/index";
 // localai.js reads the setup rules and the card detection from vendor/, a build of these two files
@@ -823,6 +823,85 @@ describe("desktop shell texts at run time", () => {
 });
 // I18N-02 for the shell: a dialog never carries a sentence written into the code, because that
 // sentence stays English for an Italian user. Text comes from mt() or the shared dictionary.
+describe("an update check that gets no answer", () => {
+  const timedOut = () => new Error("net::ERR_CONNECTION_TIMED_OUT");
+  const setup = () => {
+    vi.useFakeTimers();
+    const f = fixture({}, { updateFeed: true }), send = vi.fn();
+    const win = { isDestroyed: () => false, webContents: { isDestroyed: () => false, send } };
+    f.api.setLang("it"); f.api.setMainWin(win); f.api.loadUpdater();
+    const states = () => send.mock.calls.filter(c => c[0] === "update:status").map(c => c[1]);
+    // electron-updater tells its listeners of every failed try before it rejects
+    const fail = (make: () => Error) => async () => { f.updaterHandlers["checking-for-update"](undefined as any); const e = make(); f.updaterHandlers.error(e as any); throw e; };
+    return { ...f, win, states, fail };
+  };
+  afterEach(() => { vi.useRealTimers(); });
+  it("tries again by itself, and one short break is not shown", async () => {
+    const f = setup();
+    f.checkForUpdates.mockImplementationOnce(f.fail(timedOut)).mockResolvedValueOnce({ updateInfo: { version: "9.9.9" } });
+    const done = f.api.checkForUpdates({ manual: true });
+    await vi.advanceTimersByTimeAsync(2_000); await done;
+    expect(f.checkForUpdates).toHaveBeenCalledTimes(2);
+    expect(f.states().map(s => s.status)).not.toContain("error");
+    expect(f.showMessageBox).not.toHaveBeenCalled();
+  });
+  it.each([[0, 1], [1, 0]])("then explains it in words and offers the download page (button %i)", async (response, opened) => {
+    const f = setup();
+    f.checkForUpdates.mockImplementation(f.fail(timedOut)); f.showMessageBox.mockResolvedValue({ response });
+    const done = f.api.checkForUpdates({ manual: true });
+    void f.api.checkForUpdates({ manual: true }); // a second press while it tries
+    await vi.advanceTimersByTimeAsync(7_000); await done;
+    expect(f.checkForUpdates).toHaveBeenCalledTimes(3);
+    expect(f.showMessageBox).toHaveBeenCalledOnce();
+    expect(f.showMessageBox).toHaveBeenCalledWith(f.win, expect.objectContaining({
+      message: "Filow non riesce a raggiungere il server degli aggiornamenti.",
+      detail: expect.stringMatching(/GitHub[\s\S]*VPN[\s\S]*net::ERR_CONNECTION_TIMED_OUT$/), buttons: ["Apri la pagina di download", "Chiudi"], cancelId: 1 }));
+    expect(f.states().at(-1)).toMatchObject({ status: "error", network: true });
+    expect(f.openExternal.mock.calls).toEqual(opened ? [["https://github.com/stefandsl/filow-releases/releases/latest"]] : []);
+  });
+  it("starts no new try after half a minute", async () => {
+    const f = setup();
+    f.checkForUpdates.mockImplementation(() => new Promise((_, no) => { setTimeout(() => no(timedOut()), 21_000); }));
+    const done = f.api.checkForUpdates({ manual: true });
+    await vi.advanceTimersByTimeAsync(44_000); await done;
+    expect(f.checkForUpdates).toHaveBeenCalledTimes(2);
+  });
+  it("does not repeat an answer that is wrong", async () => {
+    const f = setup();
+    f.checkForUpdates.mockImplementation(f.fail(() => new Error("Cannot find latest.yml: 404")));
+    await f.api.checkForUpdates({ manual: true });
+    expect(f.checkForUpdates).toHaveBeenCalledOnce();
+    expect(f.showMessageBox).toHaveBeenCalledWith(f.win, expect.objectContaining({ message: "Impossibile controllare gli aggiornamenti." }));
+    expect(f.states().at(-1)).toMatchObject({ status: "error", network: false });
+  });
+  it("stops when Offline mode is switched on between two tries", async () => {
+    const f = setup();
+    f.checkForUpdates.mockImplementation(f.fail(timedOut));
+    const done = f.api.checkForUpdates({ manual: true });
+    await vi.advanceTimersByTimeAsync(500);
+    await f.api.applyOffline(null, true); f.showMessageBox.mockClear();
+    await vi.advanceTimersByTimeAsync(30_000); await done;
+    expect(f.checkForUpdates).toHaveBeenCalledOnce();
+    expect(f.showMessageBox).not.toHaveBeenCalled();
+    expect(f.states().at(-1)).toMatchObject({ status: "none", error: "" });
+  });
+  it("opens no dialog over a talk that started meanwhile", async () => {
+    const f = setup();
+    f.checkForUpdates.mockImplementation(f.fail(timedOut));
+    const done = f.api.checkForUpdates({ manual: true });
+    f.api.setTakeLive(true);
+    await vi.advanceTimersByTimeAsync(7_000); await done;
+    expect(f.showMessageBox).not.toHaveBeenCalled();
+    expect(f.states().at(-1)).toMatchObject({ status: "error" });
+  });
+  it("still reports a download that fails", async () => {
+    const f = setup();
+    f.checkForUpdates.mockImplementation(async () => { f.updaterHandlers["update-available"]({ version: "9.9.9" }); f.updaterHandlers.error(timedOut() as any); return { updateInfo: { version: "9.9.9" } }; });
+    await f.api.checkForUpdates({ manual: true });
+    expect(f.states().at(-1)).toMatchObject({ status: "error", network: true });
+  });
+});
+
 describe("desktop shell dialogs", () => {
   it("answers a manual update check in the user's language", async () => {
     const f = fixture(); f.api.setLang("it");

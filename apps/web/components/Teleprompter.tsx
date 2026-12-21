@@ -839,7 +839,7 @@ function TeleprompterInner({ onLang, theme, onTheme }: { onLang: (l: Lang) => vo
         {update?.status === "checking" && <span className="chip busy">{t("update.checking")}</span>}
         {update?.status === "downloading" && <span className="chip busy"><Icon name="down" /> {t("update.downloading", { version: update.version })}</span>}
         {update?.status === "downloaded" && <span className="chip live" title={t("update.ready", { version: update.version })}><Icon name="up" /> {update.version}</span>}
-        {update?.status === "error" && <span className="chip err" title={update.error}>{t("update.error", { error: update.error.slice(0, 40) })}</span>}
+        {update?.status === "error" && <span className="chip err" title={update.error}>{update.network ? t("update.noAnswer") : t("update.error", { error: update.error.slice(0, 40) })}</span>}
         {publicLink && (
           <button className="chip live" title={t("pair.stopPublic")} onClick={() => desktopBridge()?.setRemoteShare?.(false)}>
             <Icon name="globe" /> {t("pair.publicChip")} <Icon name="close" />

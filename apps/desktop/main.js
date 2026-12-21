@@ -1587,7 +1587,11 @@ function loadUpdater() {
     updater.on("checking-for-update", () => { if (!updaterGuard.isRechecking()) setUpdateState({ status: "checking" }); });
     updater.on("update-available", (info) => { if (!updaterGuard.isRechecking()) setUpdateState({ status: "downloading", version: info.version }); });
     updater.on("update-not-available", () => { if (!updaterGuard.isRechecking()) setUpdateState({ status: "none" }); });
-    updater.on("error", (err) => { if (!updaterGuard.isRechecking()) setUpdateState({ status: "error", error: String((err && err.message) || err).slice(0, 200) }); });
+    updater.on("error", (err) => {
+      if (updaterGuard.isRechecking()) return;
+      if (updateChecking && updateState.status !== "downloading") return; // checkForUpdates tries again, then reports
+      setUpdateState(updateErrorState(err));
+    });
     updater.on("download-progress", () => {}); // electron-updater looks at the cancel token only while someone listens
     updater.on("update-downloaded", (info) => {
       updaterGuard.recordDownloaded(info);
@@ -1640,6 +1644,9 @@ function setUpdateState(next) {
   }
 }
 
+const UPDATE_PAGE = "https://github.com/stefandsl/filow-releases/releases/latest";
+const updateErrorState = (err) => ({ status: "error", error: String((err && err.message) || err).slice(0, 200), network: updaterPolicy.isNetworkError(err) });
+let updateChecking = false;
 let updateDownload = null;
 /** The updater downloads over a connection of its own, which the window's request filter does not hold. */
 function stopUpdateDownload() {
@@ -1660,17 +1667,31 @@ async function checkForUpdates({ manual = false } = {}) {
     return;
   }
   const u = loadUpdater();
-  if (!u) return;
+  if (!u || updateChecking) return;
+  updateChecking = true;
+  // The tries can take most of a minute: a talk that started meanwhile gets no dialog, the page shows the result.
+  const quiet = () => takeLive || slideShow.running || !mainWin || mainWin.isDestroyed();
   try {
-    const r = await u.checkForUpdates();
+    const r = await updaterPolicy.checkWithRetry(() => u.checkForUpdates(), { stopped: () => offline || quitting });
     updateDownload = r?.cancellationToken ?? null;
     r?.downloadPromise?.catch(() => {}); // the updater's own events report a failure
     if (offline) stopUpdateDownload(); // switched on while the feed was asked
-    if (manual && r && r.updateInfo && r.updateInfo.version === app.getVersion()) {
+    if (!quiet() && r && r.updateInfo && r.updateInfo.version === app.getVersion()) {
       dialog.showMessageBox(mainWin, { type: "info", title: "Filow", message: mt("updateNone", { version: app.getVersion() }) });
     }
   } catch (err) {
-    if (manual) dialog.showMessageBox(mainWin, { type: "warning", title: "Filow", message: mt("updateFailed"), detail: String(err.message || err) });
+    if (offline || quitting) return setUpdateState({ status: "none", version: "", error: "" });
+    const failed = updateErrorState(err);
+    setUpdateState(failed);
+    if (quiet()) return;
+    void dialog.showMessageBox(mainWin, {
+      type: "warning", title: "Filow", noLink: true,
+      buttons: [mt("updateOpenPage"), mt("updateClose")], defaultId: 0, cancelId: 1,
+      message: mt(failed.network ? "updateNoAnswer" : "updateFailed"),
+      detail: failed.network ? `${mt("updateNoAnswerDetail")}\n\n${failed.error}` : failed.error,
+    }).then((r) => { if (r?.response === 0) return openExternalSafe(UPDATE_PAGE); }).catch((e) => logLine(`update page: ${e?.message || e}`));
+  } finally {
+    updateChecking = false;
   }
 }
 
