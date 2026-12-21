@@ -873,17 +873,35 @@ describe("an update check that gets no answer", () => {
     await vi.advanceTimersByTimeAsync(10_000); await done;
     expect(at).toEqual([0, 2_000, 7_000]);
   });
-  it("ends a request whose server accepts and then stays silent, but never a running download", async () => {
-    const f = setup(), executor = f.httpExecutor as any;
-    const ask = () => { const r = Object.assign(new EventEmitter(), { abort: vi.fn() }), fail = vi.fn(); executor.addTimeOutHandler(r, fail, 60_000); return { r, fail }; };
-    const silent = ask(), answered = ask(), moved = ask();
-    silent.r.emit("close"); moved.r.emit("redirect"); // Electron sends "close" once the question is out
-    await vi.advanceTimersByTimeAsync(29_000); answered.r.emit("response");
-    expect(silent.fail).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(300_000);
-    expect(silent.fail.mock.calls.map(c => c[0].message)).toEqual(["net::ERR_TIMED_OUT"]); expect(silent.r.abort).toHaveBeenCalledOnce();
-    expect(moved.fail, "the next address has its own limit").not.toHaveBeenCalled();
-    expect(answered.fail).not.toHaveBeenCalled(); expect(answered.r.abort).not.toHaveBeenCalled();
+  describe("a server that goes silent", () => {
+    const ask = () => {
+      const f = setup(), r = Object.assign(new EventEmitter(), { abort: vi.fn(() => r.emit("abort")) }), fail = vi.fn();
+      (f.httpExecutor as any).addTimeOutHandler(r, fail, 60_000);
+      const answer = (read = true) => { const res = new EventEmitter(); if (read) res.on("data", () => {}); r.emit("response", res); return res; };
+      return { r, answer, failed: () => fail.mock.calls.map(c => c[0].message) };
+    };
+    const silent = ["net::ERR_TIMED_OUT"];
+    it.each(["close", "redirect"])("is given up after 30 s, also after %s", async event => {
+      const q = ask(); q.r.emit(event);
+      await vi.advanceTimersByTimeAsync(29_000); expect(q.failed()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(300_000); expect(q.failed()).toEqual(silent); expect(q.r.abort).toHaveBeenCalledOnce();
+    });
+    it("is given up in the middle of its answer, and a long download is not", async () => {
+      const q = ask(), res = q.answer();
+      for (let i = 0; i < 20; i++) { await vi.advanceTimersByTimeAsync(20_000); res.emit("data", "x"); }
+      expect(q.failed()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(30_000); expect(q.failed()).toEqual(silent);
+    });
+    it.each(["end", "error", "aborted"])("is no failure after the answer's %s", async event => {
+      const q = ask(); q.answer().emit(event, new Error("x")); await vi.advanceTimersByTimeAsync(300_000); expect(q.failed()).toEqual([]);
+    });
+    it("leaves an answer alone that nobody reads yet", async () => {
+      const q = ask(), res = q.answer(false); expect(res.listenerCount("data")).toBe(0);
+      await vi.advanceTimersByTimeAsync(300_000); expect(q.failed()).toEqual([]);
+    });
+    it("is no failure after a redirect that aborts and asks anew", async () => {
+      const q = ask(); q.r.emit("redirect"); q.r.abort(); await vi.advanceTimersByTimeAsync(300_000); expect(q.failed()).toEqual([]);
+    });
   });
   it("holds the updater's own requests while Offline mode is on", async () => {
     const f = setup(), asks = f.updaterFilter.mock.calls[0][1], cb = vi.fn();

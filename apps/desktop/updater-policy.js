@@ -14,7 +14,7 @@ const RECHECK_TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [2_000, 5_000];
 /** A silent network takes about 20 s per try: no new try starts after this, so the answer comes in about a minute. */
 const RETRY_UNTIL_MS = 30_000;
-const ANSWER_MS = 30_000;
+const SILENCE_MS = 30_000;
 
 const NETWORK_ERROR = new RegExp(
   "net::ERR_(?:CONNECTION_[A-Z_]+|NAME_NOT_RESOLVED|NAME_RESOLUTION_FAILED|DNS_[A-Z_]+|INTERNET_DISCONNECTED|NETWORK_[A-Z_]+" +
@@ -31,17 +31,32 @@ function networkErrorCode(err) {
 
 /**
  * electron-updater sets its time limit in a "socket" event that Electron's requests do not send, so a server
- * that accepts the connection and then stays silent would leave the check open for good. The limit ends with
- * the first byte of the answer: a long download is not cut.
+ * that accepts the connection and then stays silent would leave the check open for good. The limit counts
+ * silence, not the whole answer: a long download is not cut.
  */
 function limitSilence(executor) {
   executor.addTimeOutHandler = (request, fail) => {
-    const timer = setTimeout(() => {
-      fail(new Error("net::ERR_TIMED_OUT"));
-      request.abort();
-    }, ANSWER_MS);
-    // not "close": Electron sends it as soon as the question is out, before any answer
-    for (const event of ["response", "redirect", "error", "abort"]) request.on(event, () => clearTimeout(timer));
+    let timer = null;
+    const stop = () => clearTimeout(timer);
+    const wait = () => {
+      stop();
+      timer = setTimeout(() => {
+        fail(new Error("net::ERR_TIMED_OUT"));
+        request.abort();
+      }, SILENCE_MS);
+    };
+    wait();
+    // Not "close": Electron sends it as soon as the question is out. Not "redirect": a redirect that is
+    // followed on the same request (parts of a download) still waits for its answer; the others abort.
+    for (const event of ["error", "abort"]) request.on(event, stop);
+    request.on("response", (response) => {
+      stop();
+      // Only next to a reader that is there already: a first "data" listener would start the stream and lose bytes.
+      if (!response.listenerCount("data")) return;
+      wait();
+      response.on("data", wait);
+      for (const event of ["end", "error", "aborted"]) response.on(event, stop);
+    });
   };
 }
 
