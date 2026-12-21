@@ -1556,6 +1556,9 @@ function loadUpdater() {
     updater = updaterPolicy.configureUpdater(mod.autoUpdater);
     updater.allowDowngrade = false;
     updater.logger = null;
+    updaterPolicy.limitSilence(updater.httpExecutor);
+    // The updater asks over a session of its own, which the window's filter (applyOffline) does not hold.
+    updater.netSession.webRequest.onBeforeRequest({ urls: ["*://*/*"] }, (_details, callback) => callback({ cancel: offline }));
     updaterGuard = updaterPolicy.createUpdaterGuard({
       updater,
       app,
@@ -1645,7 +1648,10 @@ function setUpdateState(next) {
 }
 
 const UPDATE_PAGE = "https://github.com/stefandsl/filow-releases/releases/latest";
-const updateErrorState = (err) => ({ status: "error", error: String((err && err.message) || err).slice(0, 200), network: updaterPolicy.isNetworkError(err) });
+function updateErrorState(err) {
+  const code = updaterPolicy.networkErrorCode(err);
+  return { status: "error", error: code || String((err && err.message) || err).slice(0, 200), network: Boolean(code) };
+}
 let updateChecking = false;
 let updateDownload = null;
 /** The updater downloads over a connection of its own, which the window's request filter does not hold. */

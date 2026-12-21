@@ -39,7 +39,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
   let requestFilter!: (details: { url: string }, cb: (r: unknown) => void) => void;
   const outbound = vi.fn<(...args: any[]) => any>(() => { throw new Error("fake network boundary: no bytes sent"); });
   const menu = vi.fn();
-  const quitAndInstall = vi.fn(), updaterLoad = vi.fn(), clearDownloadedCache = vi.fn(async () => {});
+  const quitAndInstall = vi.fn(), updaterLoad = vi.fn(), clearDownloadedCache = vi.fn(async () => {}), httpExecutor = {}, updaterFilter = vi.fn();
   const showItemInFolder = vi.fn();
   const openExternal = vi.fn(async () => {}), checkForUpdates = vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null);
   const registerShortcut = vi.fn(() => true);
@@ -138,14 +138,14 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
        onWelcomeReady, welcomeOfferForStep, chooseWelcomeSetup, setWelcomeWin: win => { welcomeWin = win; }, buildMenu, st, initializeUiPreferences,
        setLocalAiHardware: hw => { localAiHardware = Promise.resolve(hw); } });`, {
     require: (id: string) => {
-      if (id.endsWith("electron-updater.js")) { updaterLoad(); return { autoUpdater: { on(event: string, fn: (info: any) => void) { updaterHandlers[event] = fn; }, checkForUpdates, quitAndInstall, downloadedUpdateHelper: { clear: clearDownloadedCache } } }; }
+      if (id.endsWith("electron-updater.js")) { updaterLoad(); return { autoUpdater: { on(event: string, fn: (info: any) => void) { updaterHandlers[event] = fn; }, checkForUpdates, quitAndInstall, httpExecutor, netSession: { webRequest: { onBeforeRequest: updaterFilter } }, downloadedUpdateHelper: { clear: clearDownloadedCache } } }; }
       if (!(id in modules)) throw new Error(`unexpected dependency: ${id}`);
       return modules[id];
     },
     __dirname: "G:/fake", process: { env, platform, execPath: "D:/private/Filow.exe", arch: "x64", resourcesPath: "G:/fake", versions: {}, on() {}, exit: processExit },
     URL, URLSearchParams, performance, fetch: outbound, AbortSignal, console, setTimeout, clearTimeout, setInterval: () => ({ unref() {} }), clearInterval, AbortController,
   });
-  return { api, env, menu, showItemInFolder, quitAndInstall, updaterLoad, clearDownloadedCache, registerShortcut, outbound, openExternal, checkForUpdates, writeText, showMessageBox, updaterHandlers, notificationShow, writeFileSync, renameSync, appendFileSync, rmSync, fsReads: fsRead,
+  return { api, env, menu, showItemInFolder, quitAndInstall, updaterLoad, clearDownloadedCache, httpExecutor, updaterFilter, registerShortcut, outbound, openExternal, checkForUpdates, writeText, showMessageBox, updaterHandlers, notificationShow, writeFileSync, renameSync, appendFileSync, rmSync, fsReads: fsRead,
     calls, appHandlers, appExit, appQuit, processExit, whenReady, windows, asked, catalog: Object.keys(modules["./localai"].CATALOG),
     ipc: async (channel: string, win: { webContents: unknown }, ...args: unknown[]) => ipcHandlers[channel]({ sender: win.webContents }, ...args),
     ipcHandlers, ipcListeners,
@@ -859,12 +859,44 @@ describe("an update check that gets no answer", () => {
     expect(f.states().at(-1)).toMatchObject({ status: "error", network: true });
     expect(f.openExternal.mock.calls).toEqual(opened ? [["https://github.com/stefandsl/filow-releases/releases/latest"]] : []);
   });
-  it("starts no new try after half a minute", async () => {
-    const f = setup();
-    f.checkForUpdates.mockImplementation(() => new Promise((_, no) => { setTimeout(() => no(timedOut()), 21_000); }));
+  it.each([21_000, 13_500])("starts no new try after half a minute (each fails after %i ms)", async ms => {
+    const f = setup(), t0 = Date.now(), at: number[] = [];
+    f.checkForUpdates.mockImplementation(() => { at.push(Date.now() - t0); return new Promise((_, no) => { setTimeout(() => no(timedOut()), ms); }); });
     const done = f.api.checkForUpdates({ manual: true });
-    await vi.advanceTimersByTimeAsync(44_000); await done;
-    expect(f.checkForUpdates).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(60_000); await done;
+    expect(at).toEqual([0, ms + 2_000]);
+  });
+  it("waits 2 s and then 5 s between the tries", async () => {
+    const f = setup(), t0 = Date.now(), at: number[] = [];
+    f.checkForUpdates.mockImplementation(async () => { at.push(Date.now() - t0); throw timedOut(); });
+    const done = f.api.checkForUpdates({ manual: true });
+    await vi.advanceTimersByTimeAsync(10_000); await done;
+    expect(at).toEqual([0, 2_000, 7_000]);
+  });
+  it("ends a request whose server accepts and then stays silent, but never a running download", async () => {
+    const f = setup(), executor = f.httpExecutor as any;
+    const ask = () => { const r = Object.assign(new EventEmitter(), { abort: vi.fn() }), fail = vi.fn(); executor.addTimeOutHandler(r, fail, 60_000); return { r, fail }; };
+    const silent = ask(), answered = ask(), moved = ask();
+    silent.r.emit("close"); moved.r.emit("redirect"); // Electron sends "close" once the question is out
+    await vi.advanceTimersByTimeAsync(29_000); answered.r.emit("response");
+    expect(silent.fail).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(silent.fail.mock.calls.map(c => c[0].message)).toEqual(["net::ERR_TIMED_OUT"]); expect(silent.r.abort).toHaveBeenCalledOnce();
+    expect(moved.fail, "the next address has its own limit").not.toHaveBeenCalled();
+    expect(answered.fail).not.toHaveBeenCalled(); expect(answered.r.abort).not.toHaveBeenCalled();
+  });
+  it("holds the updater's own requests while Offline mode is on", async () => {
+    const f = setup(), asks = f.updaterFilter.mock.calls[0][1], cb = vi.fn();
+    asks({ url: "https://github.com/x" }, cb); expect(cb).toHaveBeenLastCalledWith({ cancel: false });
+    await f.api.applyOffline(null, true);
+    asks({ url: "https://github.com/x" }, cb); expect(cb).toHaveBeenLastCalledWith({ cancel: true });
+  });
+  it.each([
+    ["net::ERR_INTERNET_DISCONNECTED", "net::ERR_INTERNET_DISCONNECTED"], ["net::ERR_NAME_NOT_RESOLVED", "net::ERR_NAME_NOT_RESOLVED"], ["net::ERR_HTTP2_PING_FAILED", "net::ERR_HTTP2_PING_FAILED"],
+    ["connect ECONNREFUSED 1.2.3.4:443", "ECONNREFUSED"], ["Unable to find latest version on GitHub (https://x): Error: net::ERR_CONNECTION_RESET\n at y", "net::ERR_CONNECTION_RESET"],
+    ["net::ERR_CERT_AUTHORITY_INVALID", ""], ["net::ERR_TOO_MANY_REDIRECTS", ""], ["net::ERR_ABORTED", ""], ["HttpError: 404", ""], ["429, \nXML:\n<p>fixed net::ERR_CONNECTION_TIMED_OUT</p>", ""],
+  ])("reads the network code of %s", (message, code) => {
+    expect(createRequire(import.meta.url)("./updater-policy.js").networkErrorCode(new Error(message))).toBe(code);
   });
   it("does not repeat an answer that is wrong", async () => {
     const f = setup();
