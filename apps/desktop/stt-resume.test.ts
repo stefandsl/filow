@@ -120,7 +120,8 @@ describe("speech model download resumes and verifies", { timeout: 20_000 }, () =
     srv.mode = "drop-first";
     const s = spec();
     const states = await run(ud, s);
-    expect(states.at(-1)?.state).toBe("ready");
+    // the whole last state, so a failure says why (its error), not only "error"
+    expect(states.at(-1)).toMatchObject({ state: "ready" });
     expect(srv.seenRanges.length).toBe(1);
     const resumedAt = Number(/bytes=(\d+)-/.exec(srv.seenRanges[0])?.[1]);
     expect(resumedAt).toBeGreaterThan(0);
