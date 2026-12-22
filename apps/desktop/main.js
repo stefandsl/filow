@@ -1927,6 +1927,8 @@ function startOkFilow() {
     okFilow = require("./okfilow").createOkFilow({
       firstWindowShown: firstWindowShown.promise,
       withoutPresenterOverlay,
+      // The answer's Copy buttons: a plain copy the user asked for (unlike dictation, it may go to clipboard history).
+      copyText: (text) => clipboard.writeText(text),
       appUrl: APP_URL,
       watchLoadFailure,
       getSettings: () => settings,

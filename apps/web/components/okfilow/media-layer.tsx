@@ -63,7 +63,8 @@ function MediaView({ item, t, onClose, onBad, closable = true }: { item: MediaIt
     </div>
     {/* The caption beside the buttons; the source (author, licence) on a row of its own, never broken inside a name. */}
     <figcaption>
-      <span className="okf-media-caption" title={item.caption}>{item.caption}</span>
+      {/* The caption can be words the model chose (the picture's subject): it carries Filow's mark too. */}
+      <span className="okf-media-caption" title={item.caption}>{item.caption && <FilowMark />}<span className="okf-media-caption-text">{item.caption}</span></span>
       {/* parts split at " · " (site, author, licence): a line breaks only between them, never inside a name or a licence */}
       <small className="okf-media-source" title={item.source}>{item.source.split(" · ").map((part, i) => <Fragment key={i}>{i > 0 && " · "}<span>{part}</span></Fragment>)}</small>
       <div className="okf-media-tools">

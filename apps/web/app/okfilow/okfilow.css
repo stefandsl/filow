@@ -90,6 +90,9 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 /* (:root: stronger than the app's own hover rule for buttons, as for the pill's controls) */
 :root .okf-bubble-close:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.5); color: #ffffff; }
 .okf-bubble-close:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+/* Copy: the same round button, just left of Close. */
+.okf-bubble-copy { margin-right: 2px; }
+.okf-bubble-copy svg { stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { .okf-bubble--answer { transition: opacity 0.25s ease; } }
 .okf-wave { display: inline-flex; align-items: center; gap: 3px; height: 24px; flex: none; }
 .okf-wave i { display: block; width: 3px; border-radius: 2px; background: var(--okf-ink); transition: height 0.08s linear; }
@@ -389,7 +392,8 @@ html[data-theme="light"] .okf-media-tile, html[data-theme="light"] .okf-slide { 
    line: a name is never broken across lines, and a source too long for it ends in an ellipsis (the whole
    of it in the tooltip). */
 .okf-media-tile figcaption, .okf-slide figcaption { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 2px; padding: 6px 8px 8px 12px; min-width: 0; }
-.okf-media-caption { grid-column: 1; grid-row: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.okf-media-caption { grid-column: 1; grid-row: 1; min-width: 0; display: flex; align-items: center; gap: 5px; font-weight: 600; }
+.okf-media-caption-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .okf-media-source { grid-column: 1 / -1; grid-row: 2; min-width: 0; font-size: 11.5px; line-height: 1.3; color: var(--okf-card-soft); overflow: hidden; }
 /* Its parts (site, author, licence) wrap only between each other: a name or a licence is never cut or broken. */
 .okf-media-source span { white-space: nowrap; }

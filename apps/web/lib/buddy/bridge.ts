@@ -316,6 +316,8 @@ export type OkFilowBridge = {
   closeBubbleByVoice?(): void;
   detachBubble?(generation: number): void;
   closeBubble?(): void;
+  /** Panel or overlay -> main: put the answer on the clipboard (pages have no clipboard permission). False when refused. Absent in a desktop build older than it. */
+  copyAnswer?(text: string): Promise<boolean>;
   /** Main -> overlays: the bubble goes away now (its time is up, Escape, its close button). */
   onBubbleClose?(fn: (why: string | undefined) => void): Off;
   /** Panel -> main -> overlays: the voice is on this sentence of the text in the bubble (lib/buddy/turn.ts sentenceParts). */

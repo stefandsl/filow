@@ -52,6 +52,7 @@ import { photoOnly } from "@/lib/buddy/photo";
 import { MAX_GALLERY, ownMedia, type MediaItem, type MediaShow } from "@/lib/buddy/media";
 import { lookUpMedia } from "@/lib/buddy/mediaClient";
 import { AnswerControls, KeyChoice, SeeScreenSwitch } from "@/components/okfilow/controls";
+import { CopyAnswer } from "@/components/okfilow/copy-answer";
 import { whiteboardTopic } from "@/lib/whiteboard/client";
 import { lessonText } from "@/lib/whiteboard/water-cycle";
 import { askPlan, askTextQuestion, lastPresenterAnswer, phoneCount, phoneLabel, phoneNoticeFree, phonePrompt, phoneTurns, presenterHistory, panelQuestion, wordsOnly, type AskSource } from "@/lib/buddy/phoneAsk";
@@ -2091,6 +2092,7 @@ export default function OkFilowPanel() {
         <section className="okf-convo">
           {heard && <p className="okf-q">{heard}</p>}
           {answer && <p className="okf-a">{answer}</p>}
+          {answer && mode !== "thinking" && <CopyAnswer text={answer} t={t} className="okf-link" />}
           {stopped && <p className="okf-stopped" data-testid="okf-stopped" role="status">{t("stopped")}</p>}
           {error && <p className="okf-err">{error}{freeDown && <> <a href={FREELLM_DOWNLOAD_URL} target="_blank" rel="noreferrer">{t("freeGet")}</a></>}</p>}
         </section>

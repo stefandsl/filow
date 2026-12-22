@@ -782,3 +782,29 @@ describe("password fields in OK Filow's pictures", () => {
     }
   });
 });
+
+describe("okfilow:copyAnswer: the answer's Copy buttons", () => {
+  it("copies only for Filow's own pages, only real text, and never logs it", async () => {
+    const copied: string[] = [];
+    const own = initialize({ copyText: (t: string) => copied.push(t) });
+    try {
+      const copy = ipcHandle.get("okfilow:copyAnswer")!;
+      const before = lines.length;
+      expect(await copy(own, "Open Settings, then Display.")).toBe(true);
+      expect(copied).toEqual(["Open Settings, then Display."]);
+      // a page that is not Filow's, an empty or huge text, a non-string: refused, nothing copied
+      expect(await copy({ sender: own.sender, senderFrame: { url: "https://example.com/" } }, "x")).toBe(false);
+      expect(await copy(own, "   ")).toBe(false);
+      expect(await copy(own, "a".repeat(20001))).toBe(false);
+      expect(await copy(own, { text: "x" })).toBe(false);
+      expect(copied).toHaveLength(1);
+      expect(lines.slice(before).join("\n")).not.toContain("Open Settings");
+    } finally {
+      initialize();
+    }
+  });
+  it("without a clipboard in the shell, says no", async () => {
+    const own = initialize();
+    expect(await ipcHandle.get("okfilow:copyAnswer")!(own, "text")).toBe(false);
+  });
+});

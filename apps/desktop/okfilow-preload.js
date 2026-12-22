@@ -109,6 +109,7 @@ contextBridge.exposeInMainWorld("okFilow", {
   closeBubbleByVoice: () => ipcRenderer.send("okfilow:bubble:voice"),
   detachBubble: generation => ipcRenderer.send("okfilow:bubble:detach", generation),
   closeBubble: () => ipcRenderer.send("okfilow:bubble:close"),
+  copyAnswer: (text) => ipcRenderer.invoke("okfilow:copyAnswer", String(text ?? "")),
   onBubbleClose: on("okfilow:bubble:close"),
   spoken: (index) => ipcRenderer.send("okfilow:spoken", index),
   onSpoken: on("okfilow:spoken"),

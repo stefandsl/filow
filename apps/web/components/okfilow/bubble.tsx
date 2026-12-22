@@ -9,6 +9,7 @@ import type { OkFilowMode } from "@/lib/buddy/bridge";
 import { sentenceParts } from "@/lib/buddy/turn";
 import type { OkfKey } from "@/lib/buddy/text";
 import { FilowMark } from "./filow-mark";
+import { CopyAnswer } from "./copy-answer";
 
 type T = (k: OkfKey) => string;
 const BARS = [0.55, 0.85, 1, 0.8, 0.5];
@@ -86,6 +87,7 @@ export function AnswerBubble({ mode, text, stopped, shown, level = 0, spoken = -
           {stopped && <span className="okf-bubble-stopped">{t("stopped")}</span>}
         </div>
       )}
+      {bubbleClosable(mode, text, stopped) && <CopyAnswer text={text} t={t} icon className="okf-bubble-close okf-bubble-copy" tabIndex={shown ? 0 : -1} />}
       {bubbleClosable(mode, text, stopped) && (
         <button type="button" className="okf-bubble-close" data-testid="okf-bubble-close" aria-label={t("closeAnswer")} title={`${t("closeAnswer")} (Esc)`} tabIndex={shown ? 0 : -1} onClick={onClose}>
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" /></svg>
