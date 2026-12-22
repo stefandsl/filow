@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { okfText } from "@/lib/buddy/text";
 import { AnswerBubble } from "./bubble";
 import { MarksLayer } from "./marks-layer";
+import { MediaLayer } from "./media-layer";
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
 const read = (rel: string) => fs.readFileSync(path.join(here, rel), "utf8").replace(/\r\n/g, "\n");
@@ -50,14 +51,24 @@ describe("Filow's mark on what the overlay draws", () => {
     expect(bubble("speaking", "", true)).toContain(MARK);
     expect(bubble("listening", "hello")).not.toContain(MARK);
     expect(bubble("thinking", "")).not.toContain(MARK);
+    // words that are still arriving are an answer already: they carry the mark
+    expect(bubble("thinking", "Click")).toContain(MARK);
     const html = bubble("speaking", "Your password expired.");
     expect(html.indexOf(MARK)).toBeLessThan(html.indexOf("Your password expired."));
   });
 
   it("every card starts with a Filow line above its title", () => {
     const cards = read("cards-layer.tsx");
-    const from = cards.indexOf('<span className="okf-card-from"><FilowMark />Filow</span>');
+    const from = cards.indexOf('<span className="okf-card-from" aria-hidden><FilowMark />Filow</span>');
     expect(from).toBeGreaterThan(0);
     expect(from).toBeLessThan(cards.indexOf("{c.title && <strong>"));
+  });
+
+  it("a slide (the model's title and points) starts with the mark before its title", () => {
+    const html = renderToStaticMarkup(
+      <MediaLayer show={{ x: 100, y: 100, gallery: [], slide: { title: "Windows Update", points: ["Restart now"], media: [] } }} avoid={() => []} t={t} />,
+    );
+    expect(html).toContain(MARK);
+    expect(html.indexOf(MARK)).toBeLessThan(html.indexOf("Windows Update"));
   });
 });

@@ -128,7 +128,7 @@ export function CardsLayer({ cards, avoid, move, t }: { cards: OkFilowCard[]; av
             <article key={i} className="okf-card" style={{ "--okf-cd": `${CARD_DELAY_MS + i * CARD_STAGGER_MS}ms`, transformOrigin: origin[s.spot?.side ?? "right"] } as CSSProperties}>
               {s.photos[i] && <img src={s.photos[i]!} alt="" decoding="sync" />}
               <div>
-                <span className="okf-card-from"><FilowMark />Filow</span>
+                <span className="okf-card-from" aria-hidden><FilowMark />Filow</span>
                 {c.title && <strong>{c.title}</strong>}
                 {c.text && <p>{c.text}</p>}
               </div>

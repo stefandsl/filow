@@ -9,6 +9,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { boundsOfRects, galleryMinHeight, galleryMinWidth, galleryRows, MAX_VIDEO_SECONDS, showLayout, TILE, tilesIn, type MediaItem, type MediaShow } from "@/lib/buddy/media";
 import { clampBox, LIMITS, type Box, type MovableKind } from "@/lib/buddy/layout-move";
 import { MoveGrips } from "./move-grips";
+import { FilowMark } from "./filow-mark";
 import type { Rect } from "@/lib/buddy/marks";
 import type { OkfKey } from "@/lib/buddy/text";
 
@@ -165,6 +166,8 @@ function ShownMedia({ show, avoid, t, onPlaced, move }: Props & { show: MediaSho
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           </button>
           {grips("slide", shownSlide && { x: shownSlide.left, y: shownSlide.top, w: shownSlide.right - shownSlide.left, h: shownSlide.bottom - shownSlide.top })}
+          {/* The slide's words are the model's: Filow's mark says where they come from (filow-mark.tsx). */}
+          <span className="okf-card-from" aria-hidden><FilowMark />Filow</span>
           <h2>{slide.title}</h2>
           <ul>{slide.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
           {slideMedia.length > 0 && (
