@@ -67,6 +67,10 @@ describe("Filow's mark on what the overlay draws", () => {
   it("the pointer's label (the model's words) starts with the mark", () => {
     const page = read("../../app/okfilow/overlay/page.tsx");
     expect(page).toContain('<span ref={labelEl} className="okf-label"><FilowMark /><span className="okf-label-text">{label}</span></span>');
+    // the flight docks the label by its width: the mark and gap count, and an empty label is measured as shown
+    expect(page).toContain("Math.min(260, shownLabel.length * 8.5 + 22 + FILOW_MARK_PX + 5)");
+    expect(page).toContain("setLabel(shownLabel);");
+    expect(read("../../app/okfilow/okfilow.css")).toMatch(/\n\.okf-label \{[^}]*gap: 5px;/);
   });
 
   it("a slide (the model's title and points) starts with the mark before its title", () => {

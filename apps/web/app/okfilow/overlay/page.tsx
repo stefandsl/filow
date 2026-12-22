@@ -25,7 +25,7 @@ import { joinNames, localNames, type OutboundSnapshot } from "@/lib/buddy/outbou
 import { okfText, type OkfKey } from "@/lib/buddy/text";
 import { dictationText } from "@/lib/dictation/text";
 import { OutboundIcon } from "../outbound-ui";
-import { FilowMark } from "@/components/okfilow/filow-mark";
+import { FilowMark, FILOW_MARK_PX } from "@/components/okfilow/filow-mark";
 import "../okfilow.css";
 
 const OFFSET = { x: 16, y: 20 };
@@ -264,11 +264,13 @@ export default function OkFilowOverlay() {
       const f = flight.current;
       if (!f && queue.current.length) {
         const spot = queue.current.shift()!;
-        const plan = planFlight(pos.current.x < 0 ? null : pos.current, spot, pointAvoid.current, { width: window.innerWidth, height: window.innerHeight }, Math.min(260, spot.label.length * 8.5 + 22));
+        // The label as shown (an empty one says pointTarget), measured with Filow's mark and its 5 px gap.
+        const shownLabel = spot.label || t("pointTarget");
+        const plan = planFlight(pos.current.x < 0 ? null : pos.current, spot, pointAvoid.current, { width: window.innerWidth, height: window.innerHeight }, Math.min(260, shownLabel.length * 8.5 + 22 + FILOW_MARK_PX + 5));
         if (dot.current) dot.current.style.visibility = "";
         const dur = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : plan.duration;
         flight.current = { plan, to: spot, start: now, dur, holdUntil: now + dur + HOLD_MS, arrived: false };
-        setLabel(spot.label || t("pointTarget"));
+        setLabel(shownLabel);
       }
       const g = flight.current;
       if (targetEl.current) {
