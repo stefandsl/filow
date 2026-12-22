@@ -64,6 +64,11 @@ describe("Filow's mark on what the overlay draws", () => {
     expect(from).toBeLessThan(cards.indexOf("{c.title && <strong>"));
   });
 
+  it("the pointer's label (the model's words) starts with the mark", () => {
+    const page = read("../../app/okfilow/overlay/page.tsx");
+    expect(page).toContain('<span ref={labelEl} className="okf-label"><FilowMark /><span className="okf-label-text">{label}</span></span>');
+  });
+
   it("a slide (the model's title and points) starts with the mark before its title", () => {
     const html = renderToStaticMarkup(
       <MediaLayer show={{ x: 100, y: 100, gallery: [], slide: { title: "Windows Update", points: ["Restart now"], media: [] } }} avoid={() => []} t={t} />,

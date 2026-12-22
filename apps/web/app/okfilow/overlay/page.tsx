@@ -25,6 +25,7 @@ import { joinNames, localNames, type OutboundSnapshot } from "@/lib/buddy/outbou
 import { okfText, type OkfKey } from "@/lib/buddy/text";
 import { dictationText } from "@/lib/dictation/text";
 import { OutboundIcon } from "../outbound-ui";
+import { FilowMark } from "@/components/okfilow/filow-mark";
 import "../okfilow.css";
 
 const OFFSET = { x: 16, y: 20 };
@@ -539,7 +540,7 @@ export default function OkFilowOverlay() {
         {/* A 27 px glyph outlined dark inside a light halo: it reads on white and on black. */}
         <svg className="okf-arrow" viewBox="3 2 23 23" width="36" height="36"><path className="okf-arrow-halo" d={ARROW} /><path d={ARROW} /></svg>
         <i ref={ringEl} className="okf-arrival" />
-        {label && <span ref={labelEl} className="okf-label">{label}</span>}
+        {label && <span ref={labelEl} className="okf-label"><FilowMark /><span className="okf-label-text">{label}</span></span>}
       </div>
     </div>
     {/* The bubble is outside the hidden overlay too: its close button is a real button with a name. */}
