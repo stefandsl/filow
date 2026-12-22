@@ -4,11 +4,13 @@ import { observeBubbleSize } from "./bubble-size";
 import { detachedPosition } from "./motion";
 import fs from "node:fs";
 it("measures initial and streamed sizes and disconnects on unmount", () => {
-  let resize=()=>{}, disconnected=false;
-  class Observer { constructor(fn:()=>void) { resize=fn; } observe() {} disconnect() { disconnected=true; } }
+  let resize=()=>{}, disconnected=false, box:unknown;
+  class Observer { constructor(fn:()=>void) { resize=fn; } observe(_el:unknown, o?:{box?:string}) { box=o?.box; } disconnect() { disconnected=true; } }
   const inner={offsetWidth:150,offsetHeight:25} as HTMLElement, outer={style:{}} as HTMLElement;
   const off=observeBubbleSize(inner,outer,Observer as unknown as typeof ResizeObserver);
   expect(outer.style).toEqual({width:"178px",height:"45px"});
+  // padding alone (the move grip's room) must be seen too
+  expect(box).toBe("border-box");
   Object.assign(inner,{offsetWidth:352,offsetHeight:80}); resize();
   expect(outer.style).toEqual({width:"380px",height:"100px"}); off(); expect(disconnected).toBe(true);
 });

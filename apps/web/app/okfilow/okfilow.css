@@ -209,6 +209,7 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 .okf-mark-label-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .okf-card-from { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; font: 600 11px/14px system-ui, sans-serif; letter-spacing: 0.02em; color: var(--okf-ink); }
 .okf-bubble-mark { align-self: flex-start; margin-top: 3px; color: var(--okf-ink); }
+html[data-theme="light"] .okf-bubble-mark { color: #8a5a00; }
 @keyframes okf-stroke { to { stroke-dashoffset: 0; } }
 @keyframes okf-pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes okf-fade-in { to { opacity: 1; } }

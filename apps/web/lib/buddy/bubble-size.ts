@@ -6,6 +6,8 @@ export function observeBubbleSize(inner: HTMLElement, outer: HTMLElement, Observ
   };
   size();
   const observer = new Observer(size);
-  observer.observe(inner);
+  // The border box: the move grip adds only padding to the content (okfilow.css), which a content-box
+  // observer never reports, so the bubble stayed short and the grip lay over the first line.
+  observer.observe(inner, { box: "border-box" });
   return () => observer.disconnect();
 }
