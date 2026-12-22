@@ -8,16 +8,18 @@ import { useMemo, useRef, type CSSProperties } from "react";
 import type { BuddyMark } from "@/lib/buddy/prompt";
 import { markShape, placeLabels, type LabelSpot, type MarkShape, type Rect } from "@/lib/buddy/marks";
 import { markTiming, PEN_EASE_CSS } from "@/lib/buddy/motion";
+import { FilowMark, FILOW_MARK_PX } from "./filow-mark";
 
 export type DrawnMark = BuddyMark & { done?: boolean; delay?: number };
 /** One answer's marks; `leaving` while they erase. */
 export type MarkSet = { id: number; list: DrawnMark[]; leaving?: boolean; texts?: Rect[] };
 
-/** The label's font, padding and height (the CSS of .okf-mark-label says the same). */
+/** The label's font, padding and height, and the gap after Filow's mark (the CSS of .okf-mark-label says the same). */
 const LABEL_FONT = "600 15px system-ui, sans-serif";
 const LABEL_PAD_X = 11;
 const LABEL_HEIGHT = 30;
 const LABEL_MAX = 260;
+const MARK_GAP = 5;
 
 let ctx: CanvasRenderingContext2D | null = null;
 function labelSize(text: string): { width: number; height: number } {
@@ -27,7 +29,7 @@ function labelSize(text: string): { width: number; height: number } {
     ctx.font = LABEL_FONT;
     w = ctx.measureText(text).width;
   }
-  return { width: Math.min(LABEL_MAX, Math.ceil(w) + LABEL_PAD_X * 2), height: LABEL_HEIGHT };
+  return { width: Math.min(LABEL_MAX, Math.ceil(w) + FILOW_MARK_PX + MARK_GAP + LABEL_PAD_X * 2), height: LABEL_HEIGHT };
 }
 
 type Laid = { shape: MarkShape; spot: LabelSpot | null; delay: number; stroke: number; label: number; head: number };
@@ -84,7 +86,7 @@ export function MarksLayer({ sets, avoid }: { sets: MarkSet[]; avoid: () => Rect
           <div key={g.key} className={cls("okf-mark", g)} style={vars(g)}>
             {!g.m.done && !g.leaving && <i className="okf-pen" style={{ offsetPath: `path("${g.l.shape.d}")` }} />}
             {g.l.spot && (
-              <span className="okf-mark-label" style={{ left: g.l.spot.x, top: g.l.spot.y, maxWidth: LABEL_MAX }}>{g.m.label}</span>
+              <span className="okf-mark-label" style={{ left: g.l.spot.x, top: g.l.spot.y, maxWidth: LABEL_MAX }}><FilowMark /><span className="okf-mark-label-text">{g.m.label}</span></span>
             )}
           </div>
         ))}

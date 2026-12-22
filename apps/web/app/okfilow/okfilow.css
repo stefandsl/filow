@@ -197,10 +197,18 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 }
 .okf-mark-label {
   position: absolute; box-sizing: border-box; height: 30px; padding: 5px 11px; border-radius: 999px;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 600 15px/20px system-ui, sans-serif;
+  display: inline-flex; align-items: center; gap: 5px;
+  overflow: hidden; white-space: nowrap; font: 600 15px/20px system-ui, sans-serif;
   background: var(--okf-ink); color: #08090b; box-shadow: 0 0 0 1px rgba(8, 9, 11, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
   opacity: 0; animation: okf-pop 0.2s ease-out var(--okf-l, 0s) forwards;
 }
+/* Filow's mark starts every drawn label, card and answer: no drawn word passes for a message of Windows or another app. */
+.okf-filow-mark { flex: none; display: block; }
+/* (stronger than .okf-mark path, the pen strokes' rule, which would leave the label's mark empty) */
+.okf-mark .okf-filow-mark path, .okf-filow-mark path { fill: currentColor; stroke: none; }
+.okf-mark-label-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.okf-card-from { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; font: 600 11px/14px system-ui, sans-serif; letter-spacing: 0.02em; color: var(--okf-ink); }
+.okf-bubble-mark { align-self: flex-start; margin-top: 3px; color: var(--okf-ink); }
 @keyframes okf-stroke { to { stroke-dashoffset: 0; } }
 @keyframes okf-pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes okf-fade-in { to { opacity: 1; } }

@@ -13,6 +13,7 @@ import type { Rect } from "@/lib/buddy/marks";
 import { LIMITS } from "@/lib/buddy/layout-move";
 import type { OkfKey } from "@/lib/buddy/text";
 import { MoveGrips } from "./move-grips";
+import { FilowMark } from "./filow-mark";
 import type { MoveProps } from "./media-layer";
 
 type Shown = { id: number; cards: OkFilowCard[]; photos: Array<string | null>; spot: CardSpot | null; autoSpot?: CardSpot; leaders: Array<Leader | null>; leaving?: boolean };
@@ -127,6 +128,7 @@ export function CardsLayer({ cards, avoid, move, t }: { cards: OkFilowCard[]; av
             <article key={i} className="okf-card" style={{ "--okf-cd": `${CARD_DELAY_MS + i * CARD_STAGGER_MS}ms`, transformOrigin: origin[s.spot?.side ?? "right"] } as CSSProperties}>
               {s.photos[i] && <img src={s.photos[i]!} alt="" decoding="sync" />}
               <div>
+                <span className="okf-card-from"><FilowMark />Filow</span>
                 {c.title && <strong>{c.title}</strong>}
                 {c.text && <p>{c.text}</p>}
               </div>

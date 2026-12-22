@@ -8,6 +8,7 @@ import { observeBubbleSize } from "@/lib/buddy/bubble-size";
 import type { OkFilowMode } from "@/lib/buddy/bridge";
 import { sentenceParts } from "@/lib/buddy/turn";
 import type { OkfKey } from "@/lib/buddy/text";
+import { FilowMark } from "./filow-mark";
 
 type T = (k: OkfKey) => string;
 const BARS = [0.55, 0.85, 1, 0.8, 0.5];
@@ -68,6 +69,7 @@ export function AnswerBubble({ mode, text, stopped, shown, level = 0, spoken = -
         <span className="okf-wave" aria-hidden>{BARS.map((b, i) => <i key={i} style={{ height: `${4 + Math.round(level * b * 18)}px` }} />)}</span>
       )}
       {mode === "thinking" && <span className="okf-spin" aria-hidden />}
+      {showContent && answer && <FilowMark className="okf-bubble-mark" />}
       {showContent && (text || stopped) && (
         <div className="okf-bubble-body">
           {/* Every sentence is here, whole: the room scrolls, the text is never cut. (The panel holds the same answer for screen readers.) */}
