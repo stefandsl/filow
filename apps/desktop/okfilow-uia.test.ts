@@ -677,6 +677,8 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       });
       const [hwnd, x, y, w, h] = box;
       const helper = spawn(exe, [], { stdio: ["pipe", "pipe", "ignore"] });
+      // everything the helper printed, both rounds: the value must be in none of it
+      let all = "";
       const said = await new Promise<string[]>((ok) => {
         let text = "";
         const timer = setTimeout(() => { helper.kill(); ok(text.split("\n")); }, 25_000);
@@ -684,11 +686,12 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
         let asked = 0;
         helper.stdout.on("data", (d: Buffer) => {
           text += d;
+          all += d;
           if (text.includes('{"ready":true}') && !asked) { asked = 1; scan(); }
           const answers = text.split("\n").slice(0, -1).filter((l) => l.startsWith('{"passwords"')); // whole lines only
           // A cold UI Automation (a fresh CI runner) can use up the search's 1 s once: that answer is
           // "timeout" and fails closed, as it should. The finding is what is tested here, so ask once more.
-          if (answers.length === 1 && asked === 1 && JSON.parse(answers[0]).passwords.front === "timeout" && /"elements":/.test(text)) { asked = 2; text = ""; scan(); return; }
+          if (answers.length === 1 && asked === 1 && JSON.parse(answers[0]).passwords.front === "timeout" && /"elements":/.test(text)) { asked = 2; text = ""; setTimeout(scan, 1500); return; } // the late search ends first (cs: one searcher at a time)
           if (answers.length && /"elements":/.test(text)) { clearTimeout(timer); helper.stdin.end("quit\n"); helper.on("exit", () => ok(text.split("\n"))); }
         });
       });
@@ -696,7 +699,7 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       // another window on this PC may hold (a blank browser page seen for the first time); this one was searched and is fine
       expect(passwords.front).toBe("ok");
       expect(passwords.rects).toContainEqual([x, y, w, h]);
-      expect(said.join("\n")).not.toContain(SECRET);
+      expect(all).not.toContain(SECRET);
     } finally {
       form.kill();
     }
