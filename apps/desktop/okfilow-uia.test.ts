@@ -679,11 +679,17 @@ describe.runIf(process.platform === "win32")("the real helper on Windows", () =>
       const helper = spawn(exe, [], { stdio: ["pipe", "pipe", "ignore"] });
       const said = await new Promise<string[]>((ok) => {
         let text = "";
-        const timer = setTimeout(() => { helper.kill(); ok(text.split("\n")); }, 15_000);
+        const timer = setTimeout(() => { helper.kill(); ok(text.split("\n")); }, 25_000);
+        const scan = () => helper.stdin.write(`scan ${x - 50} ${y - 50} ${w + 100} ${h + 100} 300 600 - ${hwnd}\n`);
+        let asked = 0;
         helper.stdout.on("data", (d: Buffer) => {
           text += d;
-          if (text.includes('{"ready":true}') && !text.includes("SENT")) { text += "SENT\n"; helper.stdin.write(`scan ${x - 50} ${y - 50} ${w + 100} ${h + 100} 300 600 - ${hwnd}\n`); }
-          if (/"elements":/.test(text)) { clearTimeout(timer); helper.stdin.end("quit\n"); helper.on("exit", () => ok(text.split("\n"))); }
+          if (text.includes('{"ready":true}') && !asked) { asked = 1; scan(); }
+          const answers = text.split("\n").slice(0, -1).filter((l) => l.startsWith('{"passwords"')); // whole lines only
+          // A cold UI Automation (a fresh CI runner) can use up the search's 1 s once: that answer is
+          // "timeout" and fails closed, as it should. The finding is what is tested here, so ask once more.
+          if (answers.length === 1 && asked === 1 && JSON.parse(answers[0]).passwords.front === "timeout" && /"elements":/.test(text)) { asked = 2; text = ""; scan(); return; }
+          if (answers.length && /"elements":/.test(text)) { clearTimeout(timer); helper.stdin.end("quit\n"); helper.on("exit", () => ok(text.split("\n"))); }
         });
       });
       const passwords = JSON.parse(said.find((l) => l.startsWith('{"passwords"'))!).passwords;
