@@ -96,7 +96,7 @@ describe("the bubble's close button", () => {
     for (const lang of LANGS) {
       const html = renderToStaticMarkup(<AnswerBubble mode="idle" text="Done." stopped={false} shown t={okfText(lang)} onClose={noop} />);
       const name = okfText(lang)("closeAnswer");
-      expect(html).toContain(`<button type="button" class="okf-bubble-close" data-testid="okf-bubble-close" aria-label="${name}" title="${name} (Esc)" tabindex="0">`);
+      expect(html).toContain(`<button type="button" class="okf-bubble-btn okf-bubble-close" data-testid="okf-bubble-close" aria-label="${name}" title="${name} (Esc)" tabindex="0">`);
     }
   });
   it("a click asks to close", () => {
@@ -124,8 +124,8 @@ describe("the bubble's close button", () => {
     expect(renderToStaticMarkup(<AnswerBubble mode="listening" text="" stopped={false} shown t={t} onClose={noop} />)).not.toContain("okf-bubble-close");
   });
   it("has a visible focus style, a hover style stronger than the app's own, and is out of the tab order while the bubble is hidden", () => {
-    expect(css).toMatch(/\.okf-bubble-close:focus-visible \{ outline: 2px solid #ffffff; outline-offset: 2px; \}/);
-    expect(css).toMatch(/:root \.okf-bubble-close:hover \{[^}]*background:/);
+    expect(css).toMatch(/\.okf-bubble-btn:focus-visible \{ outline: 2px solid #ffffff; outline-offset: 2px; \}/);
+    expect(css).toMatch(/:root \.okf-bubble-btn:hover \{[^}]*background:/);
     expect(renderToStaticMarkup(<AnswerBubble mode="idle" text="Done." stopped={false} shown={false} t={t} onClose={noop} />)).toContain('tabindex="-1"');
   });
   it("the stopped mark is in the bubble, under the words", () => {

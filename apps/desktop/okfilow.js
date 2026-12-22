@@ -500,8 +500,7 @@ function createOkFilow(deps) {
   /** The answer's Copy buttons (panel and bubble). Pages have no clipboard permission (page-permissions.js), so they ask here. The text is never logged. */
   ipcMain.handle("okfilow:copyAnswer", (e, text) => {
     if (!ourSender(e) || typeof text !== "string" || !text.trim() || text.length > 20000 || !deps.copyText) return false;
-    deps.copyText(text);
-    return true;
+    return deps.copyText(text) === true;
   });
   ipcMain.on("okfilow:bubble:voice", (e) => {
     if (!ourSender(e)) return;

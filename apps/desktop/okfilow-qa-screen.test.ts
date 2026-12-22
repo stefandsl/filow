@@ -786,7 +786,7 @@ describe("password fields in OK Filow's pictures", () => {
 describe("okfilow:copyAnswer: the answer's Copy buttons", () => {
   it("copies only for Filow's own pages, only real text, and never logs it", async () => {
     const copied: string[] = [];
-    const own = initialize({ copyText: (t: string) => copied.push(t) });
+    const own = initialize({ copyText: (t: string) => { copied.push(t); return true; } });
     try {
       const copy = ipcHandle.get("okfilow:copyAnswer")!;
       const before = lines.length;
@@ -803,8 +803,14 @@ describe("okfilow:copyAnswer: the answer's Copy buttons", () => {
       initialize();
     }
   });
-  it("without a clipboard in the shell, says no", async () => {
-    const own = initialize();
+  it("without a clipboard in the shell, or when it wrote nothing (input off), says no", async () => {
+    let own = initialize();
     expect(await ipcHandle.get("okfilow:copyAnswer")!(own, "text")).toBe(false);
+    own = initialize({ copyText: () => false });
+    try {
+      expect(await ipcHandle.get("okfilow:copyAnswer")!(own, "text")).toBe(false);
+    } finally {
+      initialize();
+    }
   });
 });

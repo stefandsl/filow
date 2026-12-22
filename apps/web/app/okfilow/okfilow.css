@@ -81,15 +81,15 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 /* The sentence the voice is on. */
 .okf-text .okf-said { border-radius: 3px; background: color-mix(in srgb, var(--okf-ink) 26%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 /* Close: a small button at the bubble's top right corner, for the mouse (the keyboard has Esc). */
-.okf-bubble-close {
+.okf-bubble-btn {
   flex: none; align-self: flex-start; display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; margin: -1px -5px 0 -2px; padding: 0; border: 1px solid transparent; border-radius: 50%;
   background: rgba(255, 255, 255, 0.1); color: #f4f4f5; cursor: pointer;
 }
-.okf-bubble-close svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.okf-bubble-btn svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 /* (:root: stronger than the app's own hover rule for buttons, as for the pill's controls) */
-:root .okf-bubble-close:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.5); color: #ffffff; }
-.okf-bubble-close:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+:root .okf-bubble-btn:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.5); color: #ffffff; }
+.okf-bubble-btn:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 /* Copy: the same round button, just left of Close. */
 .okf-bubble-copy { margin-right: 2px; }
 .okf-bubble-copy svg { stroke-linejoin: round; }
@@ -575,9 +575,9 @@ html[data-theme="light"] .okf-part-leader circle { fill: #825700; stroke: #fffff
 /* Light theme: the bubble and the pill follow it, like the pictures and the slide beside them (the pill that
    says something is going outside keeps its own amber in both themes). */
 html[data-theme="light"] .okf-bubble { background: rgba(255, 255, 255, 0.97); color: #18191c; border-color: rgba(130, 87, 0, 0.55); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
-html[data-theme="light"] .okf-bubble-close { background: rgba(0, 0, 0, 0.06); color: #18191c; }
-:root[data-theme="light"] .okf-bubble-close:hover { background: rgba(0, 0, 0, 0.12); border-color: rgba(0, 0, 0, 0.45); color: #000000; }
-html[data-theme="light"] .okf-bubble-close:focus-visible { outline-color: #18191c; }
+html[data-theme="light"] .okf-bubble-btn { background: rgba(0, 0, 0, 0.06); color: #18191c; }
+:root[data-theme="light"] .okf-bubble-btn:hover { background: rgba(0, 0, 0, 0.12); border-color: rgba(0, 0, 0, 0.45); color: #000000; }
+html[data-theme="light"] .okf-bubble-btn:focus-visible { outline-color: #18191c; }
 html[data-theme="light"] .okf-bubble-stopped { color: #4a4d55; border-color: rgba(0, 0, 0, 0.3); }
 html[data-theme="light"] .okf-text::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.3); }
 html[data-theme="light"] .okf-text::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.5); }

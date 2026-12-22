@@ -1928,7 +1928,8 @@ function startOkFilow() {
       firstWindowShown: firstWindowShown.promise,
       withoutPresenterOverlay,
       // The answer's Copy buttons: a plain copy the user asked for (unlike dictation, it may go to clipboard history).
-      copyText: (text) => clipboard.writeText(text),
+      // False when input is off (a test instance): clipboardFor then writes nothing, and the button must not say "Copied".
+      copyText: (text) => { clipboard.writeText(text); return !INPUT_OFF; },
       appUrl: APP_URL,
       watchLoadFailure,
       getSettings: () => settings,

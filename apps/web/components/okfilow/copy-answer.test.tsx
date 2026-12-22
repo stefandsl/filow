@@ -95,7 +95,8 @@ describe("the bubble's Copy", () => {
     const m = await mount(<AnswerBubble mode="speaking" text={text} stopped={false} shown t={t} onClose={() => {}} />);
     try {
       const copy = button(m.host)!;
-      expect(copy.className).toContain("okf-bubble-copy");
+      expect(copy.className).toBe("okf-bubble-btn okf-bubble-copy");
+      expect(m.host.querySelectorAll(".okf-bubble-close")).toHaveLength(1);
       expect(copy.nextElementSibling?.getAttribute("data-testid")).toBe("okf-bubble-close");
       await act(async () => { copy.click(); });
       expect(copyAnswer).toHaveBeenCalledWith(text);
@@ -114,7 +115,7 @@ describe("wiring", () => {
     expect(read("../../app/okfilow/panel/page.tsx")).toContain('{answer && mode !== "thinking" && <CopyAnswer text={answer} t={t} className="okf-link" />}');
     const preload = read("../../../desktop/okfilow-preload.js");
     expect(preload).toContain('copyAnswer: (text) => ipcRenderer.invoke("okfilow:copyAnswer", String(text ?? "")),');
-    expect(read("../../../desktop/main.js")).toContain("copyText: (text) => clipboard.writeText(text),");
+    expect(read("../../../desktop/main.js")).toContain("copyText: (text) => { clipboard.writeText(text); return !INPUT_OFF; },");
   });
   it("a picture caption starts with Filow's mark, and the caption text keeps its ellipsis", () => {
     const media = read("./media-layer.tsx");
