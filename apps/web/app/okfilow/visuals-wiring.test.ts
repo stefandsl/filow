@@ -66,6 +66,15 @@ describe("the exit", () => {
   });
 });
 
+describe("the answer bubble", () => {
+  it("is placed by bubbleSpot each frame: a held bubble too keeps off its own pictures (R687)", () => {
+    expect(overlay).toContain("const preferred = bubbleSpot({");
+    expect(overlay).toContain("held: detached, beside,");
+    expect(overlay).toContain("size, view, off, offByPointer: [...off, ...dotBox],");
+    expect(overlay).not.toMatch(/detached \?\? beside/);
+  });
+});
+
 describe("the pointer", () => {
   it("is a bigger outlined glyph with a light halo, its tip on the spot", () => {
     expect(overlay).toContain('viewBox="3 2 23 23" width="36" height="36"');

@@ -91,8 +91,10 @@ describe("bubbleSpot: where the bubble goes each frame", () => {
     expect(at).toEqual({ x: 284, y: 130 });
     expect(bubbleSpot({ placed: null, held: at, beside: null, byPointer: { x: 128, y: 98 }, size, view, off: [tile], offByPointer: [tile] })).toEqual(at);
   });
-  it("a held bubble clear of everything stays exactly where it is (the mouse can reach it)", () => {
+  it("a held bubble clear of everything stays exactly where it is (the mouse can reach it), even beside OK Filow's own pointer", () => {
     expect(bubbleSpot({ placed: null, held: { x: 600, y: 400 }, beside: { x: 284, y: 130 }, byPointer: { x: 0, y: 0 }, size, view, off: [tile], offByPointer: [tile] })).toEqual({ x: 600, y: 400 });
+    const dotAtHeld = { left: 590, top: 390, right: 640, bottom: 440 };
+    expect(bubbleSpot({ placed: null, held: { x: 600, y: 400 }, beside: null, byPointer: { x: 0, y: 0 }, size, view, off: [tile], offByPointer: [tile, dotAtHeld] })).toEqual({ x: 600, y: 400 });
   });
   it("where the user put it wins, even over a picture; else beside the pictures; else by the pointer, clear of them", () => {
     expect(bubbleSpot({ placed: { x: 20, y: 140 }, held: { x: 600, y: 400 }, beside: null, byPointer: { x: 0, y: 0 }, size, view, off: [tile], offByPointer: [tile] })).toEqual({ x: 20, y: 140 });
