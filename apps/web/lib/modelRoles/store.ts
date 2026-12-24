@@ -154,9 +154,27 @@ export function writeRoles(next: RolesFile, file = rolesPath()): RolesFile {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
-  fs.renameSync(tmp, file);
+  renameRetrying(tmp, file);
   cache = null;
   return value;
+}
+
+/**
+ * On Windows an antivirus or the search indexer can hold a file just written for a moment, and the rename
+ * then fails with EPERM, EACCES or EBUSY (graceful-fs retries the same way). Up to about half a second,
+ * then the error goes up and the temporary file is removed.
+ */
+export function renameRetrying(from: string, to: string, tries = 10, waitMs = 50): void {
+  for (let i = 1; ; i++) {
+    try { fs.renameSync(from, to); return; } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (i >= tries || !(code === "EPERM" || code === "EACCES" || code === "EBUSY")) {
+        try { fs.rmSync(from, { force: true }); } catch { /* best effort */ }
+        throw e;
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMs);
+    }
+  }
 }
 
 export const newServerId = () => randomUUID().slice(0, 8);

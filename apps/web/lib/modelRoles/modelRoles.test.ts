@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canSee, unfitFor, type OllamaModelInfo } from "./tasks";
 import { normaliseServerUrl, redactUrl, serverName, serverWarnings, whereIs } from "./servers";
-import { cleanRoles, readRoles, writeRoles, type RolesFile } from "./store";
+import { cleanRoles, readRoles, renameRetrying, writeRoles, type RolesFile } from "./store";
 import { forgetLists, listSource, requestParts, taskTarget } from "./resolve";
 import { pinHelper } from "./helper";
 
@@ -73,6 +73,28 @@ describe("the choices survive a restart", () => {
   afterAll(() => {
     // only the folder this test made
     if (DIR.includes(`model-roles-test-${process.pid}`)) fs.rmSync(DIR, { recursive: true, force: true });
+  });
+  it("a file held for a moment (antivirus, indexer: EPERM) is still saved; a lasting or other error goes up and leaves no temp file", () => {
+    const real = fs.renameSync.bind(fs);
+    const busy = (code: string) => Object.assign(new Error(code), { code });
+    let fails = 2;
+    const spy = vi.spyOn(fs, "renameSync").mockImplementation((a, b) => { if (fails-- > 0) throw busy("EPERM"); real(a, b); });
+    try {
+      const value: RolesFile = { version: 1, servers: [], pins: {} };
+      writeRoles(value, FILE);
+      expect(spy).toHaveBeenCalledTimes(3);
+      expect(JSON.parse(fs.readFileSync(FILE, "utf8"))).toEqual(value);
+      spy.mockImplementation(() => { throw busy("EBUSY"); });
+      spy.mockClear();
+      expect(() => renameRetrying(`${FILE}.x.tmp`, FILE, 3, 1)).toThrow("EBUSY");
+      expect(spy).toHaveBeenCalledTimes(3);
+      fs.writeFileSync(`${FILE}.y.tmp`, "{}");
+      spy.mockImplementation(() => { throw busy("ENOSPC"); });
+      spy.mockClear();
+      expect(() => renameRetrying(`${FILE}.y.tmp`, FILE, 3, 1)).toThrow("ENOSPC");
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(fs.existsSync(`${FILE}.y.tmp`)).toBe(false);
+    } finally { spy.mockRestore(); }
   });
   it("what is written is read back, from the file", async () => {
     const value: RolesFile = { version: 1, servers: [{ id: "rig1", name: "Rig", url: "http://192.168.1.20:11434" }], pins: { translate: { source: "rig1", model: "llama3.1:8b", agreed: true }, tracking: { source: "local", model: "parakeet-v3" } } };
