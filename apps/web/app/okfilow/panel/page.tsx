@@ -2136,7 +2136,8 @@ export default function OkFilowPanel() {
         <input ref={typeBox} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t("typePlaceholder")} aria-label={t("typePlaceholder")} />
         <button type="submit" disabled={!typed.trim() || capturing}>{t("ask")}</button>
       </form>
-      <RecentQuestions questions={recent} disabled={capturing || answering} onAsk={askTyped} t={t} />
+      {/* Off while a lesson draft is open: there the type box edits the draft, and Ask again promises a question. */}
+      <RecentQuestions questions={recent} disabled={capturing || answering || lessonEntry} onAsk={askTyped} t={t} />
       {/* Always here, in everyday words: whether a question takes the screen with it. */}
       {c && (
         <SeeScreenSwitch on={sees} slow={slowToSee(route, localScreen)} leaves={(screenLeaves(true, route) || (route === "local" && Boolean(recipients?.server))) && Boolean(seeWho)} who={seeWho} t={t} keyLabel={keyLabel(c.eyeKey)}

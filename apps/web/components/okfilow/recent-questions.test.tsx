@@ -84,11 +84,13 @@ describe("the panel wiring", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const panel = fs.readFileSync(path.join(here, "../../app/okfilow/panel/page.tsx"), "utf8").replace(/\r\n/g, "\n");
   it("shows the list from the history, asks again the way the type box asks, and updates on every save", () => {
-    expect(panel).toContain("<RecentQuestions questions={recent} disabled={capturing || answering} onAsk={askTyped} t={t} />");
+    expect(panel).toContain("<RecentQuestions questions={recent} disabled={capturing || answering || lessonEntry} onAsk={askTyped} t={t} />");
     expect(panel).toMatch(/onSubmit=\{\(e\) => \{\n\s+e\.preventDefault\(\);\n\s+if \(askTyped\(typed\)\) setTyped\(""\);/);
-    const saves = panel.match(/saveHistory\(/g)?.length ?? 0;
+    const saves = panel.match(/(?<!function )saveHistory\(/g)?.length ?? 0;
     const shown = panel.match(/setRecent\(recentQuestions\(/g)?.length ?? 0;
     expect(saves).toBeGreaterThan(1);
-    expect(shown).toBe(saves); // every save, and the first load, shows the list again
+    expect(shown).toBe(saves + 1); // every save, and the first load, shows the list again
+    expect(panel).toMatch(/history\.current = loadHistory\(\);\n\s+setRecent\(recentQuestions\(history\.current\)\);/);
+    for (const m of panel.matchAll(/(?<!function )saveHistory\(([^)]*)\);/g)) expect(panel.slice(m.index, m.index + 200), m[0]).toMatch(/setRecent\(recentQuestions\(/);
   });
 });

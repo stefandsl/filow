@@ -1,4 +1,4 @@
-﻿import type { BuddyTurn } from "./prompt";
+import type { BuddyTurn } from "./prompt";
 
 /** How many of the presenter's last questions the panel lists. */
 export const RECENT_MAX = 3;
