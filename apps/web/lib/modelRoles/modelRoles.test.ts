@@ -86,7 +86,9 @@ describe("the choices survive a restart", () => {
       expect(JSON.parse(fs.readFileSync(FILE, "utf8"))).toEqual(value);
       spy.mockImplementation(() => { throw busy("EBUSY"); });
       spy.mockClear();
+      fs.writeFileSync(`${FILE}.x.tmp`, "{}");
       expect(() => renameRetrying(`${FILE}.x.tmp`, FILE, 3, 1)).toThrow("EBUSY");
+      expect(fs.existsSync(`${FILE}.x.tmp`)).toBe(false);
       expect(spy).toHaveBeenCalledTimes(3);
       fs.writeFileSync(`${FILE}.y.tmp`, "{}");
       spy.mockImplementation(() => { throw busy("ENOSPC"); });
