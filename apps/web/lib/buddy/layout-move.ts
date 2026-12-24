@@ -111,6 +111,22 @@ const hits = (a: Rect, b: Rect, m: number) => a.left < b.right + m && a.right > 
  * `at` when it is clear of them, else the nearest spot beside one of them (right, left, below, above)
  * that is clear of all of them and on screen. When there is no such spot, `at`.
  */
+/**
+ * Where the answer's bubble goes this frame: where the user put it; else held where it is (the mouse is
+ * reaching for it), moved only off the pictures, slide or 3D model of its own answer (they can arrive in
+ * the same moment as the bubble, before it knows where they are); else beside them; else by the pointer,
+ * clear of them and of OK Filow's own pointer.
+ */
+export function bubbleSpot(o: {
+  placed: { x: number; y: number } | null; held: { x: number; y: number } | null; beside: { x: number; y: number } | null;
+  byPointer: { x: number; y: number }; size: { width: number; height: number }; view: { width: number; height: number };
+  off: Rect[]; offByPointer: Rect[];
+}): { x: number; y: number } {
+  if (o.placed) return o.placed;
+  if (o.held) return bubbleClear(o.held, o.size, o.view, o.off);
+  return o.beside ?? bubbleClear(o.byPointer, o.size, o.view, o.offByPointer);
+}
+
 export function bubbleClear(at: { x: number; y: number }, size: { width: number; height: number }, view: { width: number; height: number }, boxes: Rect[], gap = 12): { x: number; y: number } {
   const rectAt = (p: { x: number; y: number }): Rect => ({ left: p.x, top: p.y, right: p.x + size.width, bottom: p.y + size.height });
   const clear = (p: { x: number; y: number }) => boxes.every((b) => !hits(rectAt(p), b, gap - 1));

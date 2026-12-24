@@ -14,7 +14,7 @@ import { MarksLayer, type MarkSet } from "@/components/okfilow/marks-layer";
 import { CardsLayer } from "@/components/okfilow/cards-layer";
 import { MediaLayer } from "@/components/okfilow/media-layer";
 import { boundsOfRects, cleanShow, TILE, type MediaShow } from "@/lib/buddy/media";
-import { bubbleBeside, bubbleClear, clampBox, LIMITS, readLayout, rememberBox, resetLayout, type Box, type MovableKind } from "@/lib/buddy/layout-move";
+import { bubbleBeside, bubbleSpot, clampBox, LIMITS, readLayout, rememberBox, resetLayout, type Box, type MovableKind } from "@/lib/buddy/layout-move";
 import { MoveGrips } from "@/components/okfilow/move-grips";
 import { inkPillReporter, itemHitRects, watchHitRectChanges } from "@/components/okfilow/hit-rects";
 import { markShape, type Rect } from "@/lib/buddy/marks";
@@ -336,7 +336,11 @@ export default function OkFilowOverlay() {
           // (and never over OK Filow's own pointer by the mouse: the bubble covered it, and its tip showed at the close button)
           const dotBox = c ? [{ left: c.x + OFFSET.x - 4, top: c.y + OFFSET.y - 4, right: c.x + OFFSET.x + 40, bottom: c.y + OFFSET.y + 40 }] : [];
           const beside = item ? bubbleBeside(item, size, view, [...off, ...dotBox], pillRect) : null;
-          const preferred = placed ? { x: placed.x, y: placed.y } : detached ?? beside ?? bubbleClear(bubblePlacement(h.answer && c ? { x: c.x + OFFSET.x, y: c.y + OFFSET.y } : next, size, view, 18, pillRect), size, view, [...off, ...dotBox]);
+          const preferred = bubbleSpot({
+            placed: placed ? { x: placed.x, y: placed.y } : null, held: detached, beside,
+            byPointer: bubblePlacement(h.answer && c ? { x: c.x + OFFSET.x, y: c.y + OFFSET.y } : next, size, view, 18, pillRect),
+            size, view, off, offByPointer: [...off, ...dotBox],
+          });
           const target = g && !g.to.media ? g.plan.targetRect : keptTarget.current;
           const reserved = boundsOfRects([
             ...(target ? [target] : []),

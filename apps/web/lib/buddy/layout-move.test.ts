@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaFor, bubbleBeside, bubbleClear, clampBox, dragBox, EDGE, keyBox, LIMITS, readLayout, rememberBox, resetLayout, resizeBox, type Box } from "./layout-move";
+import { areaFor, bubbleBeside, bubbleClear, bubbleSpot, clampBox, dragBox, EDGE, keyBox, LIMITS, readLayout, rememberBox, resetLayout, resizeBox, type Box } from "./layout-move";
 import { tilesIn } from "./media";
 
 const area = { x: 0, y: 0, width: 1920, height: 1080 };
@@ -76,6 +76,30 @@ describe("the bubble never covers what it belongs to", () => {
     const size = { width: 360, height: 90 };
     const at = bubbleClear({ x: 900, y: 400 }, size, view, [model, tiles]);
     expect(area2(at, size, model) + area2(at, size, tiles)).toBe(0);
+  });
+});
+
+describe("bubbleSpot: where the bubble goes each frame", () => {
+  const view = { width: 1366, height: 768 };
+  const size = { width: 380, height: 131 };
+  // the same-moment case seen on the overlay: the bubble stuck by the mouse at (128, 98), its picture then placed under it
+  const tile = { left: 12, top: 130, right: 272, bottom: 374 };
+  const over = (a: { x: number; y: number }, b: typeof tile) => a.x < b.right && a.x + size.width > b.left && a.y < b.bottom && a.y + size.height > b.top;
+  it("a bubble held by the mouse still moves off its own picture, the nearest way, and then holds there", () => {
+    const at = bubbleSpot({ placed: null, held: { x: 128, y: 98 }, beside: null, byPointer: { x: 128, y: 98 }, size, view, off: [tile], offByPointer: [tile] });
+    expect(over(at, tile)).toBe(false);
+    expect(at).toEqual({ x: 284, y: 130 });
+    expect(bubbleSpot({ placed: null, held: at, beside: null, byPointer: { x: 128, y: 98 }, size, view, off: [tile], offByPointer: [tile] })).toEqual(at);
+  });
+  it("a held bubble clear of everything stays exactly where it is (the mouse can reach it)", () => {
+    expect(bubbleSpot({ placed: null, held: { x: 600, y: 400 }, beside: { x: 284, y: 130 }, byPointer: { x: 0, y: 0 }, size, view, off: [tile], offByPointer: [tile] })).toEqual({ x: 600, y: 400 });
+  });
+  it("where the user put it wins, even over a picture; else beside the pictures; else by the pointer, clear of them", () => {
+    expect(bubbleSpot({ placed: { x: 20, y: 140 }, held: { x: 600, y: 400 }, beside: null, byPointer: { x: 0, y: 0 }, size, view, off: [tile], offByPointer: [tile] })).toEqual({ x: 20, y: 140 });
+    expect(bubbleSpot({ placed: null, held: null, beside: { x: 284, y: 130 }, byPointer: { x: 128, y: 98 }, size, view, off: [tile], offByPointer: [tile] })).toEqual({ x: 284, y: 130 });
+    const dot = { left: 74, top: 74, right: 118, bottom: 118 };
+    const at = bubbleSpot({ placed: null, held: null, beside: null, byPointer: { x: 128, y: 98 }, size, view, off: [tile], offByPointer: [tile, dot] });
+    expect(over(at, tile)).toBe(false);
   });
 });
 
