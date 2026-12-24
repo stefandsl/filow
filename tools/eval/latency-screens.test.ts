@@ -29,7 +29,7 @@ describe.skipIf(!canRender)("the 40 synthetic pointing screens", () => {
     out = fs.mkdtempSync(path.join(parent, "latency-screens-"));
     const electron = createRequire(import.meta.url)("electron") as unknown as string;
     await new Promise<void>((resolve, reject) => {
-      execFile(electron, [path.join(here, "latency-screens.cjs"), out, String(COUNT)], { windowsHide: true, timeout: 150_000, env: { ...process.env, TEMP: out, TMP: out } }, (e, _o, err) => (e ? reject(new Error(`${e.message}\n${err}`)) : resolve()));
+      execFile(electron, [path.join(here, "latency-screens.cjs"), out, String(COUNT)], { windowsHide: true, timeout: 150_000, env: { ...process.env, TEMP: out, TMP: out } }, (e, _o, err) => (e ? reject(new Error(`${e.message}\n(exit ${e.code}, signal ${e.signal}, killed by the time limit: ${e.killed})\n${err}`)) : resolve()));
     });
     for (let n = 1; n <= COUNT; n++) {
       const id = String(n).padStart(3, "0");
