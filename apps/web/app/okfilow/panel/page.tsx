@@ -53,6 +53,8 @@ import { MAX_GALLERY, ownMedia, type MediaItem, type MediaShow } from "@/lib/bud
 import { lookUpMedia } from "@/lib/buddy/mediaClient";
 import { AnswerControls, KeyChoice, SeeScreenSwitch } from "@/components/okfilow/controls";
 import { CopyAnswer } from "@/components/okfilow/copy-answer";
+import { RecentQuestions } from "@/components/okfilow/recent-questions";
+import { recentQuestions } from "@/lib/buddy/recent";
 import { whiteboardTopic } from "@/lib/whiteboard/client";
 import { lessonText } from "@/lib/whiteboard/water-cycle";
 import { askPlan, askTextQuestion, lastPresenterAnswer, phoneCount, phoneLabel, phoneNoticeFree, phonePrompt, phoneTurns, presenterHistory, panelQuestion, wordsOnly, type AskSource } from "@/lib/buddy/phoneAsk";
@@ -99,6 +101,8 @@ export default function OkFilowPanel() {
   const [sttReady, setSttReady] = useState<boolean | null>(null);
 
   const history = useRef<BuddyTurn[]>([]);
+  /** The presenter's last questions, listed with "Ask again" (shown again after every save of the history). */
+  const [recent, setRecent] = useState<string[]>([]);
   const purpose = useRef<Purpose>("talk");
   const handsFree = useRef(false);
   const [handsFreeOn, setHandsFreeOn] = useState(false);
@@ -267,6 +271,7 @@ export default function OkFilowPanel() {
     void b.status().then(setStatus);
     void outRef.current?.recipients();
     history.current = loadHistory();
+    setRecent(recentQuestions(history.current));
     void b.agents.list().then(setJobs).catch(() => {});
     void b.stt.status().then((s) => setSttReady(s.ready)).catch(() => setSttReady(false));
     // What the setup for this computer picked for looking at the screen (the switch shows it until the user chooses).
@@ -589,6 +594,7 @@ export default function OkFilowPanel() {
     if (was && was.history !== history.current) {
       history.current = was.history;
       saveHistory(history.current);
+      setRecent(recentQuestions(history.current));
     }
     return was;
   }, [speaker]);
@@ -1056,6 +1062,7 @@ export default function OkFilowPanel() {
         ? [...history.current.slice(0, -1), { role: "assistant" as const, text: body.trim() }]
         : [...history.current, ...(opts.phone ? phoneTurns(question, opts.phone.device, body.trim()) : [{ role: "user" as const, text: question }, { role: "assistant" as const, text: body.trim() }])].slice(-12);
       saveHistory(history.current);
+      setRecent(recentQuestions(history.current));
       opts.phone?.answered?.(text);
       // Learn after the answer, by the same route, only with the yes for it (memoryYes); never waits on it.
       let learning: Promise<unknown> | undefined;
@@ -1294,6 +1301,7 @@ export default function OkFilowPanel() {
     if (plan.history !== history.current) {
       history.current = plan.history;
       saveHistory(history.current);
+      setRecent(recentQuestions(history.current));
     }
     // A continuation's voice starts at the first sentence the user did not hear whole, not at the top.
     const said = sentenceParts(plan.shown).slice(0, info.heard).join("");
@@ -1950,6 +1958,14 @@ export default function OkFilowPanel() {
     if (last.media) bridge.media?.(last.media);
     if (last.model) bridge.showModel(last.model);
   };
+  /** A typed question (the type box, or "Ask again"): to a lesson's draft while one is open, else asked as typed. False: nothing sent. */
+  const askTyped = (text: string): boolean => {
+    const q = text.trim();
+    if (!q || capturing) return false;
+    if (lessonTurn.current) { void bridge.lessonDraft?.(lessonTurn.current, q); return true; }
+    bridge.hidePanel(); void ask(q, { typed: true });
+    return true;
+  };
   const hotkey = HOTKEY_LABEL[c?.hotkey ?? "ctrl+alt"] ?? c?.hotkey;
   const ds = c?.dictationStatus;
   const dictHint = ds?.enabled && ds.check.ok ? dictT(ds.mode === "toggle" ? "hintToggle" : "hintHold", { keys: ds.chordLabel }) : "";
@@ -2115,16 +2131,12 @@ export default function OkFilowPanel() {
       </div>
       <form className="okf-type" onSubmit={(e) => {
         e.preventDefault();
-        const q = typed.trim();
-        if (q && !capturing) {
-          setTyped("");
-          if (lessonTurn.current) { void bridge.lessonDraft?.(lessonTurn.current, q); return; }
-          bridge.hidePanel(); void ask(q, { typed: true });
-        }
+        if (askTyped(typed)) setTyped("");
       }}>
         <input ref={typeBox} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t("typePlaceholder")} aria-label={t("typePlaceholder")} />
         <button type="submit" disabled={!typed.trim() || capturing}>{t("ask")}</button>
       </form>
+      <RecentQuestions questions={recent} disabled={capturing || answering} onAsk={askTyped} t={t} />
       {/* Always here, in everyday words: whether a question takes the screen with it. */}
       {c && (
         <SeeScreenSwitch on={sees} slow={slowToSee(route, localScreen)} leaves={(screenLeaves(true, route) || (route === "local" && Boolean(recipients?.server))) && Boolean(seeWho)} who={seeWho} t={t} keyLabel={keyLabel(c.eyeKey)}
@@ -2274,7 +2286,7 @@ export default function OkFilowPanel() {
             <button type="button" className="okf-link" disabled={!lastShown.current} onClick={replay}>{t("replay")}</button>
             <button type="button" className="okf-link" onClick={() => void okFilowBridge()?.openAnswers().then((ok) => { if (!ok) setNote(t("answerDirNone")); })}>{t("openAnswers")}</button>
           </div>
-          <button type="button" className="okf-link" onClick={() => { idleRead.current.cancel(); history.current = []; saveHistory([]); turn.current.discard(); setResumable(false); setNote(t("historyCleared")); }}>{t("clearHistory")}</button>
+          <button type="button" className="okf-link" onClick={() => { idleRead.current.cancel(); history.current = []; saveHistory([]); turn.current.discard(); setResumable(false); setRecent(recentQuestions([])); setNote(t("historyCleared")); }}>{t("clearHistory")}</button>
           {askRoute(c) === "cloud" && recipients && <p className="okf-note">{t(sees ? "cloudNote" : "cloudNoteWords").replace("{who}", whoPhrase(recipients.ask, t("outVia"), t("outAnd"), t("outViaPicked")))}</p>}
           {voiceRoute(c) === "cloud" && recipients && <p className="okf-note">{t("voiceNote").replace("{who}", whoPhrase(recipients.voice, t("outVia"), t("outAnd"), t("outViaPicked")))}</p>}
           {c.offline && <p className="okf-note">{t("offlineNote")}</p>}

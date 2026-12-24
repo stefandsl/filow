@@ -47,6 +47,8 @@ export const it: Record<OkfKey, string> = {
   copyAnswer: "Copia la risposta",
   copy: "Copia",
   copied: "Copiata",
+  recentTitle: "Domande recenti",
+  askAgain: "Chiedi di nuovo",
   modelHint: "Trascina per ruotare, scorri per ingrandire, fai clic su una parte per chiedere cos'è",
   modelAsking: "Chiedo di {part}…",
   ollamaStopped: 'Ollama, che su questo PC fa rispondere OK Filow, non è in esecuzione. Se è installato, Filow lo sta avviando adesso: chiedi di nuovo tra un minuto. Altrimenti installalo in Impostazioni > Modelli locali, oppure scegli Cloud in "Risposte da" nel pannello di OK Filow.',

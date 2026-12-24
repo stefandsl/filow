@@ -137,6 +137,14 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 .okf-type input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, rgba(255, 255, 255, 0.14)); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; }
 .okf-type button { padding: 8px 14px; border: 0; border-radius: 10px; background: var(--okf-ink); color: #08090b; font-weight: 700; cursor: pointer; }
 .okf-type button:disabled { opacity: 0.45; cursor: default; }
+/* The presenter's last questions, each with Ask again (recent-questions.tsx). */
+.okf-recent { display: flex; flex-direction: column; gap: 6px; }
+.okf-recent h2 { margin: 0; font-size: 13px; font-weight: 600; opacity: 0.8; }
+.okf-recent ul { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.okf-recent li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; font-size: 13px; }
+.okf-recent-q { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.okf-recent li .okf-link { flex: none; }
+.okf-recent li .okf-link:disabled { opacity: 0.4; cursor: default; }
 /* Opens the whiteboard tutor (docs/whiteboard/SPEC.md). */
 .okf-board-link button { margin-right: 6px; padding: 5px 10px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font-weight: 700; cursor: pointer; }
 .okf-settings { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1)); }
