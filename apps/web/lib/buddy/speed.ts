@@ -22,9 +22,12 @@ const num = (v: unknown): number | null => (typeof v === "number" && Number.isFi
 export function speedRecord(tm: { kind: string; marks: Record<string, number> }, end: string): SpeedRecord | null {
   if (!(ENDS as readonly string[]).includes(end) || !(KINDS as readonly string[]).includes(tm.kind)) return null;
   const m = tm.marks;
-  const start = tm.kind === "voice" ? num(m.release) : num(m.asked);
+  // A spoken question starts at the key's release; hands-free and the wake word have none: the end of
+  // the recording, else the moment the words were heard (then there is no listening stage to show).
+  const start = tm.kind === "voice" ? num(m.release) ?? num(m.sttStop) ?? num(m.heard) : num(m.asked);
   if (start === null) return null;
-  const points: Array<[Stage, number | null]> = [["listen", num(m.heard)], ["look", num(m.captured)], ["think", num(m.firstToken)], ["reply", num(m.voice) ?? num(m.text)]];
+  const heard = num(m.heard);
+  const points: Array<[Stage, number | null]> = [["listen", heard !== null && heard > start ? heard : null], ["look", num(m.captured)], ["think", num(m.firstToken)], ["reply", num(m.voice) ?? num(m.text)]];
   const stages: Partial<Record<Stage, number>> = {};
   let last = start;
   for (const [stage, at] of points) {
@@ -50,6 +53,8 @@ function checked(v: unknown): SpeedRecord | null {
 }
 
 let cache: SpeedRecord[] | null = null;
+/** Answers that began before the last Forget are not kept (a stopped answer is recorded a moment late). */
+let forgotAt = -Infinity;
 const listeners = new Set<() => void>();
 /** The kept answers, newest first; the same array until they change. */
 export function readSpeed(): SpeedRecord[] {
@@ -71,11 +76,13 @@ function keep(next: SpeedRecord[]) {
   try { localStorage.setItem(SPEED_KEY, JSON.stringify(next)); } catch { /* storage off: memory only */ }
   listeners.forEach((fn) => fn());
 }
+/** Keeps one answer, newest first by when it began. */
 export function rememberSpeed(r: SpeedRecord) {
-  keep([r, ...readSpeed()].slice(0, SPEED_MAX));
+  if (r.at <= forgotAt) return;
+  keep([r, ...readSpeed()].sort((a, b) => b.at - a.at).slice(0, SPEED_MAX));
 }
 /** Forgets the kept answers ("Forget this conversation"). `forget` false: only read them again from storage. */
 export function clearSpeed(forget = true) {
-  if (forget) keep([]);
+  if (forget) { forgotAt = Date.now(); keep([]); }
   else { cache = null; listeners.forEach((fn) => fn()); }
 }

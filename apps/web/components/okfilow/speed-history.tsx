@@ -29,7 +29,8 @@ export function SpeedHistory({ records, t, lang }: { records: SpeedRecord[]; t: 
           const end = r.first !== null ? secs(r.first) : t(r.end === "error" ? "speedError" : "speedStopped");
           const label = [clock.format(r.at), t(r.kind === "voice" ? "speedVoice" : "speedTyped"), end, ...parts.map((s) => `${t(STAGE_KEY[s])} ${secs(r.stages[s]!)}`)].join(", ");
           return (
-            <li key={`${r.at}-${r.end}`} className="okf-speed-row" aria-label={label}>
+            <li key={`${r.at}-${r.end}`} className="okf-speed-row">
+              <span className="okf-sr">{label}</span>
               <span className="okf-speed-when" aria-hidden>{clock.format(r.at)}</span>
               <span className="okf-speed-bar" aria-hidden>
                 {parts.map((s) => <span key={s} className="okf-speed-seg" data-stage={s} style={{ width: pct(r.stages[s]!, scale) }} title={`${t(STAGE_KEY[s])} ${secs(r.stages[s]!)}`} />)}

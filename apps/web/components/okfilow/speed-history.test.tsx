@@ -25,6 +25,13 @@ describe("speedRecord: one answer's stages, one after the other", () => {
     expect(r.stages).toEqual({ look: 100, think: 900, reply: 50 });
     expect(r.first).toBe(1050);
   });
+  it("hands-free and the wake word (no key release): from the end of the recording, else from the words heard", () => {
+    const a = speedRecord(tm("voice", { micOpen: 0, sttStop: 1000, heard: 1300, captured: 1500, firstToken: 2500, voice: 2800 }), "done")!;
+    expect(a).toEqual({ at: 1000, kind: "voice", end: "done", stages: { listen: 300, look: 200, think: 1000, reply: 300 }, first: 1800 });
+    const b = speedRecord(tm("voice", { heard: 2000, captured: 2100, firstToken: 2600, voice: 2700 }), "done")!;
+    expect(b.stages).toEqual({ look: 100, think: 500, reply: 100 });
+    expect(b.first).toBe(700);
+  });
   it("a missing mark joins its time to the next stage; a mark out of order is left out", () => {
     expect(speedRecord(tm("typed", { asked: 0, firstToken: 800, voice: 1000 }), "done")!.stages).toEqual({ think: 800, reply: 200 });
     expect(speedRecord(tm("typed", { asked: 1000, captured: 900, firstToken: 1500 }), "done")!.stages).toEqual({ think: 500 });
@@ -40,14 +47,17 @@ describe("speedRecord: one answer's stages, one after the other", () => {
 
 describe("the kept answers: the last few, numbers only, on this PC", () => {
   beforeEach(() => { localStorage.clear(); clearSpeed(); });
-  const rec = (at: number): SpeedRecord => ({ at, kind: "typed", end: "done", stages: { think: 100 }, first: 100 });
+  // after the Forget in beforeEach: records begin later than it
+  const BASE = Date.now() + 60_000;
+  const rec = (at: number): SpeedRecord => ({ at: BASE + at, kind: "typed", end: "done", stages: { think: 100 }, first: 100 });
+  const ats = () => readSpeed().map((r) => r.at - BASE);
   it("newest first, at most SPEED_MAX, saved, and listeners told", () => {
     const told = vi.fn();
     const off = subscribeSpeed(told);
     for (let i = 1; i <= SPEED_MAX + 3; i++) rememberSpeed(rec(i));
     off();
     expect(SPEED_MAX).toBe(10);
-    expect(readSpeed().map((r) => r.at)).toEqual([13, 12, 11, 10, 9, 8, 7, 6, 5, 4]);
+    expect(ats()).toEqual([13, 12, 11, 10, 9, 8, 7, 6, 5, 4]);
     expect(told).toHaveBeenCalledTimes(SPEED_MAX + 3);
     expect(JSON.parse(localStorage.getItem(SPEED_KEY)!)).toHaveLength(SPEED_MAX);
     expect(readSpeed()).toBe(readSpeed()); // the same list until it changes (useSyncExternalStore)
@@ -63,8 +73,18 @@ describe("the kept answers: the last few, numbers only, on this PC", () => {
     clearSpeed(false);
     expect(readSpeed()).toEqual([]);
   });
+  it("kept newest first by when each began, even when an older one ends later; none from before a Forget", () => {
+    rememberSpeed(rec(50));
+    rememberSpeed(rec(40)); // a stopped answer, recorded a moment late
+    expect(ats()).toEqual([50, 40]);
+    clearSpeed();
+    rememberSpeed({ ...rec(0), at: Date.now() - 1000 }); // began before the Forget
+    expect(readSpeed()).toEqual([]);
+    rememberSpeed(rec(1));
+    expect(readSpeed()).toHaveLength(1);
+  });
   it("sendTimings keeps the answer once, when it ends", () => {
-    const t = tm("typed", { asked: 0, captured: 10, firstToken: 50, text: 60 });
+    const t = tm("typed", { asked: Date.now() + 5000, captured: Date.now() + 5010, firstToken: Date.now() + 5050, text: Date.now() + 5060 });
     sendTimings(t, "done", null);
     sendTimings(t, "stopped", null);
     expect(readSpeed()).toHaveLength(1);
@@ -103,7 +123,7 @@ describe("SpeedHistory: a bar per answer, a colour per stage", () => {
     expect(Array.from(pieces, (p) => p.style.width)).toEqual(["17.391%", "13.043%", "52.174%", "17.391%"]);
     expect(rows[0].querySelector(".okf-speed-time")!.textContent).toBe("2.3 s");
     expect(rows[1].querySelector(".okf-speed-time")!.textContent).toBe(t("speedStopped"));
-    expect(rows[0].getAttribute("aria-label")).toContain(`${t("speedThink")} 1.2 s`);
+    expect(rows[0].querySelector(".okf-sr")!.textContent).toContain(`${t("speedThink")} 1.2 s`);
     expect(pieces[2].getAttribute("title")).toBe(`${t("speedThink")} 1.2 s`);
   });
   it("has its words in every language", () => {
