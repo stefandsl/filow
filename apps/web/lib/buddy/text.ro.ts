@@ -268,6 +268,7 @@ export const ro: Record<OkfKey, string> = {
   liteHint: "Acest PC este modest, așa că aici răspunsurile sunt lente sau citesc doar textul pe care îl selectezi. Pentru răspunsuri fără un PC puternic, alege FreeLLMAPI (gratuit, prin propriul tău router) sau Cloud (OpenRouter, cu plată) la „Răspunsuri de la”. Ambele trimit întrebarea ta și o captură de ecran în afara acestui PC, și numai după ce spui da.",
   stop: "Oprește",
   stopHint: "Oprește răspunsul (Esc)",
+  elapsed: "Timp de la întrebare",
   stopped: "Oprit",
   seeScreen: "Uită-te la ecranul meu",
   seeOn: "OK Filow îți vede ecranul și îți poate arăta unde sunt lucrurile.",

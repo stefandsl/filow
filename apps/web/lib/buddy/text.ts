@@ -278,6 +278,7 @@ const en = {
   // Stop the answer (the button on the panel and next to the pointer, Escape, the talk keys)
   stop: "Stop",
   stopHint: "Stop the answer (Esc)",
+  elapsed: "Time since the question",
   stopped: "Stopped",
   // "Look at my screen": the one switch for whether a question takes the screen with it (lib/buddy/sees.ts)
   seeScreen: "Look at my screen",

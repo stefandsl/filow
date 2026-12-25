@@ -6,6 +6,7 @@
 // panel owns the state.
 import { OutboundIcon } from "@/app/okfilow/outbound-ui";
 import { keyLabel as shownKey, withKey, type PillView } from "@/lib/buddy/pill";
+import type { ReactNode } from "react";
 import type { OkfKey } from "@/lib/buddy/text";
 
 type T = (k: OkfKey) => string;
@@ -70,11 +71,13 @@ export function PauseButton({ state, t, keyLabel, onPause, onResume }: { state: 
  * The controls of an answer, the same on the pill and on the panel's row: Pause or Resume, then
  * Stop while the answer is in progress. `view` says which (lib/buddy/pill.ts pillView).
  */
-export function AnswerControls({ view, t, pauseKey, onAction, pill = false }: { view: Pick<PillView, "first" | "stop">; t: T; pauseKey: string; onAction: (action: "pause" | "resume" | "stop") => void; pill?: boolean }) {
+/** `timer`: shown right before Stop, only while Stop shows (the panel's elapsed time). */
+export function AnswerControls({ view, t, pauseKey, onAction, pill = false, timer }: { view: Pick<PillView, "first" | "stop">; t: T; pauseKey: string; onAction: (action: "pause" | "resume" | "stop") => void; pill?: boolean; timer?: ReactNode }) {
   if (!view.first && !view.stop) return null;
   return (
     <span className={"okf-ctls" + (pill ? " okf-ctls--pill" : "")} data-testid="okf-ctls">
       {view.first && <PauseButton state={view.first} t={t} keyLabel={pauseKey} onPause={() => onAction("pause")} onResume={() => onAction("resume")} />}
+      {view.stop && timer}
       <StopButton active={view.stop} t={t} onStop={() => onAction("stop")} pill={pill} />
     </span>
   );

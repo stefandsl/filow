@@ -53,6 +53,7 @@ import { MAX_GALLERY, ownMedia, type MediaItem, type MediaShow } from "@/lib/bud
 import { lookUpMedia } from "@/lib/buddy/mediaClient";
 import { AnswerControls, KeyChoice, SeeScreenSwitch } from "@/components/okfilow/controls";
 import { CopyAnswer } from "@/components/okfilow/copy-answer";
+import { ElapsedTime } from "@/components/okfilow/elapsed-time";
 import { RecentQuestions } from "@/components/okfilow/recent-questions";
 import { recentQuestions } from "@/lib/buddy/recent";
 import { whiteboardTopic } from "@/lib/whiteboard/client";
@@ -2049,7 +2050,7 @@ export default function OkFilowPanel() {
           <OutboundPill snap={outSnap} t={t} />
         </p>
         {/* Pause or Resume, and Stop: only while there is an answer or action to act on; the row keeps its height, so nothing moves. */}
-        <AnswerControls view={{ first: mode === "acting" ? null : answering ? (paused ? "resume" : "pause") : resumable ? "resume" : null, stop: answering || mode === "acting" }} t={t} pauseKey={keyLabel(c?.pauseKey)} onAction={(action) => {
+        <AnswerControls view={{ first: mode === "acting" ? null : answering ? (paused ? "resume" : "pause") : resumable ? "resume" : null, stop: answering || mode === "acting" }} t={t} pauseKey={keyLabel(c?.pauseKey)} timer={<ElapsedTime paused={answering && paused} t={t} />} onAction={(action) => {
           if (action !== "stop") return control(action);
           if (mode === "acting" || cuState.active) { void bridge.computerUse?.stop("panel"); return; }
           // The button goes away once pressed: the keyboard goes to the question box, not nowhere.

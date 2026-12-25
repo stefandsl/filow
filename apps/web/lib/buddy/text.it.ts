@@ -268,6 +268,7 @@ export const it: Record<OkfKey, string> = {
   whiteboardHint: "Spiega un concetto difficile passo dopo passo, disegnando. Anche a voce: \"lavagna: la fotosintesi\".",
   stop: "Ferma",
   stopHint: "Ferma la risposta (Esc)",
+  elapsed: "Tempo dalla domanda",
   stopped: "Interrotta",
   seeScreen: "Guarda il mio schermo",
   seeOn: "OK Filow vede il tuo schermo e può indicarti le cose.",

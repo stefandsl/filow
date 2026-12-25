@@ -268,6 +268,7 @@ export const ja: Record<OkfKey, string> = {
   liteHint: "このPCは性能が控えめなため、ここでの回答は遅いか、選択したテキストだけを読みます。高性能なPCなしで回答を得るには、「回答の提供元」でFreeLLMAPI（無料・自分のルーター経由）またはクラウド（OpenRouter・有料）を選んでください。どちらも質問とスクリーンショットをこのPCの外へ送りますが、送るのはあなたが同意した後だけです。",
   stop: "停止",
   stopHint: "回答を停止 (Esc)",
+  elapsed: "質問からの経過時間",
   stopped: "停止しました",
   seeScreen: "画面を見てもらう",
   seeOn: "OK Filowが画面を見て、場所を指し示せます。",
