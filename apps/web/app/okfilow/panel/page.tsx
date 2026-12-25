@@ -158,6 +158,8 @@ export default function OkFilowPanel() {
   modeRef.current = mode;
   // Pause and Resume (docs/okfilow/PILL.md): the answer in progress is paused; a stopped one can be carried on.
   const [paused, setPaused] = useState(false);
+  /** Goes up with every question: the timer beside Stop starts again at 0:00 even when Stop never went away. */
+  const [answerNo, setAnswerNo] = useState(0);
   const pausedRef = useRef(false);
   const [resumable, setResumable] = useState(false);
   /** Goes up when an answer taught OK Filow something ("Remember things about me"): the list is read again. */
@@ -694,6 +696,7 @@ export default function OkFilowPanel() {
     resumeInfo.current = null;
     answerCtx.current = null;
     setStopped(false);
+    setAnswerNo((n) => n + 1);
     // "agent, ..." goes to a background job instead of the screen helper.
     // A new question drops any notice still waiting for the previous one: nothing of it may go out.
     out.dismissAll();
@@ -2050,7 +2053,7 @@ export default function OkFilowPanel() {
           <OutboundPill snap={outSnap} t={t} />
         </p>
         {/* Pause or Resume, and Stop: only while there is an answer or action to act on; the row keeps its height, so nothing moves. */}
-        <AnswerControls view={{ first: mode === "acting" ? null : answering ? (paused ? "resume" : "pause") : resumable ? "resume" : null, stop: answering || mode === "acting" }} t={t} pauseKey={keyLabel(c?.pauseKey)} timer={<ElapsedTime paused={answering && paused} t={t} />} onAction={(action) => {
+        <AnswerControls view={{ first: mode === "acting" ? null : answering ? (paused ? "resume" : "pause") : resumable ? "resume" : null, stop: answering || mode === "acting" }} t={t} pauseKey={keyLabel(c?.pauseKey)} timer={<ElapsedTime key={`${answerNo}${mode === "acting" ? "-acting" : ""}`} paused={answering && paused} t={t} />} onAction={(action) => {
           if (action !== "stop") return control(action);
           if (mode === "acting" || cuState.active) { void bridge.computerUse?.stop("panel"); return; }
           // The button goes away once pressed: the keyboard goes to the question box, not nowhere.

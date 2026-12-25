@@ -89,6 +89,17 @@ describe("ElapsedTime beside Stop", () => {
     act(() => root!.render(view(true)));
     expect(host!.querySelector(".okf-elapsed")!.textContent).toBe("0:00");
   });
+  it("a new key (the next question, or an action) starts at 0:00 though Stop stays", () => {
+    const view = (key: string) => <AnswerControls view={{ first: null, stop: true }} t={t} pauseKey="Ctrl" onAction={() => {}} timer={<ElapsedTime key={key} paused={false} t={t} />} />;
+    mount(view("1"));
+    tick(9000);
+    expect(host!.querySelector(".okf-elapsed")!.textContent).toBe("0:09");
+    act(() => root!.render(view("2")));
+    expect(host!.querySelector(".okf-elapsed")!.textContent).toBe("0:00");
+    tick(2000);
+    act(() => root!.render(view("2-acting")));
+    expect(host!.querySelector(".okf-elapsed")!.textContent).toBe("0:00");
+  });
   it("has its words in every language", () => {
     for (const l of ["en", "it", "ro", "ru", "ja"] as const) expect(okfText(l)("elapsed"), l).not.toBe("elapsed");
   });
@@ -98,6 +109,8 @@ describe("the panel wiring", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const panel = fs.readFileSync(path.join(here, "../../app/okfilow/panel/page.tsx"), "utf8").replace(/\r\n/g, "\n");
   it("the panel's controls carry the timer, paused with the answer", () => {
-    expect(panel).toContain("timer={<ElapsedTime paused={answering && paused} t={t} />}");
+    expect(panel).toContain("timer={<ElapsedTime key={`${answerNo}${mode === \"acting\" ? \"-acting\" : \"\"}`} paused={answering && paused} t={t} />}");
+    // every question counts again, even one asked while the last answer still runs (Stop never goes away)
+    expect(panel).toMatch(/const ask = useCallback\([\s\S]*?setStopped\(false\);\n\s+setAnswerNo\(\(n\) => n \+ 1\);/);
   });
 });

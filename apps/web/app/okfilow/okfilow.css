@@ -522,7 +522,7 @@ html[data-theme="light"] .okf-slide h2 { color: #18191c; }
 /* Pause, Resume and the eye as buttons: the shape of Stop, on the panel's row and on the pill (docs/okfilow/PILL.md). */
 .okf-ctls { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 /* How long the answer has run, right before Stop: digits that do not jiggle (elapsed-time.tsx). */
-.okf-elapsed { font-variant-numeric: tabular-nums; font-size: 13px; opacity: 0.72; min-width: 4ch; text-align: right; }
+.okf-elapsed { font-variant-numeric: tabular-nums; font-size: 13px; opacity: 0.72; min-width: 5ch; text-align: right; }
 .okf-ctl {
   flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px;
   border: 1px solid color-mix(in srgb, var(--text) 28%, transparent); border-radius: 9px;
