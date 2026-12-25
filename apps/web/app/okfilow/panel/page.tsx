@@ -5,7 +5,7 @@ import { panelInkStatus, panelMarkWindow } from "./ink";
 import { centeredRms, createMicMeter } from "../../../../../packages/core/src/mic-meter";
 // OK Filow panel: settings + the "brain" (hold-to-talk -> speech-to-text on this PC ->
 // screenshots -> /api/buddy/ask streamed -> voice + pointing). Lives in a hidden desktop window.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLang } from "@filow/ui";
 import { createPanelWarmup, idleForWarmup, warmQuestionVoice } from "@/lib/buddy/panel-warmup";
 import { createWakeCapture } from "@/lib/buddy/wake";
@@ -55,6 +55,8 @@ import { AnswerControls, KeyChoice, SeeScreenSwitch } from "@/components/okfilow
 import { CopyAnswer } from "@/components/okfilow/copy-answer";
 import { ElapsedTime } from "@/components/okfilow/elapsed-time";
 import { RecentQuestions } from "@/components/okfilow/recent-questions";
+import { SpeedHistory } from "@/components/okfilow/speed-history";
+import { clearSpeed, noSpeed, readSpeed, subscribeSpeed } from "@/lib/buddy/speed";
 import { recentQuestions } from "@/lib/buddy/recent";
 import { whiteboardTopic } from "@/lib/whiteboard/client";
 import { lessonText } from "@/lib/whiteboard/water-cycle";
@@ -104,6 +106,8 @@ export default function OkFilowPanel() {
   const history = useRef<BuddyTurn[]>([]);
   /** The presenter's last questions, listed with "Ask again" (shown again after every save of the history). */
   const [recent, setRecent] = useState<string[]>([]);
+  /** The last answers' speed, stage by stage (numbers only), for the bars under the recent questions. */
+  const speed = useSyncExternalStore(subscribeSpeed, readSpeed, noSpeed);
   const purpose = useRef<Purpose>("talk");
   const handsFree = useRef(false);
   const [handsFreeOn, setHandsFreeOn] = useState(false);
@@ -2142,6 +2146,7 @@ export default function OkFilowPanel() {
       </form>
       {/* Off while a lesson draft is open: there the type box edits the draft, and Ask again promises a question. */}
       <RecentQuestions questions={recent} disabled={capturing || answering || lessonEntry} onAsk={askTyped} t={t} />
+      <SpeedHistory records={speed} t={t} lang={lang} />
       {/* Always here, in everyday words: whether a question takes the screen with it. */}
       {c && (
         <SeeScreenSwitch on={sees} slow={slowToSee(route, localScreen)} leaves={(screenLeaves(true, route) || (route === "local" && Boolean(recipients?.server))) && Boolean(seeWho)} who={seeWho} t={t} keyLabel={keyLabel(c.eyeKey)}
@@ -2291,7 +2296,7 @@ export default function OkFilowPanel() {
             <button type="button" className="okf-link" disabled={!lastShown.current} onClick={replay}>{t("replay")}</button>
             <button type="button" className="okf-link" onClick={() => void okFilowBridge()?.openAnswers().then((ok) => { if (!ok) setNote(t("answerDirNone")); })}>{t("openAnswers")}</button>
           </div>
-          <button type="button" className="okf-link" onClick={() => { idleRead.current.cancel(); history.current = []; saveHistory([]); turn.current.discard(); setResumable(false); setRecent(recentQuestions([])); setNote(t("historyCleared")); }}>{t("clearHistory")}</button>
+          <button type="button" className="okf-link" onClick={() => { idleRead.current.cancel(); history.current = []; saveHistory([]); turn.current.discard(); setResumable(false); setRecent(recentQuestions([])); clearSpeed(); setNote(t("historyCleared")); }}>{t("clearHistory")}</button>
           {askRoute(c) === "cloud" && recipients && <p className="okf-note">{t(sees ? "cloudNote" : "cloudNoteWords").replace("{who}", whoPhrase(recipients.ask, t("outVia"), t("outAnd"), t("outViaPicked")))}</p>}
           {voiceRoute(c) === "cloud" && recipients && <p className="okf-note">{t("voiceNote").replace("{who}", whoPhrase(recipients.voice, t("outVia"), t("outAnd"), t("outViaPicked")))}</p>}
           {c.offline && <p className="okf-note">{t("offlineNote")}</p>}

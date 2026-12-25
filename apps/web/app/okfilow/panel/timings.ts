@@ -1,4 +1,5 @@
 import { okFilowBridge, type FirstPieceTiming } from "@/lib/buddy/bridge";
+import { rememberSpeed, speedRecord } from "@/lib/buddy/speed";
 
 /**
  * The speed baseline's marks of one answer (docs/perf/LATENCY-2026-11.md): wall times (Date.now(), ms)
@@ -12,7 +13,7 @@ export const perfSignal = (name: "okfMicOpenAt" | "okfRun" | "okfFetchAt" | "okf
   if (value === undefined) delete document.documentElement.dataset[name];
   else document.documentElement.dataset[name] = String(value);
 };
-/** Hands the marks to the shell, once per answer (the first end wins). */
+/** Hands the marks to the shell, once per answer (the first end wins), and keeps the answer's speed for the panel's bars. */
 export function sendTimings(tm: AnswerTiming | null, end: string, bridge = okFilowBridge()) {
   if (!tm || tm.ended) return;
   tm.ended = end;
@@ -20,6 +21,8 @@ export function sendTimings(tm: AnswerTiming | null, end: string, bridge = okFil
     ...(tm.marks.voice === undefined && { voiceSkip: tm.voiceSkip ?? (tm.marks.sentence === undefined ? "noSentence" : "noStart") }),
   });
   perfSignal("okfEnd", end);
+  const speed = speedRecord(tm, end);
+  if (speed) rememberSpeed(speed);
 }
 /** The first time of a mark wins; nothing is marked once the answer has ended. */
 export function markTime(tm: AnswerTiming | null, name: string, at = Date.now()) {

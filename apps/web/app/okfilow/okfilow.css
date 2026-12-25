@@ -145,6 +145,25 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 .okf-recent-q { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .okf-recent li .okf-link { flex: none; }
 .okf-recent li .okf-link:disabled { opacity: 0.4; cursor: default; }
+/* The last answers' speed: one bar each, a colour per stage, one scale for all (speed-history.tsx). */
+.okf-speed { font-size: 13px; }
+.okf-speed summary { cursor: pointer; font-weight: 600; opacity: 0.8; }
+.okf-speed .okf-hint { margin: 6px 0; }
+.okf-speed ul { margin: 0; padding: 0; list-style: none; }
+.okf-speed-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px !important; font-size: 12px; opacity: 0.85; }
+.okf-speed-legend li { display: inline-flex; align-items: center; gap: 5px; }
+.okf-speed-legend li::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--okf-stage); }
+.okf-speed-list { display: flex; flex-direction: column; gap: 6px; }
+.okf-speed-row { display: grid; grid-template-columns: auto 1fr 7ch; align-items: center; gap: 8px; }
+.okf-speed-when { font-variant-numeric: tabular-nums; opacity: 0.65; font-size: 12px; }
+.okf-speed-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text, #fff) 10%, transparent); }
+.okf-speed-seg { height: 100%; background: var(--okf-stage); min-width: 2px; }
+.okf-speed-seg + .okf-speed-seg { box-shadow: -1px 0 0 color-mix(in srgb, var(--panel, #111) 70%, transparent); }
+.okf-speed-time { font-variant-numeric: tabular-nums; text-align: right; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.okf-speed [data-stage="listen"] { --okf-stage: #5b9bff; }
+.okf-speed [data-stage="look"] { --okf-stage: #a274ff; }
+.okf-speed [data-stage="think"] { --okf-stage: var(--okf-ink, #ffb600); }
+.okf-speed [data-stage="reply"] { --okf-stage: #2fc27a; }
 /* Opens the whiteboard tutor (docs/whiteboard/SPEC.md). */
 .okf-board-link button { margin-right: 6px; padding: 5px 10px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font-weight: 700; cursor: pointer; }
 .okf-settings { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line, rgba(255, 255, 255, 0.1)); }
