@@ -6,7 +6,8 @@
 // panel owns the state.
 import { OutboundIcon } from "@/app/okfilow/outbound-ui";
 import { keyLabel as shownKey, withKey, type PillView } from "@/lib/buddy/pill";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { checkShortcut, pressedShortcut } from "@/lib/buddy/shortcut";
 import type { OkfKey } from "@/lib/buddy/text";
 
 type T = (k: OkfKey) => string;
@@ -135,15 +136,50 @@ export function SeeScreenSwitch({ on, slow, leaves, who, t, onChange, keyLabel =
  * One of the pill's two shortcuts: a short list to choose from (the last entry is "no shortcut").
  * `state` "taken": Windows refused the key because another app has it, said in plain words.
  */
-export function KeyChoice({ label, value, choices, state, t, onChange }: { label: string; value: string; choices: string[]; state?: string; t: T; onChange: (next: string) => void }) {
+/**
+ * A global shortcut: a choice from the list, or keys the user records (Record, then the keys; Esc cancels).
+ * A recorded shortcut that Windows or another OK Filow key already uses, or that typing could set off, is
+ * refused with the reason (lib/buddy/shortcut.ts); `others`: the other OK Filow shortcuts, `talk`: the talk chord.
+ */
+export function KeyChoice({ label, value, choices, state, others = [], talk, t, onChange }: { label: string; value: string; choices: string[]; state?: string; others?: string[]; talk?: string; t: T; onChange: (next: string) => void }) {
+  const [recording, setRecording] = useState(false);
+  const [note, setNote] = useState<{ key: OkfKey; block: boolean } | null>(null);
+  const othersKey = others.join(" ");
+  useEffect(() => {
+    if (!recording) return;
+    const onKey = (e: KeyboardEvent) => {
+      const p = pressedShortcut(e);
+      if (!p) return;
+      // the recorded keys go nowhere else
+      e.preventDefault();
+      e.stopPropagation();
+      setRecording(false);
+      if ("cancel" in p) return;
+      if ("win" in p) return setNote({ key: "keyWin", block: true });
+      if ("unsupported" in p) return setNote({ key: "keyUnsupported", block: true });
+      const c = checkShortcut(p.choice, { others: othersKey ? othersKey.split(" ") : [], talk });
+      if (c.block) return setNote({ key: c.block, block: true });
+      setNote(c.warn ? { key: c.warn, block: false } : null);
+      onChange(p.choice);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [recording, othersKey, talk, onChange]);
+  // a recorded shortcut is not in the list: it is shown first
+  const options = choices.includes(value) ? choices : [value, ...choices];
   return (
     <>
-      <label className="okf-row">
+      <label className="okf-row okf-key-row">
         <span>{label}</span>
-        <select value={value} onChange={(e) => onChange(e.target.value)}>
-          {choices.map((k) => <option key={k} value={k}>{shownKey(k) || t("keyNone")}</option>)}
+        <select value={value} disabled={recording} onChange={(e) => { setNote(null); onChange(e.target.value); }}>
+          {options.map((k) => <option key={k} value={k}>{shownKey(k) || t("keyNone")}</option>)}
         </select>
+        <button type="button" className="okf-link okf-key-record" aria-pressed={recording} onClick={() => { setNote(null); setRecording((r) => !r); }}>
+          {recording ? t("keyRecordCancel") : t("keyRecord")}
+        </button>
       </label>
+      {recording && <p className="okf-hint okf-key-note" role="status">{t("keyRecording")}</p>}
+      {note && <p className={(note.block ? "okf-warn" : "okf-hint") + " okf-key-note"} role="status">{t(note.key)}</p>}
       {state === "taken" && <p className="okf-warn okf-key-taken" role="status">{t("keyTaken").replace("{key}", shownKey(value))}</p>}
     </>
   );

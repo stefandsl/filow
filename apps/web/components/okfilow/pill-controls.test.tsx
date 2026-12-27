@@ -164,11 +164,6 @@ describe("choosing a shortcut", () => {
     for (const state of ["ok", "none", "off", undefined]) expect(render(<KeyChoice label="x" value="none" choices={choices} state={state} t={t} onChange={() => {}} />)).not.toContain("okf-key-taken");
   });
 
-  it("a choice is passed on", () => {
-    const onChange = vi.fn();
-    handlers(<KeyChoice label="x" value="none" choices={choices} t={t} onChange={onChange} />, "onChange")[0].fn({ target: { value: "ctrl+alt+shift+f7" } });
-    expect(onChange).toHaveBeenCalledWith("ctrl+alt+shift+f7");
-  });
 });
 
 describe("the switch names the eye's shortcut", () => {

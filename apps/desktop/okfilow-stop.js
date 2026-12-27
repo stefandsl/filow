@@ -282,7 +282,17 @@ function pauseKeyAction(mode, pill) {
 const INK_KEYS = ["ctrl+alt+shift+d", "ctrl+alt+shift+f6", "none"];
 const EYE_KEYS = ["ctrl+alt+shift+h", "ctrl+alt+shift+f7", "none"];
 const PAUSE_KEYS = ["ctrl+alt+shift+g", "ctrl+alt+shift+f8", "none"];
-const keyChoice = (v, list) => (list.includes(v) ? v : list[0]);
+/**
+ * A shortcut the user recorded (apps/web/lib/buddy/shortcut.ts): Ctrl, Alt, Shift in this order, at least two of
+ * them and never Ctrl + Alt alone (AltGr types letters), then a letter, a digit or F1-F24. No Windows key.
+ */
+const CUSTOM_KEY = /^(ctrl\+)?(alt\+)?(shift\+)?([a-z0-9]|f(?:[1-9]|1[0-9]|2[0-4]))$/;
+function customKey(v) {
+  if (typeof v !== "string" || !CUSTOM_KEY.test(v)) return false;
+  const mods = v.split("+").slice(0, -1);
+  return mods.length >= 2 && !(mods.length === 2 && mods.includes("ctrl") && mods.includes("alt"));
+}
+const keyChoice = (v, list) => (list.includes(v) || customKey(v) ? v : list[0]);
 
 /** Electron's name for a choice: "ctrl+alt+shift+h" -> "Control+Alt+Shift+H". Null for no shortcut. */
 function accelerator(choice) {
@@ -307,4 +317,4 @@ function bindKey(shortcuts, was, choice, handler, { inputOff = false } = {}) {
   return { choice, accelerator: ok ? acc : null, state: ok ? "ok" : "taken" };
 }
 
-module.exports = { keepsOverlays, MARKS_HOLD_MS, MARKS_UNSPOKEN_MS, marksHold, createMarks, pointsShowMs, BUBBLE, BUBBLE_TEXT_MAX, bubbleText, readingMs, noticeMs, bubbleHold, createBubble, escapePlan, overlayLive, answering, overlayMouse,seeChoice, wordsOnlyList, pillState, pillLive, mayCapture, screenSources, pillAction, pauseKeyAction, INK_KEYS, EYE_KEYS, PAUSE_KEYS, keyChoice, accelerator, bindKey };
+module.exports = { keepsOverlays, MARKS_HOLD_MS, MARKS_UNSPOKEN_MS, marksHold, createMarks, pointsShowMs, BUBBLE, BUBBLE_TEXT_MAX, bubbleText, readingMs, noticeMs, bubbleHold, createBubble, escapePlan, overlayLive, answering, overlayMouse,seeChoice, wordsOnlyList, pillState, pillLive, mayCapture, screenSources, pillAction, pauseKeyAction, INK_KEYS, EYE_KEYS, PAUSE_KEYS, customKey, keyChoice, accelerator, bindKey };

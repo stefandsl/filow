@@ -2197,9 +2197,9 @@ export default function OkFilowPanel() {
             </select>
           </label>
           {/* The two shortcuts of the pill: a short list each, like the talk keys; said in plain words when Windows refused one. */}
-          {c.inkKeys && <KeyChoice label={coreText("menu.ink.draw", lang)} value={c.inkKey ?? c.inkKeys[0]} choices={c.inkKeys} state={c.inkKeyState} t={t} onChange={(inkKey) => void configure({ inkKey })} />}
-          {c.eyeKeys && <KeyChoice label={t("eyeKeyLabel")} value={c.eyeKey ?? c.eyeKeys[0]} choices={c.eyeKeys} state={c.eyeKeyState} t={t} onChange={(eyeKey) => void configure({ eyeKey })} />}
-          {c.pauseKeys && <KeyChoice label={t("pauseKeyLabel")} value={c.pauseKey ?? c.pauseKeys[0]} choices={c.pauseKeys} state={c.pauseKeyState} t={t} onChange={(pauseKey) => void configure({ pauseKey })} />}
+          {c.inkKeys && <KeyChoice label={coreText("menu.ink.draw", lang)} value={c.inkKey ?? c.inkKeys[0]} choices={c.inkKeys} state={c.inkKeyState} others={[c.eyeKey, c.pauseKey].filter((k): k is string => Boolean(k) && k !== "none")} talk={c.hotkey} t={t} onChange={(inkKey) => void configure({ inkKey })} />}
+          {c.eyeKeys && <KeyChoice label={t("eyeKeyLabel")} value={c.eyeKey ?? c.eyeKeys[0]} choices={c.eyeKeys} state={c.eyeKeyState} others={[c.inkKey, c.pauseKey].filter((k): k is string => Boolean(k) && k !== "none")} talk={c.hotkey} t={t} onChange={(eyeKey) => void configure({ eyeKey })} />}
+          {c.pauseKeys && <KeyChoice label={t("pauseKeyLabel")} value={c.pauseKey ?? c.pauseKeys[0]} choices={c.pauseKeys} state={c.pauseKeyState} others={[c.inkKey, c.eyeKey].filter((k): k is string => Boolean(k) && k !== "none")} talk={c.hotkey} t={t} onChange={(pauseKey) => void configure({ pauseKey })} />}
           <label className="okf-row">
             <span>{t("brain")}</span>
             <select className="okf-select-wide" value={c.offline ? "local" : c.provider} onChange={(e) => void configure({ provider: e.target.value as OkFilowStatus["provider"] })} disabled={c.offline}>
