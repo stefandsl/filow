@@ -89,18 +89,22 @@ async function shoot(base, name, theme, lang) {
           const c = getComputedStyle(a);
           if (c.textOverflow === "ellipsis") return false;
           if (c.overflowX === "visible") continue;
-          if (a === e ? e.scrollWidth > e.clientWidth + 1 : t.right > a.getBoundingClientRect().right + 1) return true;
+          if (a === e ? e.scrollWidth > e.clientWidth + 1 : t.left + e.scrollWidth > a.getBoundingClientRect().right + 1) return true; // the text, not only its box
         }
         return false;
       };
       const clipped = [...box.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() && !sr(e) && cutBy(e)).map((e) => e.textContent.trim().slice(0, 40));
       const outside = [...box.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 1 && !sr(e) && (b.left < r.left - 0.5 || b.right > r.right + 0.5); }).map((e) => String(e.className || e.tagName));
-      return { wide: document.documentElement.scrollWidth > innerWidth, clipped, outside, tall: r.height + 32 > innerHeight,
-        rect: { x: 0, y: Math.max(0, Math.floor(r.top) - 16), width: innerWidth, height: Math.min(innerHeight, Math.ceil(r.height) + 32) } };
+      const y = Math.max(0, Math.floor(r.top) - 16), want = Math.ceil(r.height) + 32;
+      // tall: the picture would end past the window (a box too high, or one the page cannot scroll to the top)
+      return { wide: document.documentElement.scrollWidth > innerWidth, clipped, outside, tall: y + want > innerHeight,
+        rect: { x: 0, y, width: innerWidth, height: Math.min(innerHeight - y, want) } };
     })()`);
     const img = await win.webContents.capturePage(shot.clip ? seen.rect : undefined);
     fs.writeFileSync(path.join(out, file + ".png"), img.toPNG());
     return report(verdict({ ...seen, tall: Boolean(shot.clip) && seen.tall, errors })); // a whole-page shot is the window by design
+  } catch (e) {
+    return report([String(e?.message || e)]); // this shot fails; the next ones still run
   } finally {
     win.destroy();
   }
