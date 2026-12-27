@@ -100,6 +100,7 @@
       "diag.js",
       "rename-retry.js",
       "lan-rank.js",
+      "okfilow-config.js",
       "single-instance.js",
       "self-test.js",
       "mac-permissions.js",

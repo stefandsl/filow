@@ -41,7 +41,7 @@ describe("stopping an answer (desktop shell)", () => {
     expect(main).toMatch(/function onEscape\(\) \{\s*for \(const step of escapePlan\(mode\)\) \{\s*if \(step === "stop"\) stopAnswer\("escape"\);/);
     expect(main).toContain('sendPanel("okfilow:stop", { source });');
     expect(main).toMatch(/function stopAnswer\(source\) \{\s*if \(!answering\(mode\)\) return false;/);
-    expect(main).toContain("next.seeScreen = seeChoice(next.seeScreen);");
+    expect(source("okfilow-config.js")).toContain("next.seeScreen = seeChoice(next.seeScreen);");
     expect(require("./okfilow.js").DEFAULTS.seeScreen).toBe("auto");
     // an overlay that loads after the question began still learns whether the question took the screen
     expect(main).toContain('if (typeof extra.sees === "boolean") asksSee = extra.sees;');
