@@ -7,6 +7,7 @@ import { Fragment, useLayoutEffect, useRef, type ReactNode, type Ref, type UIEve
 import { observeBubbleSize } from "@/lib/buddy/bubble-size";
 import type { OkFilowMode } from "@/lib/buddy/bridge";
 import { sentenceParts } from "@/lib/buddy/turn";
+import { answerPieces } from "@/lib/buddy/answer-format";
 import type { OkfKey } from "@/lib/buddy/text";
 import { FilowMark } from "./filow-mark";
 import { CopyAnswer } from "./copy-answer";
@@ -18,6 +19,13 @@ const BARS = [0.55, 0.85, 1, 0.8, 0.5];
 export const answerInBubble = (mode: OkFilowMode, text: string, stopped: boolean): boolean => mode !== "listening" && mode !== "opening" && (Boolean(text) || stopped);
 /** The close button is there once the text is whole (while it is still being written, a closed bubble would only come back with the next words). */
 export const bubbleClosable = (mode: OkFilowMode, text: string, stopped: boolean): boolean => mode !== "thinking" && answerInBubble(mode, text, stopped);
+
+/** A sentence with the formatting the model wrote (lib/buddy/answer-format.ts): never a link. Plain text stays a plain string. */
+function formatted(body: string, lineStart: boolean): ReactNode {
+  const pieces = answerPieces(body, lineStart);
+  if (pieces.length === 1 && !pieces[0].kind) return pieces[0].text;
+  return pieces.map((p, k) => (p.kind === "strong" ? <strong key={k}>{p.text}</strong> : p.kind === "em" ? <em key={k}>{p.text}</em> : p.kind === "code" ? <code key={k}>{p.text}</code> : <Fragment key={k}>{p.text}</Fragment>));
+}
 
 /** Marks the text's room when more text lies below what is in view (the last line then fades out instead of being cut in half). */
 export function markMore(box: HTMLElement | null) {
@@ -76,10 +84,10 @@ export function AnswerBubble({ mode, text, stopped, shown, level = 0, spoken = -
           {/* Every sentence is here, whole: the room scrolls, the text is never cut. (The panel holds the same answer for screen readers.) */}
           {text && (
             <div ref={textRef} className="okf-text" aria-hidden data-testid="okf-bubble-text" onScroll={(e: UIEvent<HTMLDivElement>) => markMore(e.currentTarget)}>
-              {listening ? text : sentenceParts(text).map((part, i) => {
+              {listening ? text : sentenceParts(text).map((part, i, parts) => {
                 // The spacing after a sentence stays outside its span, so the mark on the spoken sentence ends with its last letter.
                 const body = part.trimEnd();
-                return <Fragment key={i}><span data-s={i} className={i === spoken ? "okf-said" : undefined}>{body}</span>{part.slice(body.length)}</Fragment>;
+                return <Fragment key={i}><span data-s={i} className={i === spoken ? "okf-said" : undefined}>{formatted(body, i === 0 || parts[i - 1].endsWith("\n"))}</span>{part.slice(body.length)}</Fragment>;
               })}
             </div>
           )}

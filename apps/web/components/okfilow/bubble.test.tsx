@@ -308,3 +308,25 @@ describe("while the microphone is still opening", () => {
     expect(start).toContain('b.micOpened?.({ ms: got.waitedMs, state: "waiting", fallback });');
   });
 });
+
+describe("the answer bubble shows the formatting a model wrote, never a link (lib/buddy/answer-format.ts)", () => {
+  const t = okfText("en");
+  const noop = () => {};
+  const text = "## Export\n**Open** the `File` menu.\n- Click [Export](https://example.com/help). Then wait.\nIt costs 2 * 3 euros.";
+  const html = renderToStaticMarkup(<AnswerBubble mode="idle" text={text} stopped={false} shown spoken={2} t={t} onClose={noop} />);
+  it("bold, code, the list mark and the heading; the link as words and address; nothing clickable", () => {
+    expect(html).toContain('<span data-s="0"><strong>Export</strong></span>');
+    expect(html).toContain('<span data-s="1"><strong>Open</strong> the <code>File</code> menu.</span>');
+    expect(html).toContain('<span data-s="2" class="okf-said">• Click Export (https://example.com/help).</span>');
+    expect(html).toContain('<span data-s="3">Then wait.</span>');
+    expect(html).toContain('<span data-s="4">It costs 2 * 3 euros.</span>');
+    expect(html).not.toMatch(/<a[\s>]|href=/);
+  });
+  it("one span per sentence still, so the voice marks the sentence it reads", () => {
+    expect(html.match(/data-s="/g)).toHaveLength(5);
+  });
+  it("a sentence in the middle of a line keeps a leading dash as written", () => {
+    const mid = renderToStaticMarkup(<AnswerBubble mode="idle" text="It is cold. - Bring a coat." stopped={false} shown t={t} onClose={noop} />);
+    expect(mid).toContain('<span data-s="1">- Bring a coat.</span>');
+  });
+});

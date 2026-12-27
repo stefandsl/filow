@@ -79,6 +79,10 @@ html[data-theme="light"] .okf-point-target { border-color: #684500; box-shadow: 
 /* More text below: the last line in view fades out instead of being cut in half. */
 .okf-text[data-more="1"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent 100%); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent 100%); }
 /* The sentence the voice is on. */
+/* The formatting a model wrote (bubble.tsx formatted()): bold, italic, code. Never a link. */
+.okf-text strong { font-weight: 650; }
+.okf-text em { font-style: italic; }
+.okf-text code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.92em; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, currentColor 12%, transparent); }
 .okf-text .okf-said { border-radius: 3px; background: color-mix(in srgb, var(--okf-ink) 26%, transparent); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 /* Close: a small button at the bubble's top right corner, for the mouse (the keyboard has Esc). */
 .okf-bubble-btn {
