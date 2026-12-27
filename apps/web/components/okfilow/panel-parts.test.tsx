@@ -60,6 +60,16 @@ describe("AgentJobs", () => {
     expect(agents.open.mock.calls).toEqual([["D:/jobs/a/out.md"], ["D:/jobs/a"]]);
   });
 
+  it("Remove removes that job and keeps the list the desktop app sends back", async () => {
+    const agents = { open: vi.fn(), stop: vi.fn(), remove: vi.fn(async () => [] as OkFilowJob[]) };
+    const onJobs = vi.fn();
+    mount(<AgentJobs jobs={[job("x", "done")]} agents={agents} onJobs={onJobs} t={t} />);
+    await act(async () => { button(t("agentRemove")).click(); });
+    expect(agents.remove).toHaveBeenCalledWith("x");
+    expect(agents.stop).not.toHaveBeenCalled();
+    expect(onJobs).toHaveBeenCalledWith([]);
+  });
+
   it("has no Open without a result", () => {
     mount(<AgentJobs jobs={[job("a", "failed")]} agents={{ open: vi.fn(), stop: vi.fn(), remove: vi.fn() }} onJobs={vi.fn()} t={t} />);
     expect(buttons().map((b) => b.textContent)).toEqual([t("agentFolder"), t("agentRemove")]);
@@ -132,6 +142,33 @@ describe("ComputerUseSettings", () => {
     await act(async () => { button(t("driverDownload")).click(); });
     expect(p.fail).toHaveBeenCalledWith("Error: net down");
     expect(button(t("driverDownload")).disabled).toBe(false);
+  });
+
+  it("choosing agent-desktop saves it", () => {
+    const p = show({ asset: asset({ installed: true }) });
+    const pick = (value: string) => act(() => {
+      const s = select()!;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(s, value);
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    pick("agent-desktop");
+    expect(p.configure).toHaveBeenLastCalledWith({ computerUseDriver: "agent-desktop" });
+  });
+
+  it("Remove works offline and removes the file", async () => {
+    const assetOp = vi.fn(async () => asset({ installed: false }));
+    const p = show({ status: status({ offline: true }), asset: asset({ installed: true }), bridge: { computerUse: { asset: assetOp } as never, status: vi.fn(async () => status()) } });
+    expect(button(t("driverRemove")).disabled).toBe(false);
+    await act(async () => { button(t("driverRemove")).click(); });
+    expect(assetOp).toHaveBeenCalledWith("remove");
+    expect(p.onAsset).toHaveBeenCalledWith(asset({ installed: false }));
+  });
+
+  it("an empty answer from the desktop app keeps the file state", async () => {
+    const p = show({ bridge: { computerUse: { asset: vi.fn(async () => null) } as never, status: vi.fn(async () => status()) } });
+    await act(async () => { button(t("driverDownload")).click(); });
+    expect(p.onAsset).not.toHaveBeenCalled();
+    expect(p.onStatus).toHaveBeenCalled();
   });
 
   it("the driver cannot change during a run, and Download is locked offline", () => {
