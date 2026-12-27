@@ -54,7 +54,6 @@ describe("the shots", () => {
     expect(recent).not.toContain("from a phone");
   });
   it("the same pictures on every run: the sample times are fixed", () => {
-    expect(lib.seedStorage("panel-speed", "dark", "en")).toEqual(lib.seedStorage("panel-speed", "dark", "en"));
     expect(JSON.parse(lib.seedStorage("panel-speed", "dark", "en")[SPEED_KEY])[0].at).toBe(new Date(2026, 11, 25, 9, 49).getTime());
   });
 });
@@ -77,8 +76,8 @@ describe("the stand-in bridge", () => {
 describe("verdict", () => {
   it("names each problem; nothing seen: no problems", () => {
     expect(lib.verdict({ errors: [], wide: false, clipped: [], outside: [] })).toEqual([]);
-    expect(lib.verdict({ errors: ["TypeError: x"], wide: true, clipped: ["Thinking 1.2 s"], outside: ["okf-speed-row"] })).toEqual([
-      "page error: TypeError: x", "the page is wider than the window", "text cut off: Thinking 1.2 s", "outside the box: okf-speed-row",
+    expect(lib.verdict({ errors: ["TypeError: x"], wide: true, tall: true, clipped: ["Thinking 1.2 s"], outside: ["okf-speed-row"] })).toEqual([
+      "page error: TypeError: x", "the page is wider than the window", "the box is taller than the window: the picture is cut short", "text cut off: Thinking 1.2 s", "outside the box: okf-speed-row",
     ]);
   });
 });

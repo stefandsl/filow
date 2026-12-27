@@ -61,29 +61,46 @@ async function shoot(base, name, theme, lang) {
   });
   const errors = [];
   win.webContents.on("console-message", (e) => { if (e.level === "error") errors.push(e.message); });
+  const file = shotFile(name, theme, lang, opts.width);
+  const report = (problems) => {
+    fs.writeFileSync(path.join(out, file + ".json"), JSON.stringify({ shot: name, theme, lang, width: opts.width, problems }, null, 2));
+    return problems;
+  };
+  // a page that hangs ends this shot, not the whole run
+  const js = (code) => Promise.race([win.webContents.executeJavaScript(code),
+    new Promise((_, no) => setTimeout(() => no(new Error("the page did not answer in 10 s")), 10_000))]);
   try {
     win.webContents.setBackgroundThrottling(false);
     await win.loadURL(base + shot.page);
     const ready = JSON.stringify(shot.ready);
-    for (let i = 0; i < 100 && !(await win.webContents.executeJavaScript(`!!document.querySelector(${ready})`)); i++) await new Promise((r) => setTimeout(r, 100));
-    if (!(await win.webContents.executeJavaScript(`!!document.querySelector(${ready})`))) return [`${shot.ready} never appeared`];
-    for (const sel of shot.open || []) await win.webContents.executeJavaScript(`document.querySelector(${JSON.stringify(sel)}).open = true`);
+    for (let i = 0; i < 100 && !(await js(`!!document.querySelector(${ready})`)); i++) await new Promise((r) => setTimeout(r, 100));
+    if (!(await js(`!!document.querySelector(${ready})`))) return report([`${shot.ready} never appeared`, ...errors.map((e) => `page error: ${e}`)]);
+    for (const sel of shot.open || []) await js(`document.querySelector(${JSON.stringify(sel)}).open = true`);
     await new Promise((r) => setTimeout(r, 400));
     const clip = JSON.stringify(shot.clip || "body");
-    const seen = await win.webContents.executeJavaScript(`(() => {
+    const seen = await js(`(() => {
       const box = document.querySelector(${clip}); box.scrollIntoView({ block: "start" });
       const r = box.getBoundingClientRect();
-      const clipped = [...box.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() && e.clientWidth > 2 /* screen-reader text is 1 px on purpose */ && getComputedStyle(e).textOverflow !== "ellipsis" && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.textContent.trim().slice(0, 40));
-      const outside = [...box.children].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.left < r.left - 0.5 || b.right > r.right + 0.5); }).map((e) => e.className || e.tagName);
-      const b = box.getBoundingClientRect();
-      return { wide: document.documentElement.scrollWidth > innerWidth, clipped, outside, rect: { x: 0, y: Math.max(0, Math.floor(b.top) - 16), width: innerWidth, height: Math.min(innerHeight, Math.ceil(b.height) + 32) } };
+      // screen-reader text: 1 px, clipped and taken out of the flow on purpose (.okf-sr, .sr-only)
+      const sr = (e) => { const c = getComputedStyle(e); return e.clientWidth <= 1 && (c.position === "absolute" || c.position === "fixed"); };
+      const cutBy = (e) => { // the element itself or an ancestor inside the box that hides the overflow
+        const t = e.getBoundingClientRect();
+        for (let a = e; a && a !== box.parentElement; a = a.parentElement) {
+          const c = getComputedStyle(a);
+          if (c.textOverflow === "ellipsis") return false;
+          if (c.overflowX === "visible") continue;
+          if (a === e ? e.scrollWidth > e.clientWidth + 1 : t.right > a.getBoundingClientRect().right + 1) return true;
+        }
+        return false;
+      };
+      const clipped = [...box.querySelectorAll("*")].filter((e) => e.children.length === 0 && e.textContent.trim() && !sr(e) && cutBy(e)).map((e) => e.textContent.trim().slice(0, 40));
+      const outside = [...box.querySelectorAll("*")].filter((e) => { const b = e.getBoundingClientRect(); return b.width > 1 && !sr(e) && (b.left < r.left - 0.5 || b.right > r.right + 0.5); }).map((e) => String(e.className || e.tagName));
+      return { wide: document.documentElement.scrollWidth > innerWidth, clipped, outside, tall: r.height + 32 > innerHeight,
+        rect: { x: 0, y: Math.max(0, Math.floor(r.top) - 16), width: innerWidth, height: Math.min(innerHeight, Math.ceil(r.height) + 32) } };
     })()`);
     const img = await win.webContents.capturePage(shot.clip ? seen.rect : undefined);
-    const file = shotFile(name, theme, lang, opts.width);
     fs.writeFileSync(path.join(out, file + ".png"), img.toPNG());
-    const problems = verdict({ ...seen, errors });
-    fs.writeFileSync(path.join(out, file + ".json"), JSON.stringify({ shot: name, theme, lang, width: opts.width, problems }, null, 2));
-    return problems;
+    return report(verdict({ ...seen, errors }));
   } finally {
     win.destroy();
   }

@@ -97,12 +97,13 @@ const BRIDGE_STUB = `(() => {
 
 /**
  * Pure: what a rendered shot shows is wrong, as short messages (empty: fine).
- * `seen`: { errors: page errors, wide: page wider than the window, clipped: texts cut off, outside: rows outside the clip box }.
+ * `seen`: { errors: page errors, wide: page wider than the window, tall: box taller than the window, clipped: texts cut off, outside: rows outside the clip box }.
  */
 function verdict(seen) {
   const bad = [];
   for (const e of seen.errors || []) bad.push(`page error: ${String(e).slice(0, 160)}`);
   if (seen.wide) bad.push("the page is wider than the window");
+  if (seen.tall) bad.push("the box is taller than the window: the picture is cut short");
   if (seen.clipped?.length) bad.push(`text cut off: ${seen.clipped.slice(0, 3).join(" | ")}`);
   if (seen.outside?.length) bad.push(`outside the box: ${seen.outside.slice(0, 3).join(" | ")}`);
   return bad;
