@@ -99,6 +99,7 @@
       "integrity.js",
       "diag.js",
       "rename-retry.js",
+      "lan-rank.js",
       "single-instance.js",
       "self-test.js",
       "mac-permissions.js",
