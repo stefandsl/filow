@@ -24,7 +24,7 @@ type Props = {
   initial?: OkFilowTtsStatus | null;
 };
 
-/** The speeds offered (the desktop app keeps the setting in this range, okfilow.js nextCfg); 1 is today's voice for each language. */
+/** The speeds offered (the desktop app keeps the setting in this range, okfilow-config.js nextCfg); 1 is today's voice for each language. */
 export const VOICE_SPEEDS = [0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3];
 /** The offered speed nearest to a stored one (a setting saved by an older version may be 0.75 or 1.5). */
 export const speedChoice = (speed: number | undefined) => VOICE_SPEEDS.reduce((a, b) => (Math.abs(b - (speed || 1)) < Math.abs(a - (speed || 1)) ? b : a));

@@ -19,6 +19,13 @@ describe("okfilow-config: what a stored OK Filow setting may be", () => {
     expect(n).toMatchObject({ hotkey: "ctrl+alt", provider: "local", voice: "system", naturalVoice: 9, color: "#ffb600", agentCli: "auto", computerUseDriver: "filow", eyeKey: "ctrl+alt+shift+h", inkKey: "ctrl+shift+f9", onboarded: false });
     expect(n.answerDir).toHaveLength(500);
   });
+  it("every on/off switch is on only for a real true", () => {
+    for (const k of ["typedVoice", "onboarded", "allScreens", "allowScreenshots", "answerLog", "memory", "computerUse"]) {
+      expect(nextCfg(DEFAULTS, { [k]: "true" })[k], k).toBe(false);
+      expect(nextCfg(DEFAULTS, { [k]: 1 })[k], k).toBe(false);
+      expect(nextCfg(DEFAULTS, { [k]: true })[k], k).toBe(true);
+    }
+  });
   it("what the patch does not name stays as it was; voiceChosen false hands the voice back", () => {
     const was = nextCfg(DEFAULTS, { voice: "natural", color: "#123456" });
     expect(was.voiceChosen).toBe(true);
