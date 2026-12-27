@@ -11,19 +11,28 @@ import type { OkfKey } from "./text";
 /** "ctrl+alt+shift+k", "ctrl+shift+f9": modifiers in this order, then one letter, digit or F1-F24. */
 export const SHORTCUT_RE = /^(ctrl\+)?(alt\+)?(shift\+)?([a-z0-9]|f(?:[1-9]|1[0-9]|2[0-4]))$/;
 
-type KeyEventLike = { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean };
+type KeyEventLike = { code: string; keyCode?: number; repeat?: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean };
 /** What a key press means while recording. null: a modifier alone (wait for the key). */
 export type Pressed = { cancel: true } | { win: true } | { unsupported: true } | { choice: string };
 
 export function pressedShortcut(e: KeyEventLike): Pressed | null {
+  // a held key repeats: only the first press counts
+  if (e.repeat) return null;
   if (/^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/.test(e.code) || e.code === "AltGraph") return null;
   if (e.code === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return { cancel: true };
   if (e.metaKey) return { win: true };
-  const m = e.code.match(/^Key([A-Z])$/) ?? e.code.match(/^Digit([0-9])$/) ?? e.code.match(/^(F(?:[1-9]|1[0-9]|2[0-4]))$/);
-  if (!m) return { unsupported: true };
+  // A letter or a digit by the Windows virtual key (keyCode), as Electron registers it: the key marked Y on a
+  // German keyboard is "y", not "z" (its place on a US one). F-keys and the rest by their place.
+  const kc = e.keyCode ?? 0;
+  const ch = /^(Key[A-Z]|Digit[0-9])$/.test(e.code) && ((kc >= 65 && kc <= 90) || (kc >= 48 && kc <= 57)) ? String.fromCharCode(kc)
+    : (e.code.match(/^Key([A-Z])$/) ?? e.code.match(/^Digit([0-9])$/) ?? e.code.match(/^(F(?:[1-9]|1[0-9]|2[0-4]))$/))?.[1];
+  if (!ch) return { unsupported: true };
   const mods = [e.ctrlKey && "ctrl", e.altKey && "alt", e.shiftKey && "shift"].filter(Boolean);
-  return { choice: [...mods, m[1].toLowerCase()].join("+") };
+  return { choice: [...mods, ch.toLowerCase()].join("+") };
 }
+
+/** Shortcuts Filow itself already holds elsewhere: the lesson stop key (apps/desktop/main.js lessonStopKey). */
+export const FILOW_KEYS = ["ctrl+shift+f12"];
 
 /** The modifiers of a shortcut or a talk chord, as a set string ("alt+ctrl" and "ctrl+alt" are the same). */
 const modsOf = (s: string) => s.split("+").filter((p) => ["ctrl", "alt", "shift", "meta"].includes(p)).sort().join("+");
@@ -37,7 +46,7 @@ export function checkShortcut(choice: string, { others = [], talk }: { others?: 
   const mods = choice.split("+").slice(0, -1);
   if (mods.length < 2) return { block: "keyNeedsMods" };
   if (mods.length === 2 && mods.includes("ctrl") && mods.includes("alt")) return { block: "keyAltGr" };
-  if (others.includes(choice)) return { block: "keyUsed" };
+  if (others.includes(choice) || FILOW_KEYS.includes(choice)) return { block: "keyUsed" };
   if (talk && modsOf(talk) === modsOf(choice)) return { block: "keyTalk" };
   if (mods.length === 2 && mods.includes("ctrl") && mods.includes("shift")) return { warn: "keyCommon" };
   return {};

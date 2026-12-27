@@ -5,10 +5,17 @@ import { okfText } from "./text";
 
 const require = createRequire(import.meta.url);
 const { customKey, keyChoice, EYE_KEYS } = require("../../../desktop/okfilow-stop.js");
-const ev = (code: string, mods = "") => ({ code, ctrlKey: mods.includes("c"), altKey: mods.includes("a"), shiftKey: mods.includes("s"), metaKey: mods.includes("m") });
+const ev = (code: string, mods = "", keyCode?: number) => ({ code, keyCode, ctrlKey: mods.includes("c"), altKey: mods.includes("a"), shiftKey: mods.includes("s"), metaKey: mods.includes("m") });
 
 describe("pressedShortcut: what a key press means while recording", () => {
-  it("modifiers, then a letter, a digit or F1-F24, by the key's place (not the layout's letter)", () => {
+  it("a letter or digit is the one on the keycap (Windows virtual key), as Electron registers it", () => {
+    expect(pressedShortcut(ev("KeyZ", "cas", 89))).toEqual({ choice: "ctrl+alt+shift+y" }); // German keyboard: the key marked Y
+    expect(pressedShortcut(ev("KeyQ", "cas", 65))).toEqual({ choice: "ctrl+alt+shift+a" }); // French keyboard: the key marked A
+    expect(pressedShortcut(ev("KeyF", "cas", 70))).toEqual({ choice: "ctrl+alt+shift+f" }); // Russian keyboard: virtual key F
+    expect(pressedShortcut(ev("Digit2", "cs", 50))).toEqual({ choice: "ctrl+shift+2" });
+    expect(pressedShortcut({ ...ev("KeyK", "cas", 75), repeat: true })).toBeNull(); // a held key repeats
+  });
+  it("modifiers, then a letter, a digit or F1-F24 (by place when there is no virtual key)", () => {
     expect(pressedShortcut(ev("KeyK", "cas"))).toEqual({ choice: "ctrl+alt+shift+k" });
     expect(pressedShortcut(ev("Digit7", "cs"))).toEqual({ choice: "ctrl+shift+7" });
     expect(pressedShortcut(ev("F9", "as"))).toEqual({ choice: "alt+shift+f9" });
@@ -31,6 +38,7 @@ describe("checkShortcut", () => {
     expect(checkShortcut("ctrl+alt+shift+h", { others: ["ctrl+alt+shift+h"] })).toEqual({ block: "keyUsed" });
     expect(checkShortcut("alt+shift+k", { talk: "alt+shift" })).toEqual({ block: "keyTalk" });
     expect(checkShortcut("alt+shift+k", { talk: "shift+alt" })).toEqual({ block: "keyTalk" }); // the same keys in another order
+    expect(checkShortcut("ctrl+shift+f12")).toEqual({ block: "keyUsed" }); // the lesson stop key
     expect(checkShortcut("meta+k")).toEqual({ block: "keyUnsupported" });
     expect(checkShortcut("shift+alt+k")).toEqual({ block: "keyUnsupported" }); // modifiers in their fixed order only
   });

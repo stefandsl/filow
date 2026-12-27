@@ -166,6 +166,9 @@ export function KeyChoice({ label, value, choices, state, others = [], talk, t, 
     return () => window.removeEventListener("keydown", onKey, true);
   }, [recording, othersKey, talk, onChange]);
   // a recorded shortcut is not in the list: it is shown first
+  // Checked again on every render: the talk keys or another OK Filow key may have changed since it was recorded.
+  const clash = value !== "none" && !recording && !note ? checkShortcut(value, { others: othersKey ? othersKey.split(" ") : [], talk }).block : undefined;
+  const shown = note ?? (clash && clash !== "keyNeedsMods" && clash !== "keyAltGr" && clash !== "keyUnsupported" ? { key: clash, block: true } : null);
   const options = choices.includes(value) ? choices : [value, ...choices];
   return (
     <>
@@ -179,7 +182,7 @@ export function KeyChoice({ label, value, choices, state, others = [], talk, t, 
         </button>
       </label>
       {recording && <p className="okf-hint okf-key-note" role="status">{t("keyRecording")}</p>}
-      {note && <p className={(note.block ? "okf-warn" : "okf-hint") + " okf-key-note"} role="status">{t(note.key)}</p>}
+      {shown && <p className={(shown.block ? "okf-warn" : "okf-hint") + " okf-key-note"} role="status">{t(shown.key)}</p>}
       {state === "taken" && <p className="okf-warn okf-key-taken" role="status">{t("keyTaken").replace("{key}", shownKey(value))}</p>}
     </>
   );

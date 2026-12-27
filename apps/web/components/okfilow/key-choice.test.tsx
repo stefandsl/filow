@@ -75,6 +75,13 @@ describe("KeyChoice: Record, then the keys", () => {
     act(() => { sel.value = "ctrl+alt+shift+f7"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(onChange).toHaveBeenCalledWith("ctrl+alt+shift+f7");
   });
+  it("a saved shortcut that now clashes with the talk keys says so", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(<KeyChoice label="Eye" value="alt+shift+k" choices={["ctrl+alt+shift+h", "none"]} others={[]} talk="alt+shift" t={t} onChange={() => {}} />));
+    expect(note()).toBe(t("keyTalk"));
+  });
   it("a recorded shortcut shows first in the list", () => {
     show("ctrl+shift+f9");
     expect(Array.from(host!.querySelectorAll("option"), (o) => o.textContent)).toEqual(["Ctrl + Shift + F9","Ctrl + Alt + Shift + H", "Ctrl + Alt + Shift + F7", t("keyNone")]);
