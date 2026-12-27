@@ -28,6 +28,10 @@ describe("rankInterfaces: the address the phone's QR code carries", () => {
     expect(names(rankInterfaces(list, ""))).toEqual(["Wi-Fi", "Ethernet", "Other", "vEthernet (WSL)", "VirtualBox Host-Only Network"]);
     expect(names(rankInterfaces(list, "Ethernet")).slice(0, 2)).toEqual(["Ethernet", "Wi-Fi"]);
   });
+  it("every kind of virtual adapter goes below zero", () => {
+    for (const name of ["VMware Network Adapter VMnet8", "Bluetooth Network Connection", "vEthernet (Default Switch)", "Hyper-V Virtual Ethernet Adapter", "Docker NAT", "ZeroTier One", "WireGuard Tunnel", "OpenVPN TAP-Windows6", "Cisco AnyConnect", "Npcap Loopback Adapter"])
+      expect(rankInterfaces([{ name, address: "192.168.1.9" }], "")[0].score, name).toBeLessThan(0);
+  });
   it("scores: virtual and unreachable addresses go below zero (the menu marks them)", () => {
     const r = rankInterfaces([
       { name: "Wi-Fi", address: "192.168.1.20" },
