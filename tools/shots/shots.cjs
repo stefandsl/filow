@@ -100,7 +100,7 @@ async function shoot(base, name, theme, lang) {
     })()`);
     const img = await win.webContents.capturePage(shot.clip ? seen.rect : undefined);
     fs.writeFileSync(path.join(out, file + ".png"), img.toPNG());
-    return report(verdict({ ...seen, errors }));
+    return report(verdict({ ...seen, tall: Boolean(shot.clip) && seen.tall, errors })); // a whole-page shot is the window by design
   } finally {
     win.destroy();
   }
