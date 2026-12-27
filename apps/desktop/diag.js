@@ -97,6 +97,7 @@ function escapeRe(s) {
 }
 
 const fs = require("node:fs");
+const { renameRetrying } = require("./rename-retry");
 const path = require("node:path");
 const retentionMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -126,7 +127,7 @@ function sweepDiagnostics(profile, { clear = false } = {}) {
       try {
         const replacement = path.join(temp, "startup.log");
         fs.writeFileSync(replacement, retained, { mode: stat.mode });
-        fs.renameSync(replacement, log);
+        renameRetrying(replacement, log);
       } finally {
         fs.rmSync(temp, { recursive: true, force: true });
       }

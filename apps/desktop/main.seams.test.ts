@@ -97,7 +97,7 @@ function fixture(initialEnv: Record<string, string> = {}, { updateFeed = false, 
     "./points-window": { createFloatingWindow() {}, createPointsWindow: () => ({ isOpen: () => false, owns: () => false, webContents: () => null, reload() {}, set() {}, hide() {}, show() {} }) },
   };
   // Real downloader orchestration, absent installation/model, fake disk and network.
-  for (const name of ["web-server", "global-input", "qa-headless", "model-files", "download", "model-roles", "stt", "localai", "diag", "s1-runtime", "welcome-setup", "single-instance", "about", "proxy-guard"]) {
+  for (const name of ["web-server", "global-input", "qa-headless", "model-files", "download", "model-roles", "stt", "localai", "rename-retry", "diag", "s1-runtime", "welcome-setup", "single-instance", "about", "proxy-guard"]) {
     const module = { exports: {} };
     runInNewContext(readFileSync(new URL(`./${name}.js`, import.meta.url), "utf8"), {
       require: (id: string) => { if (!(id in modules)) throw new Error(`unexpected dependency: ${id}`); return modules[id]; },

@@ -98,6 +98,7 @@
       "qa-headless.js",
       "integrity.js",
       "diag.js",
+      "rename-retry.js",
       "single-instance.js",
       "self-test.js",
       "mac-permissions.js",
