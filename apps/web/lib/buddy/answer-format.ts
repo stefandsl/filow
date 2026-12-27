@@ -9,8 +9,8 @@ export type Piece = { text: string; kind?: "strong" | "em" | "code" };
 
 // One inline token at a time, earliest first: **bold**, __bold__, `code`, [text](url), <url>, *italic*, _italic_.
 // Italic needs a non-space just inside each mark and no letter or digit just outside (so "2 * 3" and
-// "snake_case_name" stay as they are).
-const INLINE = /\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*|__(?=\S)([\s\S]+?)(?<=\S)__|`([^`\n]+)`|\[([^\]\n]+)\]\(([^()\s]+)\)|<(https?:\/\/[^>\s]+)>|(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_])_(?=[^\s_])([^_\n]+?)(?<=[^\s_])_(?![\p{L}\p{N}_])/gu;
+// "snake_case_name" stay as they are); underscores in a path, an address or a name like __init__.py stay too.
+const INLINE = /\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*|(?<![\p{L}\p{N}_./\\])__(?=\S)([\s\S]+?)(?<=\S)__(?![\p{L}\p{N}_]|\.[\p{L}\p{N}])|`([^`\n]+)`|\[([^\]\n]+)\]\(([^()\s]+)\)|<(https?:\/\/[^>\s]+)>|(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*\n]+?)(?<=[^\s*])\*(?![\p{L}\p{N}*])|(?<![\p{L}\p{N}_/\\])_(?=[^\s_])([^_\n]+?)(?<=[^\s_])_(?![\p{L}\p{N}_/\\])/gu;
 
 function inline(text: string, kind?: "strong" | "em"): Piece[] {
   const out: Piece[] = [];

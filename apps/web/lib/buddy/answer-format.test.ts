@@ -24,7 +24,7 @@ describe("answerPieces: the formatting a model wrote, never a link", () => {
     expect(p("Go to https://example.com/a_b_c now.")).toEqual([{ text: "Go to https://example.com/a_b_c now." }]);
   });
   it("a mark without its partner, or inside a word or a sum, stays as written", () => {
-    for (const s of ["2 * 3 * 4 = 24", "Use snake_case_name here.", "**open and never closed", "a ** b", "x*y*z", "Cost is 5*", "`unclosed code"])
+    for (const s of ["2 * 3 * 4 = 24", "Use snake_case_name here.", "**open and never closed", "a ** b", "x*y*z", "Cost is 5*", "`unclosed code", "Open C:\\_tmp_\\x now.", "See https://x.com/_foo_/bar here.", "Edit __init__.py first.", "Run a.__b__ ok."])
       expect(p(s), s).toEqual([{ text: s }]);
   });
   it("a heading mark or a list mark counts only at the start of a line", () => {
