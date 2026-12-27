@@ -174,12 +174,14 @@ export function KeyChoice({ label, value, choices, state, others = [], talk, t, 
     <>
       <label className="okf-row okf-key-row">
         <span>{label}</span>
+        <span className="okf-key-pick">
         <select value={value} disabled={recording} onChange={(e) => { setNote(null); onChange(e.target.value); }}>
           {options.map((k) => <option key={k} value={k}>{shownKey(k) || t("keyNone")}</option>)}
         </select>
         <button type="button" className="okf-link okf-key-record" aria-pressed={recording} onClick={() => { setNote(null); setRecording((r) => !r); }}>
           {recording ? t("keyRecordCancel") : t("keyRecord")}
         </button>
+        </span>
       </label>
       {recording && <p className="okf-hint okf-key-note" role="status">{t("keyRecording")}</p>}
       {shown && <p className={(shown.block ? "okf-warn" : "okf-hint") + " okf-key-note"} role="status">{t(shown.key)}</p>}

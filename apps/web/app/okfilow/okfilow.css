@@ -536,9 +536,9 @@ html[data-theme="light"] .okf-slide h2 { color: #18191c; }
 .okf-see-key { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
 .okf-key-taken { margin: -4px 0 0; font-size: 12px; }
 /* A recorded shortcut (controls.tsx KeyChoice): Record beside the list, the reason under it. */
+.okf-key-pick { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; }
+.okf-key-pick select { margin-left: 0; min-width: 0; }
 .okf-key-row .okf-key-record { flex: none; font-size: 13px; }
-.okf-key-row select { margin-left: auto; }
-.okf-key-row select + .okf-key-record { margin-left: 0; }
 .okf-key-note { margin: -4px 0 0; font-size: 12px; }
 
 /* One room for several labels (Pause and Resume, the statuses of an answer): as wide as the widest, so nothing moves when the label changes. */
