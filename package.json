@@ -30,6 +30,7 @@
     "desktop:build:mac": "npm run build && npm run dist:mac -w apps/desktop",
     "desktop:build:linux": "npm run build && npm run dist:linux -w apps/desktop",
     "test:coverage": "vitest run --coverage",
+    "shots": "electron tools/shots/shots.cjs",
     "sbom": "npx --yes @cyclonedx/cyclonedx-npm@4 --omit dev --output-file tmp/sbom.cdx.json",
     "notices": "npm run sbom --silent && node scripts/third-party-notices.mjs"
   },
