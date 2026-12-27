@@ -89,7 +89,7 @@ async function shoot(base, name, theme, lang) {
           const c = getComputedStyle(a);
           if (c.textOverflow === "ellipsis") return false;
           if (c.overflowX === "visible") continue;
-          if (a === e ? e.scrollWidth > e.clientWidth + 1 : t.left + e.scrollWidth > a.getBoundingClientRect().right + 1) return true; // the text, not only its box
+          if (a === e ? e.scrollWidth > e.clientWidth + 1 : Math.max(t.right, t.left + e.scrollWidth) > a.getBoundingClientRect().right + 1) return true; // the text or the box (an inline leaf has scrollWidth 0)
         }
         return false;
       };
@@ -104,7 +104,7 @@ async function shoot(base, name, theme, lang) {
     fs.writeFileSync(path.join(out, file + ".png"), img.toPNG());
     return report(verdict({ ...seen, tall: Boolean(shot.clip) && seen.tall, errors })); // a whole-page shot is the window by design
   } catch (e) {
-    return report([String(e?.message || e)]); // this shot fails; the next ones still run
+    return report([String(e?.message || e), ...errors.map((x) => `page error: ${x}`)]); // this shot fails; the next ones still run
   } finally {
     win.destroy();
   }
