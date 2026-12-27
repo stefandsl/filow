@@ -41,6 +41,16 @@ describe("KeyChoice: Record, then the keys", () => {
     press("KeyJ", { ctrlKey: true, altKey: true, shiftKey: true }); // not recording any more
     expect(onChange).toHaveBeenCalledTimes(1);
   });
+  it("Enter held on Record does not switch recording on and off", () => {
+    const onChange = show();
+    record();
+    const e = new KeyboardEvent("keydown", { code: "Enter", key: "Enter", repeat: true, bubbles: true, cancelable: true });
+    act(() => { window.dispatchEvent(e); });
+    expect(e.defaultPrevented).toBe(true);
+    expect(note()).toBe(t("keyRecording"));
+    press("KeyK", { ctrlKey: true, altKey: true, shiftKey: true });
+    expect(onChange).toHaveBeenCalledWith("ctrl+alt+shift+k");
+  });
   it("refuses with the reason and keeps the old shortcut", () => {
     const onChange = show();
     record();

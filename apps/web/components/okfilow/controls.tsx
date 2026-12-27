@@ -148,6 +148,12 @@ export function KeyChoice({ label, value, choices, state, others = [], talk, t, 
   useEffect(() => {
     if (!recording) return;
     const onKey = (e: KeyboardEvent) => {
+      // a held key repeats (Enter held on Record would click it again and again): swallow the repeats
+      if (e.repeat) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const p = pressedShortcut(e);
       if (!p) return;
       // the recorded keys go nowhere else

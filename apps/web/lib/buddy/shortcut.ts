@@ -21,11 +21,13 @@ export function pressedShortcut(e: KeyEventLike): Pressed | null {
   if (/^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/.test(e.code) || e.code === "AltGraph") return null;
   if (e.code === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) return { cancel: true };
   if (e.metaKey) return { win: true };
-  // A letter or a digit by the Windows virtual key (keyCode), as Electron registers it: the key marked Y on a
-  // German keyboard is "y", not "z" (its place on a US one). F-keys and the rest by their place.
+  // F1-F24 by their place. A letter or a digit by the Windows virtual key (keyCode) alone, as Electron registers it:
+  // the key marked Y on a German keyboard is "y" and the key marked M on a French one is "m", wherever they sit.
+  // Only without a virtual key (never on Windows) by the place on a US keyboard.
   const kc = e.keyCode ?? 0;
-  const ch = /^(Key[A-Z]|Digit[0-9])$/.test(e.code) && ((kc >= 65 && kc <= 90) || (kc >= 48 && kc <= 57)) ? String.fromCharCode(kc)
-    : (e.code.match(/^Key([A-Z])$/) ?? e.code.match(/^Digit([0-9])$/) ?? e.code.match(/^(F(?:[1-9]|1[0-9]|2[0-4]))$/))?.[1];
+  const fkey = e.code.match(/^(F(?:[1-9]|1[0-9]|2[0-4]))$/)?.[1];
+  const ch = fkey ?? (kc > 0 ? ((kc >= 65 && kc <= 90) || (kc >= 48 && kc <= 57) ? String.fromCharCode(kc) : undefined)
+    : (e.code.match(/^Key([A-Z])$/) ?? e.code.match(/^Digit([0-9])$/))?.[1]);
   if (!ch) return { unsupported: true };
   const mods = [e.ctrlKey && "ctrl", e.altKey && "alt", e.shiftKey && "shift"].filter(Boolean);
   return { choice: [...mods, ch.toLowerCase()].join("+") };

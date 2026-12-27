@@ -13,6 +13,8 @@ describe("pressedShortcut: what a key press means while recording", () => {
     expect(pressedShortcut(ev("KeyQ", "cas", 65))).toEqual({ choice: "ctrl+alt+shift+a" }); // French keyboard: the key marked A
     expect(pressedShortcut(ev("KeyF", "cas", 70))).toEqual({ choice: "ctrl+alt+shift+f" }); // Russian keyboard: virtual key F
     expect(pressedShortcut(ev("Digit2", "cs", 50))).toEqual({ choice: "ctrl+shift+2" });
+    expect(pressedShortcut(ev("Semicolon", "cas", 77))).toEqual({ choice: "ctrl+alt+shift+m" }); // French keyboard: the key marked M
+    expect(pressedShortcut(ev("KeyM", "cas", 188))).toEqual({ unsupported: true }); // French keyboard: the key marked ","
     expect(pressedShortcut({ ...ev("KeyK", "cas", 75), repeat: true })).toBeNull(); // a held key repeats
   });
   it("modifiers, then a letter, a digit or F1-F24 (by place when there is no virtual key)", () => {

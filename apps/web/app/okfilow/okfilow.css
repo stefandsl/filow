@@ -287,8 +287,8 @@ html[data-theme="light"] .okf-bubble-mark, html[data-theme="light"] .okf-slide .
    breaks by phrase; without it, labels keep their words together and only a word too long for the row breaks. */
 .okf-panel:lang(ja) { word-break: auto-phrase; }
 /* A short label next to a choice keeps its line; the choice gives up the room (it shows its text shortened). */
-.okf-row:has(> select) > span:first-child { flex-shrink: 0; }
-.okf-row:has(> select) > span:first-child { max-width: 100%; }
+.okf-row:has(> select) > span:first-child, .okf-key-row > span:first-child { flex-shrink: 0; }
+.okf-row:has(> select) > span:first-child, .okf-key-row > span:first-child { max-width: 100%; }
 @supports not (word-break: auto-phrase) {
   .okf-panel:lang(ja) :is(.okf-row > span, .okf-row label > span, .okf-chip, button, h2, h3) { word-break: keep-all; overflow-wrap: anywhere; }
 }
