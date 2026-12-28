@@ -42,6 +42,23 @@ describe("answerPoints", () => {
     expect(labelled.points[0].label).toBe("Press");
   });
 
+  it("a box mark over a named thing keeps off that thing, not its own rough box", () => {
+    const el: ElementRect = { name: "Send", screen: 1, left: 400, top: 300, right: 500, bottom: 340 };
+    const box: BuddyMark = { kind: "box", x1: 395, y1: 295, x2: 505, y2: 345, label: "", screen: 1 };
+    const r = answerPoints({ ...base, rects: [el], marks: [box], drawn: [box] });
+    expect(r.keepOff).toBe(el);
+    expect(r.points).toEqual([{ x: 450, y: 320, label: "Send" }]);
+  });
+
+  it("a thing larger than its display's limit is not a target (the display's bounds are passed)", () => {
+    const small = { index: 1, bounds: { x: 0, y: 0, width: 100, height: 100 } };
+    const huge: ElementRect = { name: "Window", screen: 1, left: 0, top: 0, right: 100, bottom: 100 };
+    const b: BuddyMark = { kind: "box", x1: 0, y1: 0, x2: 100, y2: 100, label: "", screen: 1 };
+    const r = answerPoints({ ...base, displays: [small], rects: [huge], marks: [b], drawn: [b] });
+    expect(r.points).toEqual([{ x: 50, y: 50, label: "here" }]);
+    expect(r.keepOff).not.toBe(huge);
+  });
+
   it("circle, underline and arrow marks on nothing: their own spot, no box to keep off", () => {
     const at = (m: BuddyMark) => answerPoints({ ...base, marks: [m], drawn: [m] });
     expect(at({ kind: "circle", x: 70, y: 80, r: 9, label: "c", screen: 1 })).toEqual({ points: [{ x: 70, y: 80, label: "c" }], keepOff: null });
@@ -53,6 +70,8 @@ describe("answerPoints", () => {
     const off: BuddyMark = { kind: "circle", x: 1, y: 1, r: 1, label: "", screen: 7 };
     expect(answerPoints({ ...base, marks: [off], drawn: [off] })).toEqual({ points: [], keepOff: null });
     expect(answerPoints({ ...base, marks: [off], drawn: [] })).toEqual({ points: [], keepOff: null });
+    const on: BuddyMark = { kind: "circle", x: 5, y: 5, r: 1, label: "", screen: 1 };
+    expect(answerPoints({ ...base, marks: [off, on], drawn: [off, on] })).toEqual({ points: [], keepOff: null });
   });
 
   it("points win over marks: a mark never adds a second stop", () => {
