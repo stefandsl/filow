@@ -29,6 +29,7 @@ import { createPhraseFlow, type PhraseFlow } from "@/lib/dictation/handsfree";
 import { burnStrokes, createVad, describeMarked } from "@/lib/buddy/listen";
 import { askRoute, askRouteRecipient, changesStored, leavesThisPc, consentKey, FREELLM_ID, joinNames, localAnswersLabel, localNames, localServer, MEMORY_CONSENT_HEADER, voiceRoute, whoPhrase, type BuddyRecipients, type NoticeRequest, type OutboundSnapshot, type Recipient } from "@/lib/buddy/outbound";
 import { learnFacts } from "@/lib/buddy/memory";
+import { answerPoints, mediaCenter, placeCards } from "@/lib/buddy/answer-place";
 import { MemorySettings } from "./memory-settings";
 import { AgentJobs } from "@/components/okfilow/agent-jobs";
 import { ComputerUseSettings, type DriverAsset } from "@/components/okfilow/computer-use-settings";
@@ -47,7 +48,7 @@ import { asksAboutScreen, screenQuestionAction, askSees, eyeToggle, screenLeaves
 import { keyLabel, type PillAction } from "@/lib/buddy/pill";
 import { createPausableClock, marksBegun } from "@/lib/buddy/motion";
 import { drawingStarts, markSentences, marksReleased } from "@/lib/buddy/marks-sync";
-import { avoidRects, elementRects, markTarget, snapMarks, type PlainRect } from "@/lib/buddy/snap";
+import { avoidRects, elementRects, snapMarks, type PlainRect } from "@/lib/buddy/snap";
 import { wantsDrawing } from "@/lib/buddy/visuals";
 import { drawTaskFor } from "@/lib/buddy/drawModels";
 import { photoOnly } from "@/lib/buddy/photo";
@@ -1089,28 +1090,8 @@ export default function OkFilowPanel() {
       turn.current.progress(id, text);
       turn.current.kept(id);
       const drawn = placeMarks(marks);
-      const mapped = anchor && plan.visuals ? [{ ...anchor, label: t("pointTarget") }] : points.flatMap((p) => {
-        const d = shot.displays.find((x) => x.index === p.screen);
-        return d ? [{ ...pointToDisplay(p, d.bounds), label: p.label }] : [];
-      });
-      // A pen tag can be the model's only visual. Fly to the same object the pen describes.
-      if (!mapped.length && marks.length) {
-        const mark = drawn[0];
-        const display = mark && shot.displays.find(d => d.index === mark.screen);
-        if (mark && display) {
-          const element = markTarget(mark, rects, display.bounds);
-          const box = element ?? (mark.kind === "box" ? {
-            left: Math.min(mark.x1, mark.x2), right: Math.max(mark.x1, mark.x2),
-            top: Math.min(mark.y1, mark.y2), bottom: Math.max(mark.y1, mark.y2),
-          } : null);
-          const at = box ? { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 }
-            : mark.kind === "circle" ? { x: mark.x, y: mark.y }
-            : mark.kind === "underline" ? { x: (mark.x1 + mark.x2) / 2, y: mark.y - 4 }
-            : { x: mark.x2, y: mark.y2 };
-          if (box) avoid.unshift(box);
-          mapped.push({ ...at, label: mark.label || element?.name || t("pointTarget") });
-        }
-      }
+      const { points: mapped, keepOff } = answerPoints({ anchor, visuals: plan.visuals, points, marks, drawn, displays: shot.displays, rects, target: t("pointTarget") });
+      if (keepOff) avoid.unshift(keepOff);
       if (mapped.length && lastPoints !== "anchor" && JSON.stringify(points) !== lastPoints) { b.point(mapped, avoid); noteVisual(id); }
       // Drawn (or handed to the voice) already while the text arrived: the pen is not started again.
       if (drawn.length && JSON.stringify(marks) !== lastMarks) {
@@ -1127,12 +1108,7 @@ export default function OkFilowPanel() {
       if (cards.length) {
         // The cards show at once with their text. A picture means sending the card's subject to
         // Wikipedia, so it is looked up only after a yes, while the answer is spoken.
-        const placed = cards.flatMap((c) => {
-          const d = shot.displays.find((x) => x.index === c.screen);
-          if (!d) return [];
-          const at = pointToDisplay({ x: c.x, y: c.y, label: "", screen: c.screen }, d.bounds);
-          return [{ lookup: c.photo, card: { ...at, title: c.title, text: c.text, photo: c.svg ? `data:image/svg+xml;base64,${btoa(c.svg)}` : "" } }];
-        });
+        const placed = placeCards(cards, shot.displays);
         const showCards = (list: Array<(typeof placed)[number]["card"]>) => {
           if (run.current !== id) return;
           if (lastShown.current) lastShown.current.cards = list;
@@ -1164,8 +1140,7 @@ export default function OkFilowPanel() {
       if (gallery.length || slide) {
         // Pictures, animations and videos, and the slide (lib/buddy/media.ts): the slide's words show at
         // once; the pictures after one yes for the source the batch goes to, all looked up together.
-        const where = shot.displays.find((d) => d.index === (shot.screens.find((x) => x.cursor)?.index ?? 1)) ?? shot.displays[0];
-        const at = where ? { x: Math.round(where.bounds.x + where.bounds.width / 2), y: Math.round(where.bounds.y + where.bounds.height / 2) } : { x: 0, y: 0 };
+        const at = mediaCenter(shot.screens, shot.displays);
         const showMedia = (g: MediaItem[], s: MediaShow["slide"]) => {
           if (run.current !== id) return;
           const value: MediaShow = { ...at, gallery: g, slide: s };

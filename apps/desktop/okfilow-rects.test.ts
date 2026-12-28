@@ -21,7 +21,8 @@ it("preload listeners forward the avoidance rectangles and can unsubscribe", asy
 
 it("passes the mark box through the panel without adding a landing override", () => {
   const panel = readFileSync(new URL("../web/app/okfilow/panel/page.tsx", import.meta.url), "utf8");
-  expect(panel).toMatch(/if\s*\(box\)\s*avoid\.unshift\(box\)/);
+  // answerPoints (lib/buddy/answer-place.ts) hands back the mark's box as keepOff; its tests cover that.
+  expect(panel).toMatch(/if\s*\(keepOff\)\s*avoid\.unshift\(keepOff\)/);
 });
 
 it("lands at the translated corner for mark boxes even if the sender supplies a center override", () => {
